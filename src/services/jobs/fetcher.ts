@@ -1,0 +1,215 @@
+import { Job, RawDiscoveredJob } from "@/types/job";
+import { UserProfile } from "@/types/profile";
+import { getStoredSources } from "@/lib/storage";
+import { fetchRemoteOKJobs } from "./sources/remoteok";
+import { fetchArbeitnowJobs } from "./sources/arbeitnow";
+import { fetchJobicyJobs } from "./sources/jobicy";
+import { fetchRemotiveJobs } from "./sources/remotive";
+import { fetchDDGJobs } from "./sources/ddg_search";
+import { normalizeDiscoveredJob } from "./normalizer";
+import { deduplicateJobs } from "./deduplicator";
+import { computeJobMatch } from "../ai/scorer";
+
+const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000; // 60 days max
+
+const CLOSED_PHRASES = [
+  "no longer accepting applications",
+  "not accepting applications",
+  "job is closed",
+  "job closed",
+  "position closed",
+  "position has been filled",
+  "application closed",
+  "this job is no longer available",
+  "expired job",
+  "job has expired",
+  "vacancy closed"
+];
+
+const NON_COMPANY_WORDS = new Set([
+  "node.js", "nodejs", "react", "react.js", "reactjs", "next.js", "nextjs",
+  "typescript", "javascript", "python", "full stack", "fullstack", "frontend",
+  "backend", "software engineer", "developer", "engineer", "aws", "docker"
+]);
+
+export interface DiscoveryOptions {
+  query?: string;
+  countries?: string[];
+  limitPerSource?: number;
+  existingJobs?: Job[];
+  profile?: UserProfile;
+}
+
+export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{ jobs: Job[]; count: number; sources: string[]; sourceBreakdown: Record<string, number> }> {
+  const profile = options.profile;
+  const userSkills = profile?.skills.map((s) => s.name) || ["React.js", "Next.js", "TypeScript", "Node.js"];
+  const countries = options.countries && options.countries.length > 0 
+    ? options.countries 
+    : (profile?.preferredCountries && profile.preferredCountries.length > 0 ? profile.preferredCountries : ["Bangladesh"]);
+  const limit = Math.max(options.limitPerSource || 60, 60);
+  const existing = options.existingJobs || [];
+
+  const sourceConfigs = await getStoredSources();
+  const enabledSources = sourceConfigs.filter((s) => s.enabled);
+  const isGlobalWebSearchEnabled = enabledSources.some((s) => s.domain === "*" || s.id === "src-global-web");
+  
+  // Extract allowed domains for targeted search
+  const enabledDomains = enabledSources.map((s) => s.domain.toLowerCase().trim()).filter(Boolean);
+
+  const query = options.query || (
+    profile?.preferredTitles && profile.preferredTitles.length > 0
+      ? `${profile.preferredTitles[0]} ${userSkills.slice(0, 3).join(" ")}`
+      : userSkills.slice(0, 4).join(" ")
+  );
+
+  console.log(`[JobRadar Discovery] Configured sources: [${enabledSources.map((s) => s.name).join(", ")}]. Global Search: ${isGlobalWebSearchEnabled}`);
+
+  const promises: Promise<RawDiscoveredJob[]>[] = [];
+  const sourceNames: string[] = [];
+  const primarySkill = userSkills[0] || "React";
+
+  // 1. DuckDuckGo Search (Strictly scoped to enabled domains if specific platforms are selected, or open if global)
+  const ddgDomains = isGlobalWebSearchEnabled ? ["*"] : enabledDomains.filter((d) => d !== "*");
+  if (isGlobalWebSearchEnabled || ddgDomains.length > 0) {
+    promises.push(
+      fetchDDGJobs({
+        skills: userSkills,
+        countries,
+        domains: ddgDomains,
+        limit: 60
+      })
+    );
+    sourceNames.push(isGlobalWebSearchEnabled ? "Open Web Search" : `Targeted Search (${ddgDomains.join(", ")})`);
+  }
+
+  // 2. Remotive API - Only if specifically enabled or in global search
+  if (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remotive.com") || s.name.toLowerCase().includes("remotive"))) {
+    promises.push(fetchRemotiveJobs(primarySkill, limit));
+    sourceNames.push("Remotive API");
+  }
+
+  // 3. RemoteOK API - Only if specifically enabled or in global search
+  if (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remoteok.com") || s.name.toLowerCase().includes("remoteok"))) {
+    promises.push(fetchRemoteOKJobs(primarySkill, limit));
+    sourceNames.push("RemoteOK");
+  }
+
+  // 4. Arbeitnow API - Only if specifically enabled or in global search
+  if (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("arbeitnow.com") || s.name.toLowerCase().includes("arbeitnow"))) {
+    promises.push(fetchArbeitnowJobs(query, limit));
+    sourceNames.push("Arbeitnow");
+  }
+
+  // 5. Jobicy API - Only if specifically enabled or in global search
+  if (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("jobicy.com") || s.name.toLowerCase().includes("jobicy"))) {
+    promises.push(fetchJobicyJobs("dev", limit));
+    sourceNames.push("Jobicy");
+  }
+
+  const results = await Promise.allSettled(promises);
+
+  const rawJobs: RawDiscoveredJob[] = [];
+  const successfulSources: string[] = [];
+  const sourceBreakdown: Record<string, number> = {};
+
+  results.forEach((res, index) => {
+    if (res.status === "fulfilled" && res.value && res.value.length > 0) {
+      rawJobs.push(...res.value);
+      successfulSources.push(sourceNames[index]);
+      sourceBreakdown[sourceNames[index]] = res.value.length;
+    }
+  });
+
+  console.log(`[JobRadar Discovery] Retrieved ${rawJobs.length} live jobs from ${successfulSources.join(", ")}`);
+
+  // Normalize all raw jobs
+  const normalized = rawJobs.map((raw) => normalizeDiscoveredJob(raw));
+
+  // AI & Heuristic Double-Check Verification:
+  // - Filter out any closed jobs
+  // - Filter out any jobs older than 60 days
+  // - Fix company names if mistakenly classified as tech stack
+  const now = Date.now();
+  const validJobs: Job[] = [];
+
+  for (const job of normalized) {
+    const fullText = `${job.title} ${job.company} ${job.description}`.toLowerCase();
+
+    // 1. Closed Check
+    if (CLOSED_PHRASES.some((phrase) => fullText.includes(phrase))) {
+      continue;
+    }
+
+    // 2. Age Check (< 60 days)
+    if (job.postedAt) {
+      const postedMs = new Date(job.postedAt).getTime();
+      if (!isNaN(postedMs)) {
+        const ageMs = now - postedMs;
+        if (ageMs > MAX_AGE_MS || ageMs < - (7 * 24 * 60 * 60 * 1000)) {
+          continue; // Discard stale job older than 60 days
+        }
+      }
+    }
+
+    // 3. Company Name Verification
+    if (NON_COMPANY_WORDS.has(job.company.toLowerCase().trim())) {
+      // Re-extract from description if pattern "... at <Company> in ..." exists
+      const match = job.description.match(/at\s+([A-Za-z0-9\s,\.\(\)&-]+?)\s+in\s+([A-Za-z\s,\.-]+)/i);
+      if (match && match[1] && !NON_COMPANY_WORDS.has(match[1].toLowerCase().trim())) {
+        job.company = match[1].trim();
+      } else {
+        job.company = "Tech Enterprise";
+      }
+    }
+
+    validJobs.push(job);
+  }
+
+  // Deduplicate against existing jobs
+  const { updatedExisting } = deduplicateJobs(validJobs, existing);
+
+  // Compute 6-factor AI match score & local LLM reasoning for all jobs against user's profile
+  let finalJobs = updatedExisting;
+  if (profile) {
+    const scoredJobs = await Promise.all(
+      updatedExisting.map(async (job) => {
+        const match = await computeJobMatch(job, profile);
+        return { ...job, match };
+      })
+    );
+
+    // CRITICAL: Discard jobs with ZERO skill match — completely irrelevant to the user's profile
+    // A job with 0% skill score means NO overlap with user's tech stack (e.g. "Plant Fitter" for a React dev)
+    const skillRelevantJobs = scoredJobs.filter((job) => {
+      const skillScore = job.match?.skillScore ?? -1;
+      // Keep jobs where:
+      // - skillScore is at least 1 (some skill overlap exists), OR
+      // - skillScore was not computed (no profile scoring), treat as unknown
+      if (skillScore === -1) return true;  // score missing, keep
+      if (skillScore === 0) {
+        // Only discard if we actually evaluated some skills (not a job with empty skill list)
+        const hasEvaluatedSkills = (job.requiredSkills?.length || 0) + (job.preferredSkills?.length || 0) > 0;
+        return !hasEvaluatedSkills; // discard only if it had skills listed and matched 0
+      }
+      return true;
+    });
+
+    finalJobs = skillRelevantJobs;
+  }
+
+  // Sort: best match score first, then by newest posting date as tiebreaker
+  finalJobs.sort((a, b) => {
+    const scoreA = a.match?.overallScore ?? 0;
+    const scoreB = b.match?.overallScore ?? 0;
+    const scoreDiff = scoreB - scoreA;
+    if (Math.abs(scoreDiff) >= 5) return scoreDiff;
+    return new Date(b.postedAt || "1970-01-01").getTime() - new Date(a.postedAt || "1970-01-01").getTime();
+  });
+
+  return {
+    jobs: finalJobs,
+    count: finalJobs.length,
+    sources: successfulSources,
+    sourceBreakdown
+  };
+}

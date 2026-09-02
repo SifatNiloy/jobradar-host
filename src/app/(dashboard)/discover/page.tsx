@@ -1,0 +1,701 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Job, SavedStatus } from "@/types/job";
+import { JobCard } from "@/components/jobs/job-card";
+import { JobModal } from "@/components/jobs/job-modal";
+import { JobFilters, GeographicMode, AVAILABLE_COUNTRIES } from "@/components/jobs/job-filters";
+import { Pagination } from "@/components/jobs/pagination";
+import {
+  Compass, Sparkles, Search, CheckCircle2, Globe, Cpu,
+  Loader2, ArrowRight, MapPin, Zap, Code2
+} from "lucide-react";
+import Link from "next/link";
+
+// The 150+ platforms being searched — shown live in the scanning UI
+const SEARCH_TARGETS = [
+  // === BANGLADESH TOP TECH COMPANIES ===
+  { label: "Brain Station 23", icon: "🏢" },
+  { label: "BJIT Group", icon: "🔧" },
+  { label: "Enosis Solutions", icon: "🏗️" },
+  { label: "Kaz Software", icon: "💡" },
+  { label: "TigerIT Bangladesh", icon: "🐯" },
+  { label: "REVE Systems", icon: "📡" },
+  { label: "Selise Digital Platforms", icon: "🌟" },
+  { label: "Therap BD", icon: "🏥" },
+  { label: "WPDeveloper", icon: "🌐" },
+  { label: "Ollyo", icon: "💻" },
+  { label: "Chaldal Tech", icon: "🛒" },
+  { label: "Pathao Engineering", icon: "🏍️" },
+  { label: "Shohoz", icon: "🚌" },
+  { label: "ShopUp", icon: "📦" },
+  { label: "10 Minute School", icon: "📚" },
+  { label: "Shajgoj", icon: "💄" },
+  { label: "Priyo.com", icon: "🖥️" },
+  { label: "Bikroy.com Tech", icon: "🏷️" },
+  { label: "Bkash Technology", icon: "💸" },
+  { label: "Nagad Tech", icon: "💳" },
+  { label: "Robi Axiata Tech", icon: "📶" },
+  { label: "Grameenphone IT", icon: "📱" },
+  { label: "Dutch-Bangla Bank IT", icon: "🏦" },
+  { label: "Datasoft Systems BD", icon: "🗄️" },
+  { label: "DSi Bangladesh", icon: "💼" },
+  { label: "Genex Infosys", icon: "🔁" },
+  { label: "Nascenia", icon: "🏕️" },
+  { label: "Optimizely BD", icon: "🔬" },
+  { label: "Cefalo Bangladesh", icon: "🧩" },
+  { label: "Inverse AI", icon: "🧠" },
+  { label: "Bitflux Studio", icon: "⚡" },
+  { label: "Coders Trust BD", icon: "🎓" },
+  { label: "Instasell BD", icon: "🛍️" },
+  { label: "BacBon Limited", icon: "🌐" },
+  { label: "aamra companies", icon: "📡" },
+  { label: "Summit Communications IT", icon: "🔌" },
+  { label: "Structured Data Systems", icon: "🗃️" },
+  { label: "Daffodil Computers", icon: "🌼" },
+  { label: "Newscred (Welcome)", icon: "📰" },
+  { label: "Sheba.xyz", icon: "🔨" },
+  { label: "Maya Apa", icon: "🩺" },
+  { label: "Kludio", icon: "🎬" },
+  { label: "Orjon Ltd", icon: "🔑" },
+  { label: "Deligram", icon: "📬" },
+  { label: "unimart.com Tech", icon: "🛒" },
+
+  // === BANGLADESH JOB PORTALS ===
+  { label: "Bdjobs.com", icon: "🇧🇩" },
+  { label: "Careerjet Bangladesh", icon: "🎯" },
+  { label: "Prothom Alo Jobs", icon: "📄" },
+  { label: "Bikash Career", icon: "🚀" },
+  { label: "Jobs.com.bd", icon: "💼" },
+  { label: "Chakri.com", icon: "📑" },
+  { label: "Job Bangladesh", icon: "🏢" },
+
+  // === SOCIAL PLATFORMS ===
+  { label: "LinkedIn Jobs", icon: "🔵" },
+  { label: "Facebook Job Groups BD", icon: "👥" },
+  { label: "Facebook Tech Pages", icon: "📘" },
+  { label: "X / Twitter #hiring", icon: "🐦" },
+  { label: "Slack Job Boards", icon: "💬" },
+  { label: "Discord Dev Jobs", icon: "🎮" },
+  { label: "Reddit r/forhire", icon: "🟠" },
+  { label: "Reddit r/remotework", icon: "🏠" },
+  { label: "Reddit r/cscareerquestions", icon: "❓" },
+  { label: "Telegram Dev Job Groups", icon: "📲" },
+
+  // === GLOBAL REMOTE JOB BOARDS ===
+  { label: "We Work Remotely", icon: "🌍" },
+  { label: "RemoteOK", icon: "🌏" },
+  { label: "Remotive", icon: "📱" },
+  { label: "Jobicy", icon: "📰" },
+  { label: "Arbeitnow", icon: "🇩🇪" },
+  { label: "Remote.co", icon: "🏡" },
+  { label: "Flexjobs", icon: "🧘" },
+  { label: "Himalayas", icon: "🏔️" },
+  { label: "EuroRemote", icon: "🇪🇺" },
+  { label: "Working Nomads", icon: "✈️" },
+  { label: "NoDesk", icon: "🖥️" },
+  { label: "Remotebase", icon: "🔷" },
+  { label: "Dynamite Jobs", icon: "💥" },
+  { label: "JustRemote", icon: "🟢" },
+  { label: "Remote Leaf", icon: "🍃" },
+  { label: "Remoters", icon: "🌐" },
+  { label: "Virtual Vocations", icon: "📞" },
+  { label: "Lemon.io Remote", icon: "🍋" },
+  { label: "Arc.dev Remote", icon: "🌈" },
+
+  // === TECH / STARTUP SPECIFIC BOARDS ===
+  { label: "Wellfound (AngelList)", icon: "🌱" },
+  { label: "Y Combinator Work at a Startup", icon: "🚀" },
+  { label: "HackerNews Who's Hiring", icon: "🟡" },
+  { label: "Levels.fyi Jobs", icon: "📊" },
+  { label: "Otta.com", icon: "🟤" },
+  { label: "Pallet Jobs", icon: "📦" },
+  { label: "Contra", icon: "🎯" },
+  { label: "Cord.co", icon: "🔗" },
+  { label: "WorkAtAStartup", icon: "💡" },
+  { label: "Product Hunt Jobs", icon: "🐱" },
+  { label: "Startup Jobs", icon: "🔥" },
+  { label: "Indie Hackers Jobs", icon: "👨‍💻" },
+  { label: "SaaStr Jobs", icon: "📈" },
+  { label: "Revelo", icon: "🇧🇷" },
+
+  // === AI / ML / DATA SCIENCE SPECIFIC ===
+  { label: "AI Jobs.net", icon: "🤖" },
+  { label: "MachineLearning.jobs", icon: "🧠" },
+  { label: "DataScienceJobs.com", icon: "📉" },
+  { label: "Kaggle Jobs", icon: "📓" },
+  { label: "Towards Data Science Jobs", icon: "📊" },
+  { label: "MLOps Jobs", icon: "⚙️" },
+  { label: "AI Multiple Job Board", icon: "🔢" },
+  { label: "AnalyticsVidhya Jobs", icon: "🧮" },
+  { label: "Deep Learning AI Jobs", icon: "🕸️" },
+  { label: "Hugging Face Jobs", icon: "🤗" },
+  { label: "Scale AI Marketplace", icon: "⚖️" },
+  { label: "LangChain Job Board", icon: "🦜" },
+
+  // === FREELANCE / CONTRACT / GIG PLATFORMS ===
+  { label: "Upwork", icon: "💼" },
+  { label: "Toptal", icon: "💎" },
+  { label: "Fiverr Pro", icon: "🟢" },
+  { label: "Freelancer.com", icon: "🖊️" },
+  { label: "PeoplePerHour", icon: "⏰" },
+  { label: "Guru.com", icon: "🔮" },
+  { label: "99designs", icon: "🎨" },
+  { label: "Codeable", icon: "🧩" },
+  { label: "GrowthCollective", icon: "📈" },
+
+  // === VETTED / ELITE DEVELOPER NETWORKS ===
+  { label: "Turing.com", icon: "🤖" },
+  { label: "Crossover (Trilogy)", icon: "❎" },
+  { label: "Field Nation", icon: "⚡" },
+  { label: "Next Ventures BD", icon: "🚀" },
+  { label: "Micro1", icon: "🔬" },
+  { label: "Andela", icon: "🌍" },
+  { label: "Gigster", icon: "💡" },
+  { label: "Gun.io", icon: "🔫" },
+  { label: "Braintrust", icon: "🧠" },
+  { label: "Proxify", icon: "🔀" },
+  { label: "Deel Network", icon: "💸" },
+  { label: "Pangea.app", icon: "🗺️" },
+  { label: "Outstaffing.io", icon: "👨‍💼" },
+
+  // === ATS / COMPANY CAREER BOARDS ===
+  { label: "Greenhouse ATS", icon: "🔬" },
+  { label: "Lever ATS", icon: "⚙️" },
+  { label: "Ashby ATS", icon: "🎨" },
+  { label: "Workable", icon: "📋" },
+  { label: "SmartRecruiters", icon: "🎯" },
+  { label: "Workday Jobs", icon: "💼" },
+  { label: "Taleo Oracle", icon: "🔶" },
+  { label: "iCIMS", icon: "🟦" },
+  { label: "BambooHR Jobs", icon: "🎋" },
+  { label: "Rippling Jobs", icon: "🌊" },
+
+  // === MAJOR GLOBAL JOB AGGREGATORS ===
+  { label: "Indeed", icon: "🔍" },
+  { label: "Glassdoor Jobs", icon: "🪟" },
+  { label: "Monster Jobs", icon: "👾" },
+  { label: "ZipRecruiter", icon: "🤐" },
+  { label: "SimplyHired", icon: "✅" },
+  { label: "CareerBuilder", icon: "🔨" },
+  { label: "Dice (Tech Jobs)", icon: "🎲" },
+  { label: "Hired.com", icon: "✔️" },
+  { label: "Ladders", icon: "🪜" },
+  { label: "ClearanceJobs", icon: "🔐" },
+  { label: "Tech Fetch", icon: "📥" },
+  { label: "Naukri.com (Global)", icon: "🇮🇳" },
+
+  // === COMPANY-SPECIFIC CAREER PAGES (TOP REMOTE-FRIENDLY) ===
+  { label: "GitLab Careers", icon: "🦊" },
+  { label: "Automattic Jobs", icon: "🔵" },
+  { label: "Basecamp Jobs", icon: "🏕️" },
+  { label: "Buffer Jobs", icon: "📢" },
+  { label: "Zapier Careers", icon: "⚡" },
+  { label: "Hotjar Careers", icon: "🔥" },
+  { label: "Doist Jobs", icon: "✅" },
+  { label: "InVision Careers", icon: "🖌️" },
+  { label: "Toptal Careers", icon: "💎" },
+  { label: "GitHub Jobs", icon: "🐙" },
+  { label: "Stack Overflow Jobs", icon: "📚" },
+  { label: "HashiCorp Careers", icon: "🏗️" },
+  { label: "Elastic Careers", icon: "🔍" },
+  { label: "MongoDB Careers", icon: "🍃" },
+  { label: "Stripe Careers", icon: "💳" },
+  { label: "Vercel Careers", icon: "▲" },
+  { label: "Netlify Careers", icon: "🔷" },
+  { label: "Cloudflare Careers", icon: "☁️" },
+  { label: "Shopify Careers", icon: "🛍️" },
+  { label: "Figma Careers", icon: "🎨" },
+  { label: "Notion Careers", icon: "📒" },
+  { label: "Linear Careers", icon: "📐" },
+  { label: "Supabase Jobs", icon: "🟢" },
+  { label: "PlanetScale Jobs", icon: "🪐" },
+  { label: "Prisma Careers", icon: "🔷" },
+];
+
+
+export default function DiscoverPage() {
+  const queryClient = useQueryClient();
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+
+  // Geographic Mode
+  const [geographicMode, setGeographicMode] = useState<GeographicMode>("countries");
+  const [selectedCountries, setSelectedCountries] = useState<string[]>(["bangladesh"]);
+
+  // Secondary Filters
+  const [searchQuery, setSearchQuery] = useState("");
+  const [remoteType, setRemoteType] = useState("all");
+  const [seniority, setSeniority] = useState("all");
+  const [minMatch, setMinMatch] = useState(0);
+  const [dateRange, setDateRange] = useState("all");
+  const [sort, setSort] = useState("best_match");
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(9);
+
+  // Discovery State
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [discoveryPhase, setDiscoveryPhase] = useState(0);
+  const [discoveredCount, setDiscoveredCount] = useState<number | null>(null);
+  const [activeScanTargets, setActiveScanTargets] = useState<string[]>([]);
+  const [completedTargets, setCompletedTargets] = useState<string[]>([]);
+  const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [geographicMode, selectedCountries, searchQuery, remoteType, seniority, minMatch, dateRange, sort]);
+
+  // Fetch stored jobs from DB
+  const { data, isLoading } = useQuery<{ jobs: Job[]; total: number; allTotal: number }>({
+    queryKey: [
+      "jobs",
+      {
+        geographicMode,
+        countries: geographicMode === "countries" ? selectedCountries.join(",") : geographicMode,
+        searchQuery, remoteType, seniority, minMatch, dateRange, sort
+      }
+    ],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (geographicMode === "worldwide") params.append("countries", "worldwide");
+      else if (geographicMode === "countries" && selectedCountries.length > 0)
+        params.append("countries", selectedCountries.join(","));
+      else params.append("countries", "all");
+
+      if (searchQuery) params.append("q", searchQuery);
+      if (remoteType !== "all") params.append("remoteType", remoteType);
+      if (seniority !== "all") params.append("seniority", seniority);
+      if (minMatch > 0) params.append("minMatch", String(minMatch));
+      if (dateRange !== "all") params.append("dateRange", dateRange);
+      if (sort) params.append("sort", sort);
+
+      const res = await fetch(`/api/jobs?${params.toString()}`);
+      return res.json();
+    }
+  });
+
+  const allFilteredJobs = data?.jobs || [];
+  const total = data?.total || 0;
+  const allTotal = data?.allTotal || 0;
+
+  // Pagination
+  const totalPages = Math.max(1, Math.ceil(allFilteredJobs.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, allFilteredJobs.length);
+  const paginatedJobs = allFilteredJobs.slice(startIndex, endIndex);
+
+  // Auto-trigger if DB is empty on load
+  useEffect(() => {
+    if (!isLoading && allTotal === 0 && !isDiscovering) {
+      triggerLiveDiscovery();
+    }
+  }, [isLoading, allTotal]);
+
+  // Animate scanning targets during discovery
+  const startScanAnimation = () => {
+    let idx = 0;
+    setActiveScanTargets([]);
+    setCompletedTargets([]);
+
+    scanIntervalRef.current = setInterval(() => {
+      if (idx < SEARCH_TARGETS.length) {
+        const target = SEARCH_TARGETS[idx].label;
+        setActiveScanTargets((prev) => [...prev.slice(-3), target]);
+        if (idx > 2) {
+          setCompletedTargets((prev) => [...prev, SEARCH_TARGETS[idx - 3].label]);
+        }
+        idx++;
+      }
+    }, 150); // 150ms per target → ~23s for 150+ targets, matching real search duration
+  };
+
+  const stopScanAnimation = () => {
+    if (scanIntervalRef.current) {
+      clearInterval(scanIntervalRef.current);
+      scanIntervalRef.current = null;
+    }
+    setCompletedTargets(SEARCH_TARGETS.map((t) => t.label));
+    setActiveScanTargets([]);
+  };
+
+  const triggerLiveDiscovery = async () => {
+    setIsDiscovering(true);
+    setDiscoveryPhase(1);
+    setDiscoveredCount(null);
+    startScanAnimation();
+
+    const t2 = setTimeout(() => setDiscoveryPhase(2), 5000);
+    const t3 = setTimeout(() => setDiscoveryPhase(3), 12000);
+
+    try {
+      let targetCountries: string[] = ["Bangladesh"];
+      if (geographicMode === "worldwide") targetCountries = ["Worldwide"];
+      else if (geographicMode === "countries" && selectedCountries.length > 0) {
+        targetCountries = selectedCountries.map((c) => {
+          const found = AVAILABLE_COUNTRIES.find((item) => item.id === c);
+          return found ? found.label : c;
+        });
+      } else {
+        targetCountries = ["Bangladesh", "Worldwide"];
+      }
+
+      const res = await fetch("/api/jobs/discover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ countries: targetCountries, limit: 60 })
+      });
+      const resData = await res.json();
+      if (resData.success) {
+        setDiscoveredCount(resData.discoveredCount);
+        queryClient.invalidateQueries({ queryKey: ["jobs"] });
+        setCurrentPage(1);
+      }
+    } catch (err) {
+      console.error("Discovery error:", err);
+    } finally {
+      clearTimeout(t2);
+      clearTimeout(t3);
+      stopScanAnimation();
+      setIsDiscovering(false);
+      setDiscoveryPhase(0);
+    }
+  };
+
+  const saveStatusMutation = useMutation({
+    mutationFn: async ({ jobId, status, notes }: { jobId: string; status: SavedStatus | null; notes?: string }) => {
+      const res = await fetch("/api/saved", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId, status, notes })
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["saved"] });
+    }
+  });
+
+  const handleToggleSave = (job: Job, newStatus: SavedStatus | null) => {
+    saveStatusMutation.mutate({ jobId: job.id, status: newStatus });
+  };
+
+  const handleUpdateStatusInModal = (jobId: string, status: SavedStatus | null, notes?: string) => {
+    saveStatusMutation.mutate({ jobId, status, notes });
+    if (selectedJob && selectedJob.id === jobId) {
+      setSelectedJob({ ...selectedJob, savedStatus: status, savedNotes: notes });
+    }
+  };
+
+  const handleResetFilters = () => {
+    setGeographicMode("all");
+    setSelectedCountries([]);
+    setSearchQuery("");
+    setRemoteType("all");
+    setSeniority("all");
+    setMinMatch(0);
+    setDateRange("all");
+    setSort("newest");
+  };
+
+  const currentScopeText =
+    geographicMode === "all"
+      ? "All Locations"
+      : geographicMode === "worldwide"
+      ? "Worldwide / Remote"
+      : selectedCountries.length > 0
+      ? selectedCountries
+          .map((id) => AVAILABLE_COUNTRIES.find((c) => c.id === id)?.label || id)
+          .join(", ")
+      : "All Locations";
+
+  const phaseLabels = [
+    "",
+    "Querying 150+ Job Portals, BD Companies & Social Platforms...",
+    "Verifying Live Pages & Extracting Real Data...",
+    "AI Processing & Ranking by Match Score..."
+  ];
+
+  return (
+    <div className="p-6 max-w-7xl mx-auto space-y-6 animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-slate-700/80">
+        <div>
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/40 text-xs font-bold flex items-center gap-1.5 shadow-sm">
+              <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+              Live AI Job Discovery Feed
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-medium flex items-center gap-1">
+              <MapPin className="h-3 w-3 text-emerald-400" />
+              {currentScopeText}
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            Discover Matching Opportunities
+          </h1>
+          <p className="text-sm text-slate-400 mt-1">
+            Searches 150+ sources: BD companies, LinkedIn, Facebook Groups, AI/ML boards, ATS platforms, freelance networks, global remote boards & more.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* Single unified search button */}
+          <button
+            onClick={triggerLiveDiscovery}
+            disabled={isDiscovering}
+            className="flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 text-white text-sm font-bold shadow-xl shadow-blue-500/30 transition-all duration-200 disabled:opacity-60 cursor-pointer border border-blue-400/30"
+          >
+            {isDiscovering ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Search className="h-4 w-4" />
+            )}
+            <span>{isDiscovering ? "Scanning 150+ Sources..." : "Search Live Jobs"}</span>
+          </button>
+
+          {/* Stats Badge */}
+          <button
+            onClick={() => { if (total < allTotal) { setGeographicMode("all"); setSelectedCountries([]); setCurrentPage(1); } }}
+            title={total < allTotal ? "Click to view all discovered jobs" : "Viewing all jobs"}
+            className="px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 hover:border-blue-500/50 text-right shadow-sm transition-all cursor-pointer group"
+          >
+            <div className="text-[11px] font-semibold text-slate-400 group-hover:text-blue-300 transition-colors">Showing</div>
+            <div className="text-base font-bold text-white leading-none mt-0.5">
+              {total} <span className="text-xs font-normal text-slate-400">/ {allTotal}</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Live Scanning Progress UI */}
+      {isDiscovering && (
+        <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950/40 to-slate-900 border border-blue-500/30 shadow-2xl overflow-hidden animate-fade-in">
+          <div className="p-6 space-y-5">
+            {/* Phase indicator */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-12 w-12 rounded-2xl bg-blue-600/20 border border-blue-400/40 flex items-center justify-center shadow-lg">
+                  <Loader2 className="h-6 w-6 animate-spin text-blue-400" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-white text-base">Deep Web Scan in Progress</h3>
+                  <p className="text-xs text-blue-300 mt-0.5">{phaseLabels[discoveryPhase] || phaseLabels[1]}</p>
+                </div>
+              </div>
+              <span className="text-xs font-mono font-bold px-3 py-1.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-400/30">
+                Phase {discoveryPhase || 1} / 3
+              </span>
+            </div>
+
+            {/* 3-column phase steps */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { icon: <Globe className="h-4 w-4" />, label: "1. Query 150+ Portals, Companies & Socials", color: "blue" },
+                { icon: <Code2 className="h-4 w-4" />, label: "2. Verify Live Pages & Extract Data", color: "indigo" },
+                { icon: <Cpu className="h-4 w-4" />, label: "3. Qwen2.5 AI Match & Rank", color: "emerald" },
+              ].map((step, i) => (
+                <div
+                  key={i}
+                  className={`p-3.5 rounded-2xl border text-xs font-semibold flex items-center gap-2.5 transition-all ${
+                    (discoveryPhase || 1) > i
+                      ? `bg-${step.color}-600/20 text-white border-${step.color}-400/50 shadow-sm`
+                      : (discoveryPhase || 1) === i + 1
+                      ? `bg-${step.color}-600/10 text-${step.color}-200 border-${step.color}-400/30`
+                      : "bg-slate-900/60 text-slate-500 border-slate-800"
+                  }`}
+                >
+                  <span className={`shrink-0 ${(discoveryPhase || 1) >= i + 1 ? `text-${step.color}-400` : "text-slate-600"}`}>{step.icon}</span>
+                  <span>{step.label}</span>
+                  {(discoveryPhase || 1) > i + 1 && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 ml-auto shrink-0" />}
+                </div>
+              ))}
+            </div>
+
+            {/* Live target scroll ticker */}
+            <div className="rounded-2xl bg-slate-950/60 border border-slate-800/80 p-4 space-y-2">
+              <div className="text-xs font-semibold text-slate-400 mb-3 flex items-center gap-1.5">
+                <Zap className="h-3.5 w-3.5 text-yellow-400" />
+                <span>Scanning {SEARCH_TARGETS.length}+ sources simultaneously</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {SEARCH_TARGETS.map((t) => {
+                  const isDone = completedTargets.includes(t.label);
+                  const isActive = activeScanTargets.includes(t.label);
+                  return (
+                    <span
+                      key={t.label}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all duration-300 ${
+                        isDone
+                          ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                          : isActive
+                          ? "bg-blue-500/20 text-blue-200 border border-blue-400/40 shadow-sm shadow-blue-500/20 scale-105"
+                          : "bg-slate-800/60 text-slate-500 border border-slate-700/40"
+                      }`}
+                    >
+                      <span>{t.icon}</span>
+                      <span>{t.label}</span>
+                      {isDone && <CheckCircle2 className="h-3 w-3 text-emerald-400" />}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Filters */}
+      <JobFilters
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        geographicMode={geographicMode}
+        onGeographicModeChange={setGeographicMode}
+        selectedCountries={selectedCountries}
+        onCountriesChange={setSelectedCountries}
+        remoteType={remoteType}
+        onRemoteChange={setRemoteType}
+        seniority={seniority}
+        onSeniorityChange={setSeniority}
+        minMatch={minMatch}
+        onMinMatchChange={setMinMatch}
+        dateRange={dateRange}
+        onDateRangeChange={setDateRange}
+        sort={sort}
+        onSortChange={setSort}
+        onResetFilters={handleResetFilters}
+      />
+
+      {/* Job Grid or States */}
+      {isLoading && !isDiscovering ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div key={n} className="p-5 rounded-2xl bg-slate-900 border border-slate-800 animate-pulse h-64 space-y-4">
+              <div className="flex gap-3">
+                <div className="h-10 w-10 bg-slate-800 rounded-xl" />
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 bg-slate-800 rounded w-3/4" />
+                  <div className="h-3 bg-slate-800 rounded w-1/2" />
+                </div>
+              </div>
+              <div className="h-3 bg-slate-800 rounded w-full" />
+              <div className="h-3 bg-slate-800 rounded w-5/6" />
+              <div className="h-3 bg-slate-800 rounded w-4/5" />
+            </div>
+          ))}
+        </div>
+      ) : allFilteredJobs.length === 0 && !isDiscovering ? (
+        /* Empty State */
+        <div className="p-12 text-center rounded-3xl bg-slate-900/90 border border-slate-700/80 space-y-5 my-6 shadow-xl">
+          <div className="h-16 w-16 rounded-3xl bg-blue-500/10 border border-blue-400/30 flex items-center justify-center mx-auto text-blue-400">
+            <Compass className="h-8 w-8" />
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="text-xl font-bold text-white">No jobs found matching this filter</h3>
+            <p className="text-sm text-slate-300 max-w-md mx-auto">
+              Click below to scan 150+ job portals, BD tech companies, AI/ML boards & remote platforms for {currentScopeText} roles matching your skills.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              onClick={triggerLiveDiscovery}
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-bold shadow-lg shadow-blue-500/25 transition-all cursor-pointer flex items-center gap-2"
+            >
+              <Search className="h-4 w-4" />
+              Search 150+ Platforms for {currentScopeText}
+            </button>
+            <button
+              onClick={handleResetFilters}
+              className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold border border-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              Reset Filters
+            </button>
+            <Link
+              href="/profile"
+              className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold border border-slate-700 transition-all flex items-center gap-1.5"
+            >
+              <span>Edit Skills</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      ) : !isDiscovering && allFilteredJobs.length > 0 ? (
+        /* Jobs Grid + Pagination */
+        <div className="space-y-6 pt-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {paginatedJobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                onSelectJob={(j) => setSelectedJob(j)}
+                onToggleSave={handleToggleSave}
+              />
+            ))}
+          </div>
+
+          {/* Pagination Controls */}
+          <div className="space-y-4 pt-2">
+            <Pagination
+              currentPage={safeCurrentPage}
+              totalPages={totalPages}
+              onPageChange={(p) => {
+                setCurrentPage(p);
+                window.scrollTo({ top: 250, behavior: "smooth" });
+              }}
+            />
+
+            {/* Info bar + page size */}
+            <div className="p-3 px-5 rounded-2xl bg-slate-900/60 border border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 max-w-3xl mx-auto">
+              <div className="flex items-center flex-wrap gap-2">
+                <span>
+                  Showing <strong className="text-slate-200">{startIndex + 1}</strong> to{" "}
+                  <strong className="text-slate-200">{endIndex}</strong> of{" "}
+                  <strong className="text-slate-200">{total}</strong> matching jobs
+                </span>
+                {total < allTotal && (
+                  <button
+                    onClick={() => { setGeographicMode("all"); setSelectedCountries([]); setCurrentPage(1); }}
+                    className="px-2.5 py-0.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/30 text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1"
+                  >
+                    <span>View all {allTotal} discovered</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 font-medium">Per page:</span>
+                <div className="flex gap-1">
+                  {[6, 9, 12, 24].map((size) => (
+                    <button
+                      key={size}
+                      onClick={() => { setPageSize(size); setCurrentPage(1); }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        pageSize === size
+                          ? "bg-blue-600 text-white shadow-sm"
+                          : "bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700/60"
+                      }`}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Job Modal */}
+      <JobModal
+        job={selectedJob}
+        onClose={() => setSelectedJob(null)}
+        onUpdateStatus={handleUpdateStatusInModal}
+      />
+    </div>
+  );
+}

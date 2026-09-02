@@ -1,0 +1,159 @@
+"use client";
+import { useState } from "react";
+import { Job, SavedStatus } from "@/types/job";
+import { MatchBadge } from "./match-badge";
+import { formatSalary, formatRelativeTime, decodeHtmlEntities } from "@/lib/utils";
+import { Bookmark, MapPin, Building2, ExternalLink, Globe, Sparkles, Check, ChevronRight, DollarSign } from "lucide-react";
+
+interface JobCardProps {
+  job: Job;
+  onSelectJob: (job: Job) => void;
+  onToggleSave?: (job: Job, currentStatus: SavedStatus | null) => void;
+}
+
+export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
+  const [isSaving, setIsSaving] = useState(false);
+  const isSaved = Boolean(job.savedStatus);
+
+  const handleSaveClick = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!onToggleSave) return;
+    setIsSaving(true);
+    const newStatus = isSaved ? null : "SAVED";
+    await onToggleSave(job, newStatus);
+    setIsSaving(false);
+  };
+
+  const matchScore = job.match?.overallScore || 0;
+  const hasSalary = Boolean(job.salaryMin || job.salaryMax);
+
+  const cleanTitle = decodeHtmlEntities(job.title);
+  const cleanCompany = decodeHtmlEntities(job.company);
+  const cleanDescription = decodeHtmlEntities(job.description);
+
+  return (
+    <div
+      onClick={() => onSelectJob(job)}
+      className="group relative p-5 rounded-2xl border border-slate-800 bg-[#0f172a]/90 hover:bg-[#131d35] hover:border-slate-700 transition-all duration-200 cursor-pointer shadow-lg shadow-black/20 hover:shadow-blue-500/5 flex flex-col justify-between"
+    >
+      <div>
+        {/* Card Header: Company, Location, Match Badge */}
+        <div className="flex items-start justify-between gap-4 mb-3">
+          <div className="flex items-start gap-3">
+            <div className="h-11 w-11 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center font-bold text-slate-300 text-sm overflow-hidden shrink-0">
+              {job.companyLogo ? (
+                <img src={job.companyLogo} alt={cleanCompany} className="h-full w-full object-contain p-1" />
+              ) : (
+                <span>{cleanCompany.substring(0, 2).toUpperCase()}</span>
+              )}
+            </div>
+            <div>
+              <h3 className="font-semibold text-slate-100 group-hover:text-blue-400 transition-colors line-clamp-1 text-base">
+                {cleanTitle}
+              </h3>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
+                <span className="font-medium text-slate-300 flex items-center gap-1">
+                  <Building2 className="h-3 w-3 text-slate-500" />
+                  {cleanCompany}
+                </span>
+                <span>•</span>
+                <span className="flex items-center gap-1">
+                  <MapPin className="h-3 w-3 text-slate-500" />
+                  {job.location}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            <MatchBadge score={matchScore} size="md" />
+          </div>
+        </div>
+
+        {/* Tags row: Remote, Seniority, Salary */}
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20 capitalize">
+            {job.remoteType}
+          </span>
+          {job.seniorityLevel && (
+            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 capitalize">
+              {job.seniorityLevel}
+            </span>
+          )}
+          {hasSalary ? (
+            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+              <DollarSign className="h-3 w-3" />
+              {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod)}
+            </span>
+          ) : (
+            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-normal bg-slate-800/80 text-slate-400 border border-slate-700/50">
+              Salary not disclosed
+            </span>
+          )}
+        </div>
+
+        {/* Brief snippet */}
+        <p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed">
+          {cleanDescription}
+        </p>
+
+        {/* Skills preview */}
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {job.requiredSkills.slice(0, 5).map((skill) => {
+            const isMatched = job.match?.strongMatches.includes(skill);
+            return (
+              <span
+                key={skill}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium border flex items-center gap-1 ${
+                  isMatched
+                    ? "bg-blue-500/15 text-blue-300 border-blue-500/30 font-semibold"
+                    : "bg-slate-800/80 text-slate-300 border-slate-700/60"
+                }`}
+              >
+                {isMatched && <Check className="h-2.5 w-2.5 text-blue-400" />}
+                {skill}
+              </span>
+            );
+          })}
+          {job.requiredSkills.length > 5 && (
+            <span className="px-1.5 py-0.5 rounded text-[11px] text-slate-500">
+              +{job.requiredSkills.length - 5}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Card Footer */}
+      <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
+        <div className="flex items-center gap-2">
+          <span>{formatRelativeTime(job.postedAt)}</span>
+          <span>•</span>
+          <span className="flex items-center gap-1 text-slate-400 font-medium">
+            <Globe className="h-3 w-3 text-blue-400" />
+            {job.sourceName}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleSaveClick}
+            disabled={isSaving}
+            className={`p-2 rounded-lg border transition-all cursor-pointer ${
+              isSaved
+                ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
+                : "bg-slate-800/80 text-slate-400 border-slate-700 hover:text-slate-200"
+            }`}
+            title={isSaved ? "Saved" : "Save Job"}
+          >
+            <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-amber-400" : ""}`} />
+          </button>
+
+          <span className="p-2 rounded-lg bg-blue-600/10 text-blue-400 hover:bg-blue-600/20 border border-blue-500/20 flex items-center gap-1 font-medium transition-colors">
+            Details
+            <ChevronRight className="h-3 w-3" />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,26 +1,50 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --background: #0b0f19;
+  --foreground: #f8fafc;
+  --card: #131c2e;
+  --card-border: #24324d;
+  --primary: #3b82f6;
+  --accent: #10b981;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: radial-gradient(circle at 50% 0%, #172554 0%, #0b0f19 50%, #030712 100%);
+  color: #f8fafc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom modern scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0f19;
+}
+::-webkit-scrollbar-thumb {
+  background: #25334d;
+  border-radius: 6px;
+  border: 1px solid #334566;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3b82f6;
+}
+
+/* Card Glow and Glassmorphism */
+.glass-panel {
+  background: rgba(19, 28, 46, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(51, 69, 102, 0.6);
+}
+
+.glass-panel-hover:hover {
+  background: rgba(26, 38, 62, 0.95);
+  border-color: rgba(96, 165, 250, 0.4);
+  box-shadow: 0 10px 30px -10px rgba(59, 130, 246, 0.15);
 }
