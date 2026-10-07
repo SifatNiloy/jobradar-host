@@ -19,6 +19,52 @@ const CLOSED_PHRASES = [
   "deadline passed"
 ];
 
+function normalizedRemoteType(value: unknown): string {
+  return typeof value === "string" ? value.toLowerCase().trim() : "";
+}
+
+function isBangladeshEligibleJob(job: {
+  country?: string | null;
+  location?: string | null;
+  remoteType?: unknown;
+  description?: string | null;
+}): boolean {
+  const country = (job.country || "").toLowerCase().trim();
+  const location = (job.location || "").toLowerCase().trim();
+  const description = (job.description || "").toLowerCase();
+  const remoteType = normalizedRemoteType(job.remoteType);
+
+  const isBangladeshLocation =
+    country.includes("bangladesh") ||
+    location.includes("bangladesh") ||
+    location.includes("dhaka") ||
+    location.includes("chittagong") ||
+    location.includes("sylhet");
+
+  if (isBangladeshLocation) return true;
+  if (remoteType !== "remote") return false;
+
+  // A remote role is safe for this filter only when the source does not
+  // restrict applicants to another country or region. Do not treat a role
+  // marked merely "remote" as worldwide: e.g. "Europe" may mean EU-only.
+  const hasRestrictedLocation = Boolean(location) &&
+    !location.includes("remote") &&
+    !location.includes("worldwide") &&
+    !location.includes("anywhere") &&
+    !location.includes("global");
+
+  if (hasRestrictedLocation) return false;
+
+  return (
+    country.includes("remote") ||
+    country.includes("worldwide") ||
+    country.includes("global") ||
+    location === "" ||
+    location === "n/a" ||
+    /\b(worldwide|anywhere|global|work from anywhere|open to all locations)\b/.test(description)
+  );
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -28,7 +74,7 @@ export async function GET(req: NextRequest) {
     const seniority = searchParams.get("seniority");
     const minMatch = searchParams.get("minMatch") ? Number(searchParams.get("minMatch")) : 0;
     const dateRange = searchParams.get("dateRange") || "all";
-    const sort = searchParams.get("sort") || "best_match";
+    const sort = searchParams.get("sort") || "newest";
     // By default, only show jobs with some skill relevance (skillScore > 0)
     // User can override with minMatch=0 to see all jobs
     const showAllSkills = searchParams.get("minMatch") === "0";
@@ -71,8 +117,8 @@ export async function GET(req: NextRequest) {
     }
 
     // 2. Filter by multi-country selection / scope
-    // IMPORTANT: Country filter means "jobs this person (from that country) can apply to"
-    // So Bangladesh filter = jobs physically IN Bangladesh + all remote/worldwide jobs
+    // IMPORTANT: Bangladesh targeting is location-aware. It includes jobs in
+    // Bangladesh plus unrestricted remote roles, not foreign office roles.
     if (countriesParam && countriesParam !== "all") {
       const selectedCountries = countriesParam
         .split(",")
@@ -87,7 +133,7 @@ export async function GET(req: NextRequest) {
           const jobCountry = (j.country || "").toLowerCase();
           const jobLocation = (j.location || "").toLowerCase();
           const isRemoteJob =
-            j.remoteType === "remote" ||
+            normalizedRemoteType(j.remoteType) === "remote" ||
             jobCountry.includes("remote") ||
             jobCountry.includes("worldwide") ||
             jobLocation.includes("worldwide") ||
@@ -96,19 +142,10 @@ export async function GET(req: NextRequest) {
             jobLocation === "" ||
             jobLocation === "n/a";
 
-          // If Bangladesh is selected: show BD-based jobs + all remote/worldwide jobs
-          // (since remote jobs accept applicants from Bangladesh)
+          // Bangladesh targeting is strict: include BD roles and only
+          // unrestricted remote roles that can actually be worked from BD.
           if (includesBangladesh) {
-            const isBdJob =
-              jobCountry.includes("bangladesh") ||
-              jobLocation.includes("bangladesh") ||
-              jobLocation.includes("dhaka") ||
-              jobLocation.includes("chittagong") ||
-              jobLocation.includes("sylhet") ||
-              j.sourceName?.toLowerCase().includes("bdjobs") ||
-              j.sourceName?.toLowerCase().includes("careerjet bd") ||
-              j.sourceName?.toLowerCase().includes("bd tech");
-            return isBdJob || isRemoteJob;
+            return isBangladeshEligibleJob(j);
           }
 
           // Worldwide / Remote only mode

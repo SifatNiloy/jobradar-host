@@ -197,12 +197,9 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
     finalJobs = skillRelevantJobs;
   }
 
-  // Sort: best match score first, then by newest posting date as tiebreaker
+  // Keep the analyzed result set newest-first. The API applies the selected
+  // view filters and sort again before returning cards to the page.
   finalJobs.sort((a, b) => {
-    const scoreA = a.match?.overallScore ?? 0;
-    const scoreB = b.match?.overallScore ?? 0;
-    const scoreDiff = scoreB - scoreA;
-    if (Math.abs(scoreDiff) >= 5) return scoreDiff;
     return new Date(b.postedAt || "1970-01-01").getTime() - new Date(a.postedAt || "1970-01-01").getTime();
   });
 

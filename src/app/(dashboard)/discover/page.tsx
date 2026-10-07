@@ -229,7 +229,8 @@ export default function DiscoverPage() {
   const [seniority, setSeniority] = useState("all");
   const [minMatch, setMinMatch] = useState(0);
   const [dateRange, setDateRange] = useState("all");
-  const [sort, setSort] = useState("best_match");
+  // The discovery pipeline presents filtered jobs newest-first by default.
+  const [sort, setSort] = useState("newest");
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -323,6 +324,10 @@ export default function DiscoverPage() {
   };
 
   const triggerLiveDiscovery = async () => {
+    // A fresh scan replaces the result set, but user-selected filters are
+    // view preferences and must remain active throughout the scan.
+    setCurrentPage(1);
+
     setIsDiscovering(true);
     setDiscoveryPhase(1);
     setDiscoveredCount(null);
