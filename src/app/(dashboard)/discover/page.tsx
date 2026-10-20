@@ -651,20 +651,22 @@ export default function DiscoverPage() {
 
           {/* Pagination Controls */}
           <div className="space-y-4 pt-2">
-            <Pagination
-              currentPage={safeCurrentPage}
-              totalPages={totalPages}
-              onPageChange={(p) => {
-                setCurrentPage(p);
-                window.scrollTo({ top: 250, behavior: "smooth" });
-              }}
-            />
+            {totalPages > 1 && (
+              <Pagination
+                currentPage={safeCurrentPage}
+                totalPages={totalPages}
+                onPageChange={(p) => {
+                  setCurrentPage(p);
+                  window.scrollTo({ top: 250, behavior: "smooth" });
+                }}
+              />
+            )}
 
             {/* Info bar + page size */}
             <div className="p-3 px-5 rounded-2xl bg-slate-900/60 border border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 max-w-3xl mx-auto">
               <div className="flex items-center flex-wrap gap-2">
                 <span>
-                  Showing <strong className="text-slate-200">{startIndex + 1}</strong> to{" "}
+                  Showing <strong className="text-slate-200">{total === 0 ? 0 : startIndex + 1}</strong> to{" "}
                   <strong className="text-slate-200">{endIndex}</strong> of{" "}
                   <strong className="text-slate-200">{total}</strong> matching jobs
                 </span>

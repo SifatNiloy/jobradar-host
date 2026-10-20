@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Job, SavedStatus } from "@/types/job";
 import { MatchBadge } from "./match-badge";
 import { formatSalary, formatRelativeTime, decodeHtmlEntities, getFreshnessBadge } from "@/lib/utils";
-import { Bookmark, MapPin, Building2, Globe, Check, ChevronRight, DollarSign, Sparkles } from "lucide-react";
+import { Bookmark, MapPin, Building2, Globe, Check, ChevronRight, DollarSign, Sparkles, Clock } from "lucide-react";
 
 interface JobCardProps {
   job: Job;
@@ -66,14 +66,23 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
           </div>
 
           <div className="shrink-0">
-            <MatchBadge score={matchScore} size="md" />
+            <MatchBadge
+              score={matchScore}
+              size="md"
+              status={job.match?.eligibilityStatus}
+              verdict={job.match?.eligibilityVerdict}
+            />
           </div>
         </div>
 
         {/* Tags row: Freshness, Remote, Seniority, Salary */}
         <div className="flex flex-wrap items-center gap-1.5 mb-3">
-          <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getFreshnessBadge(job.postedAt).color}`}>
-            {getFreshnessBadge(job.postedAt).label}
+          <span
+            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border flex items-center gap-1 ${getFreshnessBadge(job.postedAt).color}`}
+            title={job.postedAt ? `Posted: ${new Date(job.postedAt).toLocaleString()}` : "Posting time not listed by source"}
+          >
+            <Clock className="h-3 w-3 shrink-0" />
+            <span>{getFreshnessBadge(job.postedAt).label}</span>
           </span>
           <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20 capitalize">
             {job.remoteType}
@@ -138,10 +147,13 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
       {/* Card Footer */}
       <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
         <div className="flex items-center gap-2">
-          <span>{formatRelativeTime(job.postedAt)}</span>
+          <span className="flex items-center gap-1 text-slate-400">
+            <Clock className="h-3 w-3 text-slate-500 shrink-0" />
+            <span>{formatRelativeTime(job.postedAt)}</span>
+          </span>
           <span>•</span>
           <span className="flex items-center gap-1 text-slate-400 font-medium">
-            <Globe className="h-3 w-3 text-blue-400" />
+            <Globe className="h-3 w-3 text-blue-400 shrink-0" />
             {job.sourceName}
           </span>
         </div>

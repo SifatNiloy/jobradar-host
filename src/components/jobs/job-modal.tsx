@@ -9,7 +9,7 @@ import { formatSalary, formatRelativeTime, decodeHtmlEntities } from "@/lib/util
 import { 
   X, Building2, MapPin, ExternalLink, Globe, 
   CheckCircle2, Link2, Bot, Send, Sparkles, Copy, Check,
-  RefreshCw
+  RefreshCw, Clock
 } from "lucide-react";
 
 interface JobModalProps {
@@ -215,8 +215,9 @@ function JobModalContent({
                   {job.location}
                 </span>
                 <span>•</span>
-                <span className="text-xs text-slate-500">
-                  Posted {formatRelativeTime(job.postedAt)}
+                <span className="text-xs text-slate-400 flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5 text-slate-500" />
+                  {job.postedAt ? `Posted ${formatRelativeTime(job.postedAt)}` : "Posting date not listed"}
                 </span>
               </div>
             </div>

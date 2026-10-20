@@ -67,7 +67,14 @@ export function normalizeDiscoveredJob(raw: RawDiscoveredJob): Job {
   const preferredSkills = cleanSkillList(raw.preferredSkills);
 
   // Extract genuine skills from title and description if requiredSkills is empty
-  if (requiredSkills.length === 0) {
+  const NON_TECH_TITLES = [
+    "learning & development", "human resources", "hr ", "recruiter", "talent acquisition",
+    "accountant", "accounting", "sales executive", "marketing specialist", "office assistant",
+    "administrative", "customer support", "customer service"
+  ];
+  const isNonTech = NON_TECH_TITLES.some((nt) => title.toLowerCase().includes(nt));
+
+  if (requiredSkills.length === 0 && !isNonTech) {
     const textToCheck = `${title} ${raw.description || ""}`.toLowerCase();
     const keywordMap: Array<[string, string]> = [
       ["react", "React.js"],
@@ -110,10 +117,66 @@ export function normalizeDiscoveredJob(raw: RawDiscoveredJob): Job {
     if (requiredSkills.length === 0) {
       if (title.toLowerCase().includes("annotation") || title.toLowerCase().includes("data")) {
         requiredSkills.push("Data Annotation", "Data Entry");
-      } else {
-        requiredSkills.push("Software Development");
       }
     }
+  }
+
+  // Infer seniority and experience requirements from title and description
+  const fullTextLower = `${title} ${raw.description || ""}`.toLowerCase();
+  let seniorityLevel = raw.seniorityLevel || "mid";
+  let experienceMin = raw.experienceMin ?? null;
+  let experienceMax = raw.experienceMax ?? null;
+
+  // Extract explicit numeric experience from description (e.g. "4-8 years", "5+ years", "at least 3 years")
+  const expRangeMatch = fullTextLower.match(/(?:experience|exp)[\s:]*(\d+)\s*(?:-|to)\s*(\d+)\s*(?:\+)?\s*years?/);
+  const expPlusMatch = fullTextLower.match(/(?:experience|exp)[\s:]*(\d+)\s*\+\s*years?/);
+  const expMinMatch = fullTextLower.match(/(?:minimum|at least)[\s:]*(\d+)\s*years?/);
+  const generalExpMatch = fullTextLower.match(/(\d+)\s*(?:-|to)\s*(\d+)\s*years?\s*(?:of\s*)?experience/);
+
+  if (expRangeMatch) {
+    experienceMin = Number(expRangeMatch[1]);
+    experienceMax = Number(expRangeMatch[2]);
+  } else if (generalExpMatch) {
+    experienceMin = Number(generalExpMatch[1]);
+    experienceMax = Number(generalExpMatch[2]);
+  } else if (expPlusMatch) {
+    experienceMin = Number(expPlusMatch[1]);
+  } else if (expMinMatch) {
+    experienceMin = Number(expMinMatch[1]);
+  }
+
+  // Infer seniorityLevel and fallback experienceMin from title
+  const titleLower = title.toLowerCase();
+  if (
+    titleLower.includes("lead") ||
+    titleLower.includes("principal") ||
+    titleLower.includes("staff") ||
+    titleLower.includes("architect") ||
+    titleLower.includes("director") ||
+    titleLower.includes("head of")
+  ) {
+    seniorityLevel = "senior";
+    if (experienceMin === null) experienceMin = 6;
+  } else if (
+    titleLower.includes("senior") ||
+    titleLower.includes("sr.") ||
+    titleLower.includes("sr ")
+  ) {
+    seniorityLevel = "senior";
+    if (experienceMin === null) experienceMin = 4;
+  } else if (
+    titleLower.includes("junior") ||
+    titleLower.includes("jr.") ||
+    titleLower.includes("entry") ||
+    titleLower.includes("associate") ||
+    titleLower.includes("intern") ||
+    titleLower.includes("trainee") ||
+    titleLower.includes("fresher")
+  ) {
+    seniorityLevel = "junior";
+    if (experienceMin === null) experienceMin = 0;
+  } else if (experienceMin === null) {
+    experienceMin = 2;
   }
 
   return {
@@ -125,7 +188,7 @@ export function normalizeDiscoveredJob(raw: RawDiscoveredJob): Job {
     country,
     remoteType: raw.remoteType || "remote",
     employmentType: raw.employmentType || "full-time",
-    seniorityLevel: raw.seniorityLevel || "mid",
+    seniorityLevel,
     salaryMin: raw.salaryMin || null,
     salaryMax: raw.salaryMax || null,
     salaryCurrency: raw.salaryCurrency || (raw.salaryMin ? "USD" : null),
@@ -133,9 +196,9 @@ export function normalizeDiscoveredJob(raw: RawDiscoveredJob): Job {
     description: raw.description || `${title} at ${company}. Great opportunity to work on modern software architectures.`,
     requiredSkills,
     preferredSkills,
-    experienceMin: raw.experienceMin || null,
-    experienceMax: raw.experienceMax || null,
-    postedAt: raw.postedAt || now,
+    experienceMin,
+    experienceMax,
+    postedAt: raw.postedAt || null,
     discoveredAt: now,
     lastCheckedAt: now,
     status: "NEW" as JobFreshness,

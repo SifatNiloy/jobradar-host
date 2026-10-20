@@ -79,28 +79,63 @@ export async function computeJobMatch(job: Job, profile: UserProfile): Promise<J
   }
 
   // 1. Skill Match (40% weight)
-  const skillScore = evaluatedCount > 0 ? Math.min(100, Math.round(totalSkillScore / evaluatedCount)) : 80;
+  let skillScore = 0;
+  if (evaluatedCount > 0) {
+    skillScore = Math.min(100, Math.round(totalSkillScore / evaluatedCount));
+  } else {
+    // If job didn't have explicit skills listed, check if candidate's skills are mentioned in title/desc
+    const fullText = `${job.title} ${job.description}`.toLowerCase();
+    let mentionedCount = 0;
+    for (const [uSkill] of userSkillMap.entries()) {
+      if (fullText.includes(uSkill)) {
+        mentionedCount++;
+      }
+    }
+    if (mentionedCount > 0) {
+      skillScore = Math.min(70, 30 + mentionedCount * 10);
+    } else {
+      skillScore = 15; // Unspecified skills and candidate stack not mentioned
+    }
+  }
 
   // 2. Experience Match (20% weight)
-  let experienceScore = 90;
-  const userExp = profile.yearsOfExperience || 3;
-  const reqMinExp = job.experienceMin || 2;
-  const reqMaxExp = job.experienceMax || 5;
+  let experienceScore = 80;
+  const userExp = profile.yearsOfExperience ?? 2;
+  
+  // Infer required minimum experience accurately
+  let reqMinExp = job.experienceMin ?? null;
+  if (reqMinExp === null) {
+    const tLower = job.title.toLowerCase();
+    if (tLower.includes("lead") || tLower.includes("principal") || tLower.includes("staff") || tLower.includes("architect")) {
+      reqMinExp = 6;
+    } else if (tLower.includes("senior") || tLower.includes("sr.") || tLower.includes("sr ") || job.seniorityLevel === "senior") {
+      reqMinExp = 4;
+    } else if (tLower.includes("junior") || tLower.includes("jr.") || tLower.includes("entry") || tLower.includes("associate") || tLower.includes("intern") || job.seniorityLevel === "junior") {
+      reqMinExp = 0;
+    } else {
+      reqMinExp = 2;
+    }
+  }
 
-  if (userExp >= reqMinExp && userExp <= reqMaxExp + 2) {
+  const expDiff = reqMinExp - userExp;
+  let hasMajorExperienceGap = false;
+
+  if (expDiff <= 0) {
     experienceScore = 100;
     matchReasons.push(`Your ${userExp} years of experience directly aligns with the required ${reqMinExp}+ years.`);
-  } else if (userExp < reqMinExp) {
-    const diff = reqMinExp - userExp;
-    experienceScore = Math.max(40, 100 - diff * 20);
-    matchReasons.push(`Role requests ${reqMinExp}+ years vs your ${userExp} years of experience.`);
+  } else if (expDiff === 1) {
+    // 1-year gap is acceptable stretch margin
+    experienceScore = 75;
+    matchReasons.push(`Role requests ${reqMinExp}+ years vs your ${userExp} years of experience (manageable 1-year stretch).`);
   } else {
-    experienceScore = 90;
-    matchReasons.push(`You exceed the minimum experience baseline.`);
+    // Gap > 1 year (e.g. 4+ years required vs 2 years user -> 2+ years gap)
+    hasMajorExperienceGap = true;
+    experienceScore = Math.max(10, 40 - expDiff * 15);
+    matchReasons.push(`Role strictly requires ${reqMinExp}+ years vs your ${userExp} years of experience (${expDiff}-year gap).`);
   }
 
   // 3. Location / Remote Match (15% weight)
-  let locationScore = 80;
+  let locationScore = 70;
   const isUserRemote = profile.remotePreference === "remote" || profile.remotePreference === "any";
   const isJobRemote = job.remoteType === "remote";
 
@@ -112,59 +147,109 @@ export async function computeJobMatch(job: Job, profile: UserProfile): Promise<J
   } else if (job.country && profile.preferredCountries.some((c) => c.toLowerCase().includes(job.country?.toLowerCase() || ""))) {
     locationScore = 95;
   } else {
-    locationScore = 70;
+    locationScore = 65;
   }
 
-  // 4. Job Preference Match (10% weight)
-  let preferenceScore = 85;
+  // 4. Job Preference & Role Relevance Match (15% weight)
+  let preferenceScore = 20;
   const titleLower = job.title.toLowerCase();
   const matchedTitle = profile.preferredTitles.find((pt) => titleLower.includes(pt.toLowerCase()));
+  
+  const TECH_KEYWORDS = [
+    "engineer", "developer", "architect", "programmer", "frontend", "front-end", "backend",
+    "back-end", "fullstack", "full stack", "full-stack", "software", "web", "devops",
+    "data engineer", "machine learning", "ai", "sde", "qa engineer", "tech lead", "coder"
+  ];
+  const isTechTitle = TECH_KEYWORDS.some((kw) => titleLower.includes(kw));
+
+  const NON_TECH_KEYWORDS = [
+    "learning & development", "human resources", "hr ", "recruiter", "talent acquisition",
+    "accountant", "accounting", "sales executive", "marketing specialist", "office assistant",
+    "administrative", "customer support", "customer service", "receptionist"
+  ];
+  const isExplicitNonTech = NON_TECH_KEYWORDS.some((nt) => titleLower.includes(nt));
+
+  let isRoleMismatch = false;
+
   if (matchedTitle) {
     preferenceScore = 100;
     matchReasons.push(`Matches your targeted title: "${matchedTitle}".`);
+  } else if (isTechTitle && !isExplicitNonTech) {
+    preferenceScore = 50; // Tech role, but different specialization
+  } else {
+    preferenceScore = 0; // Not a targeted tech role
+    isRoleMismatch = true;
+    skillScore = Math.min(skillScore, 10); // Heavy penalty on skills if role is non-tech
   }
 
-  // 5. Seniority Match (10% weight)
-  let seniorityScore = 85;
+  // 5. Seniority Match (5% weight)
+  let seniorityScore = 80;
   if (job.seniorityLevel && profile.seniorityLevel) {
     if (job.seniorityLevel === profile.seniorityLevel) {
       seniorityScore = 100;
     } else if (
+      (profile.seniorityLevel === "junior" && job.seniorityLevel === "mid") ||
       (profile.seniorityLevel === "mid" && job.seniorityLevel === "senior") ||
       (profile.seniorityLevel === "senior" && job.seniorityLevel === "lead")
     ) {
-      seniorityScore = 80;
+      seniorityScore = 75;
+    } else if (profile.seniorityLevel === "junior" && (job.seniorityLevel === "senior" || reqMinExp >= 4)) {
+      // Junior applying to Senior role: severe seniority mismatch
+      seniorityScore = 15;
     } else {
-      seniorityScore = 65;
+      seniorityScore = 40;
     }
   }
 
   // 6. Other Factors (5% weight)
-  const otherScore = job.salaryMin || job.companyLogo ? 95 : 80;
+  const otherScore = job.salaryMin || job.companyLogo ? 90 : 70;
 
-  // Composite calculation according to Section 23 weights
-  const overallScore = Math.round(
+  // Composite calculation
+  let overallScore = Math.round(
     skillScore * 0.4 +
     experienceScore * 0.2 +
     locationScore * 0.15 +
-    preferenceScore * 0.1 +
-    seniorityScore * 0.1 +
+    preferenceScore * 0.15 +
+    seniorityScore * 0.05 +
     otherScore * 0.05
   );
+
+  // If there's an explicit role mismatch, cap score immediately
+  if (isRoleMismatch) {
+    overallScore = Math.min(overallScore, 28);
+  }
+
+  // If there's a major experience gap (> 1 year, e.g. Senior role for a 2-year junior):
+  if (hasMajorExperienceGap) {
+    overallScore = Math.min(overallScore, 42); // CANNOT EXCEED 42%!
+  }
 
   // Default baseline assessment
   let eligibilityStatus: EligibilityStatus = "ELIGIBLE";
   let eligibilityVerdict = "High Match — Ready to Apply";
-  if (overallScore < 60) {
+
+  if (isRoleMismatch) {
+    eligibilityStatus = "GAP";
+    eligibilityVerdict = "Low Fit — Role Mismatch";
+  } else if (hasMajorExperienceGap) {
+    eligibilityStatus = "GAP";
+    eligibilityVerdict = `Experience Gap — Requires ${reqMinExp}+ Years`;
+  } else if (expDiff === 1) {
+    eligibilityStatus = "STRETCH";
+    eligibilityVerdict = "Stretch Fit — 1 Year Experience Gap";
+    if (overallScore >= 70) overallScore = 68;
+  } else if (overallScore < 50 || skillScore < 30) {
     eligibilityStatus = "GAP";
     eligibilityVerdict = "High Skill Gap — Up-skilling Advised";
-  } else if (overallScore < 75 || missingSkills.length > 2) {
+  } else if (overallScore < 70 || missingSkills.length > 2) {
     eligibilityStatus = "STRETCH";
     eligibilityVerdict = "Stretch Fit — Emphasize Adaptability";
   }
 
   let aiExplanation = `Strong fit for ${job.title} at ${job.company}. You have ${strongMatches.length} core primary skill matches (${strongMatches.slice(0, 3).join(", ") || "core tech"}) with high confidence.`;
-  if (missingSkills.length > 0) {
+  if (hasMajorExperienceGap) {
+    aiExplanation = `Experience Gap: This position explicitly targets a Senior engineer with ${reqMinExp}+ years of experience. With ${userExp} years, this exceeds the normal 1-year stretch margin.`;
+  } else if (missingSkills.length > 0) {
     aiExplanation += ` Highlight your ability to quickly adapt to ${missingSkills.slice(0, 2).join(" & ")}.`;
   }
 
@@ -175,7 +260,9 @@ export async function computeJobMatch(job: Job, profile: UserProfile): Promise<J
   ];
   let applicationTips: string[] = [
     `Highlight your hands-on experience with ${strongMatches.slice(0, 2).join(" and ") || "key technologies"} in your summary.`,
-    missingSkills.length > 0
+    hasMajorExperienceGap
+      ? `Acknowledge your ${userExp} years vs ${reqMinExp}+ years required by demonstrating high-velocity project outcomes and production ownership.`
+      : missingSkills.length > 0
       ? `Address ${missingSkills[0]} by showing projects where you learned similar frameworks quickly.`
       : "Link directly to your GitHub portfolio and live demos."
   ];
@@ -195,6 +282,21 @@ export async function computeJobMatch(job: Job, profile: UserProfile): Promise<J
         }
         if (geminiAssessment.applicationTips && geminiAssessment.applicationTips.length > 0) {
           applicationTips = geminiAssessment.applicationTips;
+        }
+
+        // Reconcile overallScore with AI assessment verdict:
+        const verdictLower = eligibilityVerdict.toLowerCase();
+        if (hasMajorExperienceGap) {
+          // Rule-based experience gap takes absolute precedence: a junior cannot be "Ready to Apply" for a Senior 4+ yr role
+          eligibilityStatus = "GAP";
+          eligibilityVerdict = `Experience Gap — Requires ${reqMinExp}+ Years`;
+          overallScore = Math.min(overallScore, 42);
+        } else if (eligibilityStatus === "GAP" || verdictLower.includes("mismatch") || verdictLower.includes("low fit") || verdictLower.includes("experience gap")) {
+          overallScore = Math.min(overallScore, isRoleMismatch ? 25 : 38);
+        } else if (eligibilityStatus === "STRETCH") {
+          overallScore = Math.min(Math.max(overallScore, 50), 68);
+        } else if (eligibilityStatus === "ELIGIBLE" && !isRoleMismatch) {
+          overallScore = Math.max(overallScore, 72);
         }
       }
     } catch (geminiErr) {

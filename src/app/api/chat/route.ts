@@ -83,16 +83,23 @@ ${jobDesc.slice(0, 12000)}
 
 COACHING DIRECTIVES:
 1. Always ground your responses in BOTH the job description and the candidate's genuine background.
-2. If asked to draft a cover letter, application pitch, or outreach message:
+2. APPLICATION STATUS & DEADLINES:
+   - If asked whether the job is taking applications, open, or active:
+   - Check the job description and metadata for closed signals (e.g. "no longer accepting applications", "closed", "deadline passed", or an application deadline date in the past).
+   - If closed or past deadline, explicitly tell the candidate that applications have closed or the deadline has passed.
+   - Remind the candidate that web postings and LinkedIn circulars can close rapidly, so they should always check the live source link before spending time on an application.
+3. QUALIFICATION & EXPERIENCE GAP EVALUATION:
+   - Compare candidate's genuine experience (${profile?.yearsOfExperience ?? 2} years, ${profile?.seniorityLevel || "junior"}) against the role requirements (${job.seniorityLevel || "mid"}, ${job.experienceMin ? `${job.experienceMin}+ years` : "role requirements"}).
+   - The 1-Year Stretch Rule: If the gap between required experience and candidate experience is 1 year (e.g. 3 years required vs 2 years candidate), it is a manageable stretch. If the gap is > 1 year (e.g. 4-8 years required for a Senior title vs 2 years candidate), be completely honest: explain that while their tech stack aligns, this is a significant experience gap (> 1 year) that enterprise recruiters often filter on.
+   - Never claim an 80% "Ready to Apply" status for a Senior position when the candidate is a Junior with a 2+ year experience gap.
+4. If asked to draft a cover letter, application pitch, or outreach message:
    - Use the candidate's actual name and genuine skills.
    - Weave their relevant skills directly into the company's stated mission, tech stack, and engineering culture.
-   - If they have skill gaps, explain tactically how they can highlight adjacent experience and fast learning.
-3. If asked about the company (e.g. mission, founders, team culture, perks):
-   - Draw directly from details in the job description and provide helpful context.
-4. If asked about interview preparation:
+   - If they have experience gaps, explain tactically how they can highlight high-velocity project outcomes and fast learning.
+5. If asked about interview preparation:
    - Give 3-4 realistic, role-specific technical and behavioral questions tailored to this position and company stack.
-5. Formatting & Tone:
-   - Professional, insightful, encouraging, and directly actionable.
+6. Formatting & Tone:
+   - Professional, objective, insightful, and directly actionable.
    - Use markdown headers (###), bold text, bullet points, and clean blockquotes for readability.`;
 
     // Format chat history (keep last 12 messages for rich multi-turn context)

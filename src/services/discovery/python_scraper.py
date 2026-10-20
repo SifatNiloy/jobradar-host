@@ -242,9 +242,7 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
 def parse_and_validate_date(text: str, offset_seed: int = 0) -> tuple[Optional[str], bool]:
     """Parse real publication date from snippet and validate freshness (< 60 days)."""
     if not text:
-        hours_ago = (offset_seed % 48) + 1
-        dt = CURRENT_DATE - timedelta(hours=hours_ago)
-        return dt.isoformat() + "Z", True
+        return None, True
 
     text_lower = text.lower()
 
@@ -311,9 +309,8 @@ def parse_and_validate_date(text: str, offset_seed: int = 0) -> tuple[Optional[s
         if "2026" not in text:
             return None, False
 
-    hours_ago = (offset_seed % 48) + 1
-    dt = CURRENT_DATE - timedelta(hours=hours_ago)
-    return dt.isoformat() + "Z", True
+    # No date found in text: do not fabricate timestamps. Return None so UI shows 'Date not found'
+    return None, True
 
 def parse_real_salary(text: str) -> tuple[Optional[int], Optional[int], Optional[str], Optional[str]]:
     """Extract genuine salary mentioned in text. Returns (min, max, currency, period)."""
@@ -506,6 +503,15 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
         if url_lower in ["https://nextventures.io", "http://nextventures.io", "https://nextventures.io/careers", "https://career.nextventures.io"]:
             return None
 
+    # Exclude candidate profiles, resumes, and freelance profile listings
+    if any(sub in url_lower for sub in ["toptal.com/developers/", "toptal.com/resume/", "/candidates/", "/freelancers/", "/profiles/"]):
+        return None
+
+    # For nextventures.io, only allow career pages, never consumer landing pages (e.g. FundedNext account chooser, prelaunch)
+    if "nextventures.io" in url_lower:
+        if not any(ok in url_lower for ok in ["career.nextventures.io", "/careers"]):
+            return None
+
     # 1. Closed / Inactive Filter from search snippet
     if is_job_closed_or_expired(full_text):
         return None
@@ -524,12 +530,35 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
     if clean_title == "GENERIC_COLLECTION_PAGE":
         return None
 
-    # Filter out tutorial, community, or auth titles
     clean_lower = clean_title.lower()
+
+    # Reject non-tech titles (e.g. HR, operations, sales)
+    if any(bad in clean_lower for bad in [
+        "learning & development", "human resources", "hr ", "recruiter", "talent acquisition",
+        "accountant", "accounting", "sales executive", "marketing specialist", "office assistant",
+        "administrative assistant", "customer service"
+    ]):
+        return None
+
+    # Must contain at least one valid tech job role keyword
+    JOB_ROLE_KEYWORDS = [
+        "engineer", "developer", "architect", "lead", "programmer", "intern", "trainee",
+        "qa", "devops", "fullstack", "full stack", "frontend", "backend", "coder", "sde",
+        "data scientist", "data engineer", "machine learning", "ai specialist", "technical lead", "cto"
+    ]
+    if not any(kw in clean_lower for kw in JOB_ROLE_KEYWORDS):
+        return None
+
+    # Filter out tutorial, community, directory, category, or promotional titles
     if any(bad in clean_lower for bad in [
         "tutorial", "quick start", "oauth", "one moment", "just a moment",
         "community", "learner", "group", "discussion", "career guide", "career path",
-        "a javascript library", "introduction to", "documentation"
+        "a javascript library", "introduction to", "documentation", "hire freelance",
+        "hire ", "developers | toptal", "developers |", "pick the account", "redefining global",
+        "job section", "remote developer jobs", "remote in bangladesh", "largest job portal",
+        "checking your browser", "security check", "access denied", "verify you are human",
+        "interview questions", "interview: questions", "job description template", "openings)",
+        "help me choose", "talent pool", "resume of"
     ]):
         return None
 

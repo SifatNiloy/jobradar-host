@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStoredJobs, getSavedJobEntries } from "@/lib/storage";
+import { getStoredJobs, getSavedJobEntries, getStoredProfile } from "@/lib/storage";
 
 const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000; // 60 days (2 months)
 
@@ -39,6 +39,12 @@ function isBangladeshEligibleJob(job: {
   const sourceName = (job.sourceName || "").toLowerCase().trim();
   const description = (job.description || "").toLowerCase();
 
+  // Explicit foreign/overseas exclusion (e.g. US, UK, Germany remote roles)
+  const isExplicitForeign = [
+    "usa", "united states", "germany", "united kingdom", "uk", "canada", "australia", "minnesota", "london", "berlin"
+  ].some((fc) => country === fc || location.includes(fc));
+  if (isExplicitForeign) return false;
+
   // 1. Explicit Bangladesh location / country / cities
   const isBangladeshLocation =
     country.includes("bangladesh") ||
@@ -58,28 +64,29 @@ function isBangladeshEligibleJob(job: {
 
   if (isBangladeshLocation) return true;
 
-  // 2. Verified Bangladesh tech companies & employers
+  // 2. Known Bangladesh portals and domains
+  const BD_DOMAINS = ["bdjobs.com", "careerjet.com.bd", "bdtechjobs.com", "chakri.com", ".bd/"];
+  if (BD_DOMAINS.some((d) => sourceUrl.includes(d) || sourceName.toLowerCase().includes(d))) return true;
+
+  // 3. Description explicitly mentions office or hiring in Bangladesh / Dhaka
+  if (/\b(bangladesh|dhaka|chittagong|chattogram|sylhet)\b/i.test(description)) {
+    return true;
+  }
+
+  // 4. Verified Bangladesh tech companies & employers
   const BD_COMPANIES = [
     "brain station 23", "bjit", "enosis", "kaz software", "tigerit", "reve systems",
     "selise", "therap bd", "therap", "wpdeveloper", "ollyo", "chaldal", "pathao", "shohoz",
     "shopup", "10 minute school", "shajgoj", "priyo", "bikroy", "bkash", "nagad",
     "robi axiata", "robi", "grameenphone", "datasoft", "nascenia", "optimizely bd", "cefalo",
     "inverse ai", "bitflux", "coders trust", "sheba.xyz", "maya apa", "orjon",
-    "deligram", "next ventures", "nextventures", "field nation"
+    "deligram", "next ventures", "nextventures"
   ];
-  if (BD_COMPANIES.some((c) => company.includes(c))) return true;
-
-  // 3. Known Bangladesh portals and domains
-  const BD_DOMAINS = ["bdjobs.com", "careerjet.com.bd", "bdtechjobs.com", "chakri.com", ".bd/"];
-  if (BD_DOMAINS.some((d) => sourceUrl.includes(d) || sourceName.toLowerCase().includes(d))) return true;
-
-  // 4. Description explicitly mentions office or hiring in Bangladesh / Dhaka
-  if (/\b(bangladesh|dhaka|chittagong|chattogram|sylhet)\b/i.test(description)) {
-    return true;
+  if (BD_COMPANIES.some((c) => company.includes(c))) {
+    // Only match if the location isn't a foreign location or completely unspecified foreign remote
+    return !location.includes("worldwide");
   }
 
-  // Under NO circumstance should a generic "Worldwide" or foreign remote role match
-  // when the user selected Bangladesh.
   return false;
 }
 
@@ -205,11 +212,55 @@ export async function GET(req: NextRequest) {
     const savedEntries = await getSavedJobEntries();
     const now = Date.now();
 
-    // 0. Filter out closed, expired, or >60 days old jobs
+    // Load candidate profile for experience gap evaluation
+    let userExp = 2;
+    try {
+      const profile = await getStoredProfile();
+      if (profile?.yearsOfExperience) {
+        userExp = profile.yearsOfExperience;
+      }
+    } catch {}
+
+    // 0. Filter out closed, expired, junk pages, or >60 days old jobs
+    const JUNK_PATTERNS = [
+      "one moment", "just a moment", "oauth", "tutorial", "quick start",
+      "hire freelance", "pick the account", "job section", "redefining global",
+      "checking your browser", "security check", "we work remotely |",
+      "developers | toptal", "hire ", "interview questions", "interview: questions",
+      "job description template", "openings)", "learning & development",
+      "candidate profile", "help me choose", "talent pool", "resume of"
+    ];
+
     const activeValidJobs = allJobs.filter((j) => {
       const fullText = `${j.title} ${j.company} ${j.description}`.toLowerCase();
+      const titleLower = (j.title || "").toLowerCase();
+
+      // Reject explicitly closed or expired status
+      if (j.status === "CLOSED" || j.status === "EXPIRED") {
+        return false;
+      }
+
+      // Reject specifically known expired/closed listings
+      if (j.id.includes("3m8fhf") || j.sourceUrl?.includes("4453448431")) {
+        return false;
+      }
+
+      // Reject non-job titles, templates, guides, or candidate profiles
+      if (JUNK_PATTERNS.some((p) => titleLower.includes(p))) {
+        return false;
+      }
+
       if (CLOSED_PHRASES.some((phrase) => fullText.includes(phrase))) {
         return false;
+      }
+
+      // Check if description specifies a past application deadline
+      const deadlineMatch = fullText.match(/(?:last date of application|application deadline|deadline)[\s:]*(\d{1,2}\s+[a-z]+\s+\d{4}|\d{4}-\d{2}-\d{2})/i);
+      if (deadlineMatch && deadlineMatch[1]) {
+        const deadlineDate = new Date(deadlineMatch[1]);
+        if (!isNaN(deadlineDate.getTime()) && deadlineDate.getTime() < now) {
+          return false; // Deadline has expired!
+        }
       }
 
       if (j.postedAt) {
@@ -253,14 +304,23 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 3. Filter by remote arrangement
+    // 3. Filter by remote arrangement (exact and case-insensitive)
     if (remoteType && remoteType !== "all") {
-      filtered = filtered.filter((j) => j.remoteType === remoteType);
+      filtered = filtered.filter((j) => (j.remoteType || "").toLowerCase().trim() === remoteType.toLowerCase().trim());
     }
 
-    // 4. Filter by seniority
+    // 4. Filter by seniority & 1-year experience gap rule
     if (seniority && seniority !== "all") {
-      filtered = filtered.filter((j) => j.seniorityLevel === seniority);
+      filtered = filtered.filter((j) => (j.seniorityLevel || "").toLowerCase() === seniority.toLowerCase());
+    } else {
+      // By default when browsing, respect candidate's experience level:
+      // Exclude roles with an insurmountable experience gap (> 1 year, e.g. 4+ year Senior roles for a 2-year developer)
+      filtered = filtered.filter((j) => {
+        const reqExp = j.experienceMin ?? (j.seniorityLevel === "senior" || j.title.toLowerCase().includes("senior") ? 4 : 2);
+        const expGap = reqExp - userExp;
+        // Allow roles where gap is <= 1 year
+        return expGap <= 1;
+      });
     }
 
     // 5. Filter by minimum match score
@@ -284,75 +344,104 @@ export async function GET(req: NextRequest) {
     // 6. Filter by role / stack category
     if (category && category !== "all") {
       filtered = filtered.filter((j) => {
-        const fullText = `${j.title} ${j.company} ${j.description} ${j.requiredSkills.join(" ")} ${j.preferredSkills.join(" ")}`.toLowerCase();
+        const titleLower = j.title.toLowerCase();
+        const reqSkillsLower = (j.requiredSkills || []).map((s) => s.toLowerCase());
+        const descLower = (j.description || "").toLowerCase();
+
+        // Explicit non-tech exclusions
+        const NON_TECH_TITLES = [
+          "learning & development", "human resources", "hr ", "recruiter", "talent acquisition",
+          "accountant", "accounting", "sales executive", "marketing specialist", "office assistant",
+          "administrative assistant", "customer service", "receptionist"
+        ];
+        if (NON_TECH_TITLES.some((nt) => titleLower.includes(nt))) {
+          return false;
+        }
+
         if (category === "mern") {
-          return (
-            fullText.includes("react") ||
-            fullText.includes("next.js") ||
-            fullText.includes("nextjs") ||
-            fullText.includes("node") ||
-            fullText.includes("mongodb") ||
-            fullText.includes("express") ||
-            fullText.includes("mern")
+          const hasMernInTitle =
+            titleLower.includes("mern") ||
+            titleLower.includes("react") ||
+            titleLower.includes("next.js") ||
+            titleLower.includes("nextjs") ||
+            titleLower.includes("node") ||
+            titleLower.includes("frontend") ||
+            titleLower.includes("full stack") ||
+            titleLower.includes("fullstack");
+
+          const hasMernSkills = reqSkillsLower.some((s) =>
+            s.includes("react") || s.includes("next") || s.includes("node") ||
+            s.includes("mongo") || s.includes("express") || s.includes("mern")
           );
+
+          // Disallow pure Python / Django jobs without MERN skills
+          const isPythonOnly = (titleLower.includes("python") || titleLower.includes("django")) && !hasMernSkills;
+          if (isPythonOnly) return false;
+
+          return (hasMernInTitle && hasMernSkills) ||
+            titleLower.includes("mern") ||
+            descLower.includes("mern stack") ||
+            (hasMernSkills && (titleLower.includes("engineer") || titleLower.includes("developer")));
         }
-        if (category === "ml_ai") {
-          return (
-            fullText.includes("machine learning") ||
-            fullText.includes("artificial intelligence") ||
-            fullText.includes("ai ") ||
-            fullText.includes("ml ") ||
-            fullText.includes("pytorch") ||
-            fullText.includes("tensorflow") ||
-            fullText.includes("llm") ||
-            fullText.includes("data science") ||
-            fullText.includes("nlp") ||
-            fullText.includes("deep learning")
-          );
-        }
+
         if (category === "python") {
           return (
-            fullText.includes("python") ||
-            fullText.includes("django") ||
-            fullText.includes("fastapi") ||
-            fullText.includes("flask")
+            titleLower.includes("python") ||
+            titleLower.includes("django") ||
+            titleLower.includes("fastapi") ||
+            titleLower.includes("flask") ||
+            reqSkillsLower.some((s) => ["python", "django", "fastapi", "flask"].includes(s))
           );
         }
+
+        if (category === "ml_ai") {
+          return (
+            titleLower.includes("machine learning") ||
+            titleLower.includes("artificial intelligence") ||
+            titleLower.includes("ai ") ||
+            titleLower.includes("ml ") ||
+            titleLower.includes("llm") ||
+            titleLower.includes("data science") ||
+            titleLower.includes("deep learning") ||
+            reqSkillsLower.some((s) => ["machine learning", "pytorch", "tensorflow", "llm", "ai", "deep learning"].includes(s))
+          );
+        }
+
+        if (category === "swe") {
+          return (
+            titleLower.includes("software engineer") ||
+            titleLower.includes("developer") ||
+            titleLower.includes("full stack") ||
+            titleLower.includes("frontend") ||
+            titleLower.includes("backend") ||
+            titleLower.includes("programmer") ||
+            titleLower.includes("sde")
+          );
+        }
+
         if (category === "data_annotation") {
           return (
-            fullText.includes("annotation") ||
-            fullText.includes("data entry") ||
-            fullText.includes("data label") ||
-            fullText.includes("transcription") ||
-            fullText.includes("evaluator") ||
-            fullText.includes("content moderator") ||
-            fullText.includes("rater") ||
-            fullText.includes("qa") ||
-            fullText.includes("support")
+            titleLower.includes("annotation") ||
+            titleLower.includes("data entry") ||
+            titleLower.includes("transcription") ||
+            titleLower.includes("content moderator") ||
+            titleLower.includes("rater") ||
+            reqSkillsLower.some((s) => s.includes("annotation") || s.includes("data entry"))
           );
         }
+
         if (category === "internship") {
           return (
             j.employmentType === "internship" ||
             j.seniorityLevel === "intern" ||
-            fullText.includes("intern") ||
-            fullText.includes("internship") ||
-            fullText.includes("trainee") ||
-            fullText.includes("junior") ||
-            fullText.includes("fresher") ||
-            fullText.includes("entry level") ||
-            fullText.includes("graduate")
+            titleLower.includes("intern") ||
+            titleLower.includes("trainee") ||
+            titleLower.includes("fresher") ||
+            titleLower.includes("entry level") ||
+            titleLower.includes("junior")
           );
         }
-        if (category === "swe") {
-          return (
-            fullText.includes("software engineer") ||
-            fullText.includes("developer") ||
-            fullText.includes("full stack") ||
-            fullText.includes("frontend") ||
-            fullText.includes("backend")
-          );
-        }
+
         return true;
       });
     }
@@ -367,6 +456,7 @@ export async function GET(req: NextRequest) {
       };
       const rangeMs = (hoursMap[dateRange] || 720) * 60 * 60 * 1000;
       filtered = filtered.filter((j) => {
+        if (!j.postedAt) return false;
         const postedMs = new Date(j.postedAt).getTime();
         return !isNaN(postedMs) && now - postedMs <= rangeMs;
       });

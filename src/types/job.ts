@@ -1,7 +1,7 @@
 export type RemoteType = "remote" | "hybrid" | "onsite" | "any";
 export type EmploymentType = "full-time" | "part-time" | "contract" | "freelance" | "internship";
 export type SeniorityLevel = "intern" | "junior" | "mid" | "senior" | "lead" | "principal";
-export type JobFreshness = "NEW" | "ACTIVE" | "STALE" | "EXPIRED";
+export type JobFreshness = "NEW" | "ACTIVE" | "STALE" | "EXPIRED" | "CLOSED";
 export type SavedStatus = "SAVED" | "INTERESTED" | "APPLIED" | "INTERVIEW" | "OFFER" | "REJECTED";
 export type EligibilityStatus = "ELIGIBLE" | "STRETCH" | "GAP";
 export type RoleCategory = "all" | "mern" | "swe" | "ml_ai" | "python" | "data_annotation" | "internship";
@@ -26,7 +26,7 @@ export interface Job {
   preferredSkills: string[];
   experienceMin?: number | null;
   experienceMax?: number | null;
-  postedAt: string;
+  postedAt?: string | null;
   discoveredAt: string;
   lastCheckedAt: string;
   status: JobFreshness;

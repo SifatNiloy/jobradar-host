@@ -138,6 +138,20 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   for (const job of normalized) {
     const fullText = `${job.title} ${job.company} ${job.description}`.toLowerCase();
 
+    // 0. Reject non-job titles, Cloudflare screens, or directory collection pages
+    const titleLower = job.title.toLowerCase();
+    const JUNK_TITLES = [
+      "one moment", "just a moment", "oauth", "tutorial", "quick start",
+      "hire freelance", "pick the account", "job section", "redefining global",
+      "checking your browser", "security check", "we work remotely |",
+      "developers | toptal", "hire ", "interview questions", "interview: questions",
+      "job description template", "openings)", "learning & development",
+      "help me choose", "talent pool", "resume of", "candidate profile"
+    ];
+    if (JUNK_TITLES.some((b) => titleLower.includes(b))) {
+      continue;
+    }
+
     // 1. Closed Check
     if (CLOSED_PHRASES.some((phrase) => fullText.includes(phrase))) {
       continue;

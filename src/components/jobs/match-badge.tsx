@@ -4,29 +4,38 @@ interface MatchBadgeProps {
   score: number;
   size?: "sm" | "md" | "lg";
   showLabel?: boolean;
+  status?: "ELIGIBLE" | "STRETCH" | "GAP";
+  verdict?: string;
 }
 
-export function MatchBadge({ score, size = "md", showLabel = true }: MatchBadgeProps) {
+export function MatchBadge({ score, size = "md", showLabel = true, status, verdict }: MatchBadgeProps) {
   let colorStyles = "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
   let label = "Top Match";
   let barColor = "bg-emerald-500";
 
-  if (score >= 85) {
-    colorStyles = "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
-    label = "Top Match";
-    barColor = "bg-emerald-400";
-  } else if (score >= 70) {
-    colorStyles = "bg-blue-500/15 text-blue-400 border-blue-500/30";
-    label = "Strong Match";
-    barColor = "bg-blue-400";
-  } else if (score >= 50) {
+  const isMismatch = verdict?.toLowerCase().includes("mismatch") || false;
+  const isGap = status === "GAP" || score < 50;
+
+  if (isMismatch) {
+    colorStyles = "bg-rose-500/15 text-rose-400 border-rose-500/30";
+    label = "Role Mismatch";
+    barColor = "bg-rose-500";
+  } else if (isGap) {
+    colorStyles = "bg-slate-500/20 text-slate-300 border-slate-600/40";
+    label = "Low Match";
+    barColor = "bg-slate-500";
+  } else if (status === "STRETCH" || (score >= 50 && score < 70)) {
     colorStyles = "bg-amber-500/15 text-amber-400 border-amber-500/30";
     label = "Partial Match";
     barColor = "bg-amber-400";
+  } else if (score >= 85) {
+    colorStyles = "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+    label = "Top Match";
+    barColor = "bg-emerald-400";
   } else {
-    colorStyles = "bg-slate-500/15 text-slate-400 border-slate-500/30";
-    label = "Low Match";
-    barColor = "bg-slate-400";
+    colorStyles = "bg-blue-500/15 text-blue-400 border-blue-500/30";
+    label = "Strong Match";
+    barColor = "bg-blue-400";
   }
 
   if (size === "sm") {
