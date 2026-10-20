@@ -3,7 +3,6 @@ import path from "path";
 import { Job, SavedStatus } from "@/types/job";
 import { UserProfile, DEFAULT_USER_PROFILE } from "@/types/profile";
 import { JobSourceConfig, DEFAULT_JOB_SOURCES } from "@/types/sources";
-import { computeJobMatch } from "@/services/ai/scorer";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");

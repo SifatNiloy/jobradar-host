@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { UserSkill } from "@/types/profile";
-import { Plus, Trash2, Sparkles, Star, Award, Layers } from "lucide-react";
+import { Plus, Trash2, Award } from "lucide-react";
 
 interface SkillEditorProps {
   skills: UserSkill[];
@@ -18,7 +18,7 @@ const COMMON_SKILL_SUGGESTIONS = [
 export function SkillEditor({ skills, onChange }: SkillEditorProps) {
   const [newSkillName, setNewSkillName] = useState("");
   const [newSkillConfidence, setNewSkillConfidence] = useState(8);
-  const [newSkillCategory, setNewSkillCategory] = useState("Frontend");
+  const [newSkillCategory] = useState("Frontend");
 
   const handleAddSkill = (nameToAdd?: string) => {
     const name = (nameToAdd || newSkillName).trim();

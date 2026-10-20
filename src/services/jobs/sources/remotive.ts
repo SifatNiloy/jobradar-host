@@ -1,6 +1,6 @@
 import { RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
 
-export async function fetchRemotiveJobs(query: string = "software", limit: number = 20): Promise<RawDiscoveredJob[]> {
+export async function fetchRemotiveJobs(_query: string = "software", limit: number = 20): Promise<RawDiscoveredJob[]> {
   try {
     const url = `https://remotive.com/api/remote-jobs?category=software-dev&limit=${limit * 2}`;
     const res = await fetch(url, {
@@ -19,8 +19,6 @@ export async function fetchRemotiveJobs(query: string = "software", limit: numbe
     const data = await res.json();
     const rawJobs = Array.isArray(data.jobs) ? data.jobs : [];
     const jobs: RawDiscoveredJob[] = [];
-
-    const queryLower = query.toLowerCase();
 
     for (const item of rawJobs) {
       if (!item.title || !item.company_name) continue;

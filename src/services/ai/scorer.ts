@@ -1,6 +1,7 @@
-import { Job, JobMatchResult } from "@/types/job";
+import { Job, JobMatchResult, EligibilityStatus } from "@/types/job";
 import { UserProfile } from "@/types/profile";
 import { generateWithOllama, isOllamaAvailable } from "./ollama";
+import { isGeminiAvailable, generateJobAIAssessment } from "./gemini";
 
 let ollamaAvailabilityCache: { available: boolean; timestamp: number } | null = null;
 
@@ -151,17 +152,62 @@ export async function computeJobMatch(job: Job, profile: UserProfile): Promise<J
     otherScore * 0.05
   );
 
-  // Default rich explanation
+  // Default baseline assessment
+  let eligibilityStatus: EligibilityStatus = "ELIGIBLE";
+  let eligibilityVerdict = "High Match — Ready to Apply";
+  if (overallScore < 60) {
+    eligibilityStatus = "GAP";
+    eligibilityVerdict = "High Skill Gap — Up-skilling Advised";
+  } else if (overallScore < 75 || missingSkills.length > 2) {
+    eligibilityStatus = "STRETCH";
+    eligibilityVerdict = "Stretch Fit — Emphasize Adaptability";
+  }
+
   let aiExplanation = `Strong fit for ${job.title} at ${job.company}. You have ${strongMatches.length} core primary skill matches (${strongMatches.slice(0, 3).join(", ") || "core tech"}) with high confidence.`;
   if (missingSkills.length > 0) {
     aiExplanation += ` Highlight your ability to quickly adapt to ${missingSkills.slice(0, 2).join(" & ")}.`;
   }
 
-  // If local Ollama llama3.1 is available, enhance with natural language AI reasoning from real description
-  const ollamaOnline = await checkOllamaCached();
-  if (ollamaOnline) {
+  let executiveSummary: string[] = [
+    `${job.title} opportunity at ${job.company} focused on modern software delivery.`,
+    `Requires proficiency in ${(job.requiredSkills || []).slice(0, 4).join(", ") || "core technologies"}.`,
+    `Location: ${job.location} with ${job.remoteType} flexibility.`
+  ];
+  let applicationTips: string[] = [
+    `Highlight your hands-on experience with ${strongMatches.slice(0, 2).join(" and ") || "key technologies"} in your summary.`,
+    missingSkills.length > 0
+      ? `Address ${missingSkills[0]} by showing projects where you learned similar frameworks quickly.`
+      : "Link directly to your GitHub portfolio and live demos."
+  ];
+
+  // 1. Primary AI Intelligence: Google AI Studio Gemini Flash (Zero cost, 1,000,000 token context)
+  let aiAssessed = false;
+  if (isGeminiAvailable()) {
     try {
-      const prompt = `You are an AI Job Matching assistant. Read this candidate profile and real job description:
+      const geminiAssessment = await generateJobAIAssessment(job, profile);
+      if (geminiAssessment) {
+        aiAssessed = true;
+        eligibilityStatus = geminiAssessment.eligibilityStatus;
+        eligibilityVerdict = geminiAssessment.eligibilityVerdict;
+        aiExplanation = geminiAssessment.aiExplanation;
+        if (geminiAssessment.executiveSummary && geminiAssessment.executiveSummary.length > 0) {
+          executiveSummary = geminiAssessment.executiveSummary;
+        }
+        if (geminiAssessment.applicationTips && geminiAssessment.applicationTips.length > 0) {
+          applicationTips = geminiAssessment.applicationTips;
+        }
+      }
+    } catch (geminiErr) {
+      console.warn("Gemini assessment notice (using fallback):", geminiErr);
+    }
+  }
+
+  // 2. Offline Fallback: Local Ollama llama3.1 / qwen2.5 if Gemini not used/failed
+  if (!aiAssessed) {
+    const ollamaOnline = await checkOllamaCached();
+    if (ollamaOnline) {
+      try {
+        const prompt = `You are an AI Job Matching assistant. Read this candidate profile and real job description:
 Candidate Profile:
 - Skills: ${profile.skills.map((s) => `${s.name} (${s.confidence}/10)`).join(", ")}
 - Experience: ${profile.yearsOfExperience} years, Level: ${profile.seniorityLevel}
@@ -170,7 +216,7 @@ Candidate Profile:
 Job Opening:
 - Title: ${job.title} at ${job.company}
 - Location: ${job.location} (${job.remoteType})
-- Description: ${job.description.slice(0, 800)}
+- Description: ${job.description.slice(0, 1000)}
 
 Calculated Match Score: ${overallScore}%
 Strong Matches: ${strongMatches.join(", ") || "None"}
@@ -178,15 +224,16 @@ Skill Gaps: ${missingSkills.join(", ") || "None"}
 
 Write a concise 2-sentence match summary explaining why this job fits (or doesn't fit) the user based on the actual description and a key tip for their application. Be specific about the company and role. Do not output markdown fences or quotes.`;
 
-      const ollamaRes = await generateWithOllama({
-        prompt,
-        timeoutMs: 8000
-      });
+        const ollamaRes = await generateWithOllama({
+          prompt,
+          timeoutMs: 8000
+        });
 
-      if (ollamaRes && ollamaRes.trim().length > 20) {
-        aiExplanation = ollamaRes.trim();
-      }
-    } catch {}
+        if (ollamaRes && ollamaRes.trim().length > 20) {
+          aiExplanation = ollamaRes.trim();
+        }
+      } catch {}
+    }
   }
 
   return {
@@ -201,6 +248,10 @@ Write a concise 2-sentence match summary explaining why this job fits (or doesn'
     missingSkills,
     matchReasons,
     aiExplanation,
+    eligibilityStatus,
+    eligibilityVerdict,
+    executiveSummary,
+    applicationTips,
     computedAt: new Date().toISOString()
   };
 }

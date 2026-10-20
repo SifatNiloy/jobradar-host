@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Job, SavedStatus } from "@/types/job";
+import { Job, SavedStatus, RoleCategory } from "@/types/job";
 import { JobCard } from "@/components/jobs/job-card";
 import { JobModal } from "@/components/jobs/job-modal";
 import { JobFilters, GeographicMode, AVAILABLE_COUNTRIES } from "@/components/jobs/job-filters";
 import { Pagination } from "@/components/jobs/pagination";
 import {
-  Compass, Sparkles, Search, CheckCircle2, Globe, Cpu,
+  Compass, Sparkles, Search, CheckCircle2, Globe,
   Loader2, ArrowRight, MapPin, Zap, Code2
 } from "lucide-react";
 import Link from "next/link";
@@ -223,6 +223,9 @@ export default function DiscoverPage() {
   const [geographicMode, setGeographicMode] = useState<GeographicMode>("countries");
   const [selectedCountries, setSelectedCountries] = useState<string[]>(["bangladesh"]);
 
+  // Role & Stack Category
+  const [category, setCategory] = useState<RoleCategory>("all");
+
   // Secondary Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [remoteType, setRemoteType] = useState("all");
@@ -247,13 +250,14 @@ export default function DiscoverPage() {
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [geographicMode, selectedCountries, searchQuery, remoteType, seniority, minMatch, dateRange, sort]);
+  }, [category, geographicMode, selectedCountries, searchQuery, remoteType, seniority, minMatch, dateRange, sort]);
 
   // Fetch stored jobs from DB
   const { data, isLoading } = useQuery<{ jobs: Job[]; total: number; allTotal: number }>({
     queryKey: [
       "jobs",
       {
+        category,
         geographicMode,
         countries: geographicMode === "countries" ? selectedCountries.join(",") : geographicMode,
         searchQuery, remoteType, seniority, minMatch, dateRange, sort
@@ -261,6 +265,7 @@ export default function DiscoverPage() {
     ],
     queryFn: async () => {
       const params = new URLSearchParams();
+      if (category !== "all") params.append("category", category);
       if (geographicMode === "worldwide") params.append("countries", "worldwide");
       else if (geographicMode === "countries" && selectedCountries.length > 0)
         params.append("countries", selectedCountries.join(","));
@@ -292,9 +297,10 @@ export default function DiscoverPage() {
   // Auto-trigger if DB is empty on load
   useEffect(() => {
     if (!isLoading && allTotal === 0 && !isDiscovering) {
-      triggerLiveDiscovery();
+      void triggerLiveDiscovery();
     }
-  }, [isLoading, allTotal]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, allTotal, isDiscovering]);
 
   // Animate scanning targets during discovery
   const startScanAnimation = () => {
@@ -397,6 +403,7 @@ export default function DiscoverPage() {
   };
 
   const handleResetFilters = () => {
+    setCategory("all");
     setGeographicMode("all");
     setSelectedCountries([]);
     setSearchQuery("");
@@ -439,6 +446,12 @@ export default function DiscoverPage() {
               <MapPin className="h-3 w-3 text-emerald-400" />
               {currentScopeText}
             </span>
+            {discoveredCount !== null && (
+              <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-medium flex items-center gap-1">
+                <CheckCircle2 className="h-3 w-3 text-indigo-400" />
+                {discoveredCount} Fresh Roles Found
+              </span>
+            )}
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Discover Matching Opportunities
@@ -502,7 +515,7 @@ export default function DiscoverPage() {
               {[
                 { icon: <Globe className="h-4 w-4" />, label: "1. Query 150+ Portals, Companies & Socials", color: "blue" },
                 { icon: <Code2 className="h-4 w-4" />, label: "2. Verify Live Pages & Extract Data", color: "indigo" },
-                { icon: <Cpu className="h-4 w-4" />, label: "3. Qwen2.5 AI Match & Rank", color: "emerald" },
+                { icon: <Sparkles className="h-4 w-4" />, label: "3. AI Skill Scoring & Ranking", color: "emerald" },
               ].map((step, i) => (
                 <div
                   key={i}
@@ -558,6 +571,8 @@ export default function DiscoverPage() {
       <JobFilters
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        category={category}
+        onCategoryChange={setCategory}
         geographicMode={geographicMode}
         onGeographicModeChange={setGeographicMode}
         selectedCountries={selectedCountries}

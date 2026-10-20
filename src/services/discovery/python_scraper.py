@@ -26,8 +26,8 @@ except ImportError:
     except ImportError:
         DDGS = None
 
-# Reference date: September 2026
-CURRENT_DATE = datetime(2026, 9, 2)
+# Reference date: dynamic real-time current date
+CURRENT_DATE = datetime.now()
 MAX_AGE_DAYS = 60
 
 NON_COMPANY_WORDS = {

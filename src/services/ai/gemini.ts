@@ -1,0 +1,243 @@
+export interface GeminiGenerateOptions {
+  prompt: string;
+  systemPrompt?: string;
+  temperature?: number;
+  maxTokens?: number;
+  model?: string;
+  timeoutMs?: number;
+}
+
+export interface JobAIAssessment {
+  eligibilityStatus: "ELIGIBLE" | "STRETCH" | "GAP";
+  eligibilityVerdict: string;
+  aiExplanation: string;
+  executiveSummary: string[];
+  applicationTips: string[];
+}
+
+const CANDIDATE_GEMINI_MODELS = [
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-3.8-flash"
+];
+
+let lastWorkingGeminiModel = "gemini-3.1-flash-lite";
+let geminiHealthCache: { available: boolean; model: string | null; timestamp: number } | null = null;
+
+export function getGeminiApiKey(): string | null {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  return key && key.length > 10 ? key : null;
+}
+
+export function isGeminiAvailable(): boolean {
+  return Boolean(getGeminiApiKey());
+}
+
+export function getLastWorkingGeminiModel(): string {
+  return lastWorkingGeminiModel;
+}
+
+export async function checkGeminiStatus(): Promise<{ available: boolean; model: string | null }> {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    return { available: false, model: null };
+  }
+
+  const now = Date.now();
+  if (geminiHealthCache && now - geminiHealthCache.timestamp < 60000) {
+    return { available: geminiHealthCache.available, model: geminiHealthCache.model };
+  }
+
+  const modelsToProbe = [
+    lastWorkingGeminiModel,
+    ...CANDIDATE_GEMINI_MODELS.filter((m) => m !== lastWorkingGeminiModel)
+  ];
+
+  for (const model of modelsToProbe) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "ping" }] }],
+          generationConfig: { maxOutputTokens: 2 }
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        lastWorkingGeminiModel = model;
+        geminiHealthCache = { available: true, model, timestamp: now };
+        return { available: true, model };
+      }
+    } catch {
+      // try next
+    }
+  }
+
+  geminiHealthCache = { available: false, model: null, timestamp: now };
+  return { available: false, model: null };
+}
+
+export async function generateWithGeminiDetails(
+  options: GeminiGenerateOptions
+): Promise<{ text: string; model: string } | null> {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) return null;
+
+  const modelsToTry = options.model
+    ? [options.model, ...CANDIDATE_GEMINI_MODELS.filter((m) => m !== options.model)]
+    : [lastWorkingGeminiModel, ...CANDIDATE_GEMINI_MODELS.filter((m) => m !== lastWorkingGeminiModel)];
+
+  const timeoutMs = options.timeoutMs || 25000;
+
+  // Add system instruction if supported or prepend to prompt
+  let fullPrompt = options.prompt;
+  if (options.systemPrompt) {
+    fullPrompt = `[System Instructions: ${options.systemPrompt}]\n\n${options.prompt}`;
+  }
+
+  const contents = [
+    {
+      parts: [{ text: fullPrompt }]
+    }
+  ];
+
+  for (const model of modelsToTry) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents,
+          generationConfig: {
+            temperature: options.temperature ?? 0.2,
+            maxOutputTokens: options.maxTokens ?? 1024,
+          }
+        }),
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text && text.trim().length > 0) {
+          lastWorkingGeminiModel = model;
+          geminiHealthCache = { available: true, model, timestamp: Date.now() };
+          return { text: text.trim(), model };
+        }
+      } else {
+        // If 429, 404, or 503, try next model in waterfall
+        console.warn(`Gemini model ${model} returned HTTP ${res.status}, trying next model in list...`);
+      }
+    } catch (err: unknown) {
+      clearTimeout(timeoutId);
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`Gemini model ${model} fetch failed (${msg}), trying next...`);
+    }
+  }
+
+  return null;
+}
+
+export async function generateWithGemini(options: GeminiGenerateOptions): Promise<string | null> {
+  const result = await generateWithGeminiDetails(options);
+  return result?.text || null;
+}
+
+export async function generateJobAIAssessment(
+  job: {
+    title: string;
+    company: string;
+    location: string;
+    remoteType: string;
+    description: string;
+    requiredSkills?: string[];
+    salaryMin?: number | null;
+    salaryMax?: number | null;
+    salaryCurrency?: string | null;
+  },
+  profile: {
+    title?: string;
+    yearsOfExperience?: number;
+    currentLocation?: string;
+    skills: Array<{ name: string; confidence: number }>;
+  }
+): Promise<JobAIAssessment | null> {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) return null;
+
+  const candidateSkills = profile.skills.map((s) => `${s.name} (${s.confidence}/10)`).join(", ");
+  const jobDescriptionExcerpt = (job.description || "").slice(0, 3000);
+
+  const prompt = `You are a high-level Career Strategist assessing job fit for an active job-seeker.
+Analyze this job opening and candidate profile objectively:
+
+CANDIDATE PROFILE:
+- Target Title: ${profile.title || "Full Stack Developer"}
+- Experience: ${profile.yearsOfExperience || 3} years
+- Candidate Location: ${profile.currentLocation || "Bangladesh"}
+- Skills & Confidence: ${candidateSkills}
+
+JOB OPENING:
+- Position: ${job.title}
+- Company: ${job.company}
+- Location & Work Arrangement: ${job.location} (${job.remoteType})
+- Disclosed Tech Requirements: ${(job.requiredSkills || []).join(", ") || "General Engineering"}
+- Job Description:
+${jobDescriptionExcerpt}
+
+YOUR TASK:
+Return a valid JSON object strictly matching this schema with NO markdown code fences and NO prefix:
+{
+  "eligibilityStatus": "ELIGIBLE" | "STRETCH" | "GAP",
+  "eligibilityVerdict": "Short 4-6 word verdict (e.g. 'Strong Direct Fit - Apply Now' or 'Stretch Role - Emphasize Adaptability' or 'Low Fit - Missing Core Stack')",
+  "aiExplanation": "2-3 crisp sentences evaluating whether the candidate should apply, identifying what matches well and what skills they might need to highlight or brush up on.",
+  "executiveSummary": [
+    "1 sentence on core day-to-day responsibilities and mission of this role.",
+    "1 sentence on primary technologies, tools, and technical environment.",
+    "1 sentence highlighting key perks or considerations (remote flexibility, company mission, team structure)."
+  ],
+  "applicationTips": [
+    "Specific tip 1 on how to tailor their resume/pitch for this exact job.",
+    "Specific tip 2 on interview preparation or addressing possible skill gaps."
+  ]
+}`;
+
+  try {
+    const raw = await generateWithGemini({
+      prompt,
+      temperature: 0.1,
+      maxTokens: 700,
+      timeoutMs: 15000
+    });
+
+    if (!raw) return null;
+
+    // Clean any markdown fences if model returned them
+    const cleanJson = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+    const parsed = JSON.parse(cleanJson);
+
+    return {
+      eligibilityStatus: ["ELIGIBLE", "STRETCH", "GAP"].includes(parsed.eligibilityStatus)
+        ? parsed.eligibilityStatus
+        : "ELIGIBLE",
+      eligibilityVerdict: parsed.eligibilityVerdict || "Applicable Position",
+      aiExplanation: parsed.aiExplanation || "Profile aligns with primary job responsibilities.",
+      executiveSummary: Array.isArray(parsed.executiveSummary) ? parsed.executiveSummary : [],
+      applicationTips: Array.isArray(parsed.applicationTips) ? parsed.applicationTips : []
+    };
+  } catch {
+    return null;
+  }
+}

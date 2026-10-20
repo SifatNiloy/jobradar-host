@@ -65,6 +65,30 @@ export function formatRelativeTime(dateInput?: string | Date | null): string {
   return `${years}y ago`;
 }
 
+export function getFreshnessBadge(dateInput?: string | Date | null): { label: string; color: string; isHot: boolean } {
+  if (!dateInput) return { label: "Recent", color: "bg-slate-800 text-slate-300 border-slate-700", isHot: false };
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (isNaN(date.getTime())) return { label: "Recent", color: "bg-slate-800 text-slate-300 border-slate-700", isHot: false };
+
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+
+  if (diffHours <= 12) {
+    return { label: "🔥 Hot • Just Posted", color: "bg-rose-500/20 text-rose-300 border-rose-500/30", isHot: true };
+  }
+  if (diffHours <= 24) {
+    return { label: "⚡ Fresh • Today", color: "bg-amber-500/20 text-amber-300 border-amber-500/30", isHot: true };
+  }
+  if (diffHours <= 72) {
+    return { label: "✨ New • Past 3 Days", color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30", isHot: false };
+  }
+  if (diffHours <= 168) {
+    return { label: "📅 Active • This Week", color: "bg-blue-500/20 text-blue-300 border-blue-500/30", isHot: false };
+  }
+  return { label: formatRelativeTime(dateInput), color: "bg-slate-800/80 text-slate-400 border-slate-700/60", isHot: false };
+}
+
 export function decodeHtmlEntities(text?: string | null): string {
   if (!text) return "";
   let decoded = text

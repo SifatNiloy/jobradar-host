@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { JobSourceConfig, DEFAULT_JOB_SOURCES } from "@/types/sources";
-import { Globe, Plus, Trash2, CheckCircle2, RefreshCw, Sparkles, Building, Check, ArrowRight } from "lucide-react";
+import { Globe, Plus, Trash2, CheckCircle2, RefreshCw, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function SourcesPage() {
@@ -16,9 +16,9 @@ export default function SourcesPage() {
   // New site modal/form
   const [newSiteName, setNewSiteName] = useState("");
   const [newSiteDomain, setNewSiteDomain] = useState("");
-  const [newSiteCategory, setNewSiteCategory] = useState<any>("Direct Company");
+  const [newSiteCategory] = useState<JobSourceConfig["category"]>("Direct Company");
 
-  const { data, isLoading } = useQuery<{ sources: JobSourceConfig[] }>({
+  const { data } = useQuery<{ sources: JobSourceConfig[] }>({
     queryKey: ["sources"],
     queryFn: async () => {
       const res = await fetch("/api/sources");
@@ -58,7 +58,7 @@ export default function SourcesPage() {
     e.preventDefault();
     if (!newSiteName.trim() || !newSiteDomain.trim()) return;
 
-    let cleanDomain = newSiteDomain
+    const cleanDomain = newSiteDomain
       .trim()
       .replace(/^https?:\/\//i, "")
       .replace(/\/.*$/, "");

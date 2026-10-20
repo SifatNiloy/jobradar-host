@@ -12,7 +12,7 @@ export function normalizeDiscoveredJob(raw: RawDiscoveredJob): Job {
   title = title.replace(/\s+/g, " ");
 
   // Normalization for location & country
-  let location = raw.location || "Remote / Worldwide";
+  const location = raw.location || "Remote / Worldwide";
   const locLower = location.toLowerCase();
 
   let country = raw.country;
@@ -29,10 +29,12 @@ export function normalizeDiscoveredJob(raw: RawDiscoveredJob): Job {
       country = "India";
     } else if (locLower.includes("singapore")) {
       country = "Singapore";
-    } else if (locLower.includes("remote") || locLower.includes("worldwide") || locLower.includes("anywhere")) {
+    } else if (locLower.includes("remote") || locLower.includes("worldwide") || locLower.includes("anywhere") || locLower.includes("global")) {
       country = "Remote";
-    } else {
+    } else if (locLower.includes("us") || locLower.includes("united states") || locLower.includes("new york") || locLower.includes("san francisco")) {
       country = "USA";
+    } else {
+      country = "Worldwide / Remote";
     }
   }
 
@@ -64,12 +66,54 @@ export function normalizeDiscoveredJob(raw: RawDiscoveredJob): Job {
   const requiredSkills = cleanSkillList(raw.requiredSkills);
   const preferredSkills = cleanSkillList(raw.preferredSkills);
 
-  // Ensure default skills if empty
+  // Extract genuine skills from title and description if requiredSkills is empty
   if (requiredSkills.length === 0) {
-    if (title.toLowerCase().includes("react")) requiredSkills.push("React.js", "TypeScript");
-    if (title.toLowerCase().includes("node") || title.toLowerCase().includes("backend")) requiredSkills.push("Node.js", "PostgreSQL");
-    if (title.toLowerCase().includes("full") || title.toLowerCase().includes("fullstack")) requiredSkills.push("React.js", "Node.js", "TypeScript");
-    if (requiredSkills.length === 0) requiredSkills.push("TypeScript", "React.js", "Node.js");
+    const textToCheck = `${title} ${raw.description || ""}`.toLowerCase();
+    const keywordMap: Array<[string, string]> = [
+      ["react", "React.js"],
+      ["next.js", "Next.js"],
+      ["nextjs", "Next.js"],
+      ["node", "Node.js"],
+      ["typescript", "TypeScript"],
+      ["javascript", "JavaScript"],
+      ["python", "Python"],
+      ["django", "Django"],
+      ["fastapi", "FastAPI"],
+      ["machine learning", "Machine Learning"],
+      ["deep learning", "Deep Learning"],
+      ["pytorch", "PyTorch"],
+      ["tensorflow", "TensorFlow"],
+      ["data science", "Data Science"],
+      ["data annotation", "Data Annotation"],
+      ["data entry", "Data Entry"],
+      ["annotation", "Data Annotation"],
+      ["transcription", "Transcription"],
+      ["content moderation", "Content Moderation"],
+      ["qa", "QA / Testing"],
+      ["postgres", "PostgreSQL"],
+      ["mongodb", "MongoDB"],
+      ["aws", "AWS"],
+      ["docker", "Docker"],
+      ["tailwind", "Tailwind CSS"],
+      ["graphql", "GraphQL"],
+      ["sql", "SQL"],
+      ["figma", "Figma"]
+    ];
+
+    for (const [kw, normalizedName] of keywordMap) {
+      if (textToCheck.includes(kw) && !requiredSkills.includes(normalizedName)) {
+        requiredSkills.push(normalizedName);
+        if (requiredSkills.length >= 6) break;
+      }
+    }
+
+    if (requiredSkills.length === 0) {
+      if (title.toLowerCase().includes("annotation") || title.toLowerCase().includes("data")) {
+        requiredSkills.push("Data Annotation", "Data Entry");
+      } else {
+        requiredSkills.push("Software Development");
+      }
+    }
   }
 
   return {

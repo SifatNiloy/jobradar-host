@@ -2,8 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Bookmark, KanbanSquare, User, Globe, Cpu, Sparkles } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Compass, Bookmark, KanbanSquare, User, Globe, Cpu, Sparkles, Zap, Bot } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+interface AIStatusResponse {
+  provider: "gemini" | "ollama" | "heuristic";
+  providerName: string;
+  model: string;
+  displayName: string;
+  badgeText: string;
+  isLocal: boolean;
+  status: "online" | "fallback" | "offline";
+  description: string;
+}
 
 const NAV_ITEMS = [
   {
@@ -41,6 +53,21 @@ const NAV_ITEMS = [
 
 export function Sidebar() {
   const pathname = usePathname();
+
+  const { data: aiStatus, isLoading } = useQuery<AIStatusResponse>({
+    queryKey: ["ai-status"],
+    queryFn: async () => {
+      const res = await fetch("/api/ai/status");
+      if (!res.ok) throw new Error("Failed to load AI status");
+      return res.json();
+    },
+    refetchInterval: 30000,
+    staleTime: 20000,
+  });
+
+  const isGemini = aiStatus?.provider === "gemini";
+  const isOllama = aiStatus?.provider === "ollama";
+  const isHeuristic = aiStatus?.provider === "heuristic" || (!aiStatus && !isLoading);
 
   return (
     <aside className="w-64 border-r border-slate-700/80 bg-slate-900/95 flex flex-col justify-between shrink-0 h-screen sticky top-0 shadow-2xl backdrop-blur-md">
@@ -102,17 +129,69 @@ export function Sidebar() {
         </nav>
       </div>
 
-      {/* AI System Footnote */}
-      <div className="p-4 m-3 rounded-2xl border border-slate-700/80 bg-slate-950/60 shadow-inner">
+      {/* Dynamic AI System Footnote */}
+      <div 
+        className={cn(
+          "p-3.5 m-3 rounded-2xl border shadow-inner transition-all",
+          isGemini && "border-cyan-500/30 bg-gradient-to-br from-slate-950 via-cyan-950/20 to-slate-950",
+          isOllama && "border-emerald-500/30 bg-gradient-to-br from-slate-950 via-emerald-950/20 to-slate-950",
+          isHeuristic && "border-amber-500/30 bg-gradient-to-br from-slate-950 via-amber-950/20 to-slate-950"
+        )}
+        title={aiStatus?.description || "Active AI Intelligence engine"}
+      >
         <div className="flex items-center gap-3">
-          <div className="h-8 w-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-            <Cpu className="h-4 w-4" />
+          <div 
+            className={cn(
+              "h-8 w-8 rounded-xl border flex items-center justify-center shrink-0 shadow-sm",
+              isGemini && "bg-cyan-500/20 border-cyan-500/30 text-cyan-400",
+              isOllama && "bg-emerald-500/20 border-emerald-500/30 text-emerald-400",
+              isHeuristic && "bg-amber-500/20 border-amber-500/30 text-amber-400"
+            )}
+          >
+            {isGemini ? (
+              <Zap className="h-4 w-4" />
+            ) : isOllama ? (
+              <Cpu className="h-4 w-4" />
+            ) : (
+              <Bot className="h-4 w-4" />
+            )}
           </div>
-          <div className="overflow-hidden">
-            <p className="text-xs font-bold text-white truncate">Local AI Model</p>
-            <p className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse inline-block" />
-              llama3.1:8b (Ollama)
+          <div className="overflow-hidden min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-1">
+              <p className="text-xs font-bold text-white truncate">
+                {isLoading ? "Detecting AI..." : (aiStatus?.providerName || "AI Engine")}
+              </p>
+              <span 
+                className={cn(
+                  "text-[9px] font-bold px-1.5 py-0.2 rounded uppercase border",
+                  isGemini && "bg-cyan-500/20 text-cyan-300 border-cyan-500/40",
+                  isOllama && "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+                  isHeuristic && "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                )}
+              >
+                {isLoading ? "..." : (aiStatus?.isLocal ? "Local" : "Cloud")}
+              </span>
+            </div>
+            <p 
+              className={cn(
+                "text-[11px] font-medium flex items-center gap-1.5 truncate mt-0.5",
+                isGemini && "text-cyan-400",
+                isOllama && "text-emerald-400",
+                isHeuristic && "text-amber-400"
+              )}
+            >
+              <span 
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full inline-block shrink-0",
+                  aiStatus?.status === "online" ? "animate-pulse" : "",
+                  isGemini && "bg-cyan-400",
+                  isOllama && "bg-emerald-400",
+                  isHeuristic && "bg-amber-400"
+                )} 
+              />
+              <span className="truncate">
+                {isLoading ? "Connecting..." : (aiStatus?.displayName || "Rule Matcher")}
+              </span>
             </p>
           </div>
         </div>

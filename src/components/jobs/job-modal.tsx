@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Job, SavedStatus } from "@/types/job";
-import { MatchBadge } from "./match-badge";
 import { MatchBreakdown } from "./match-breakdown";
 import { formatSalary, formatRelativeTime, decodeHtmlEntities } from "@/lib/utils";
 import { 
-  X, Building2, MapPin, ExternalLink, Bookmark, Globe, Briefcase, 
-  Calendar, CheckCircle2, Link2, Bot, Send, Sparkles, Copy, Check,
-  MessageSquare, RefreshCw, FileText, HelpCircle, Compass
+  X, Building2, MapPin, ExternalLink, Globe, 
+  CheckCircle2, Link2, Bot, Send, Sparkles, Copy, Check,
+  RefreshCw
 } from "lucide-react";
 
 interface JobModalProps {
@@ -42,17 +42,44 @@ const QUICK_PROMPTS = [
 
 export function JobModal({ job, onClose, onUpdateStatus }: JobModalProps) {
   if (!job) return null;
+  return <JobModalContent job={job} onClose={onClose} onUpdateStatus={onUpdateStatus} />;
+}
 
+function JobModalContent({
+  job,
+  onClose,
+  onUpdateStatus,
+}: {
+  job: Job;
+  onClose: () => void;
+  onUpdateStatus?: (jobId: string, status: SavedStatus | null, notes?: string) => void;
+}) {
   const [currentStatus, setCurrentStatus] = useState<SavedStatus | null>(job.savedStatus || null);
   const [notes, setNotes] = useState(job.savedNotes || "");
   const [isSavingNotes, setIsSavingNotes] = useState(false);
+  const [activeChatModel, setActiveChatModel] = useState<string | null>(null);
+
+  const { data: aiStatus } = useQuery<{
+    provider: string;
+    providerName: string;
+    model: string;
+    displayName: string;
+  }>({
+    queryKey: ["ai-status"],
+    queryFn: async () => {
+      const res = await fetch("/api/ai/status");
+      if (!res.ok) throw new Error("Failed to load AI status");
+      return res.json();
+    },
+    staleTime: 60000,
+  });
 
   // Chat State
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "initial-msg",
       role: "assistant",
-      content: `Hello! I'm your local AI Career Copilot. I've analyzed **${decodeHtmlEntities(job.title)}** at **${decodeHtmlEntities(job.company)}**.\n\nAsk me anything about this role, or choose a prompt below to draft a cover letter or prepare for interviews!`,
+      content: `Hello! I'm your AI Career Copilot. I've analyzed **${decodeHtmlEntities(job.title)}** at **${decodeHtmlEntities(job.company)}**.\n\nAsk me anything about this role, or choose a prompt below to draft a cover letter or prepare for interviews!`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -113,6 +140,9 @@ export function JobModal({ job, onClose, onUpdateStatus }: JobModalProps) {
       }
 
       const data = await res.json();
+      if (data.model) {
+        setActiveChatModel(data.model);
+      }
       const aiReply = data.reply || "I analyzed the position details. Let me know if you need specific application advice.";
 
       const aiMsg: ChatMessage = {
@@ -123,11 +153,11 @@ export function JobModal({ job, onClose, onUpdateStatus }: JobModalProps) {
       };
 
       setMessages((prev) => [...prev, aiMsg]);
-    } catch (err: any) {
+    } catch {
       const errorMsg: ChatMessage = {
         id: "ai-err-" + Date.now(),
         role: "assistant",
-        content: `Notice: Local AI model responded with fallback assistance. You can ask for cover letters, role breakdown, or resume tips.`,
+        content: `Notice: AI assistant responded with fallback assistance. You can ask for cover letters, role breakdown, or resume tips.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -226,11 +256,63 @@ export function JobModal({ job, onClose, onUpdateStatus }: JobModalProps) {
               </div>
             </div>
 
+            {/* Can I Apply & Executive Summary */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950/20 to-slate-900 border border-indigo-500/30 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+                  Can I Apply? — {aiStatus?.providerName || "AI"} Fit Verdict
+                </span>
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shadow-sm ${
+                    job.match?.eligibilityStatus === "ELIGIBLE"
+                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                      : job.match?.eligibilityStatus === "STRETCH"
+                      ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                      : "bg-purple-500/20 text-purple-300 border-purple-500/40"
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {job.match?.eligibilityVerdict || "High Fit — Recommended to Apply"}
+                </span>
+              </div>
+
+              {/* 3-Bullet Executive Summary */}
+              {job.match?.executiveSummary && job.match.executiveSummary.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <span className="text-[11px] font-semibold text-indigo-300 uppercase tracking-wider">Executive Role Summary:</span>
+                  <ul className="space-y-1 text-xs text-slate-300">
+                    {job.match.executiveSummary.map((bullet, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 mt-1.5 shrink-0" />
+                        <span>{bullet}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Application Tips */}
+              {job.match?.applicationTips && job.match.applicationTips.length > 0 && (
+                <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                  <span className="text-[11px] font-semibold text-emerald-300 uppercase tracking-wider">Application Strategy:</span>
+                  <ul className="space-y-1 text-xs text-slate-300">
+                    {job.match.applicationTips.map((tip, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="text-emerald-400 font-bold shrink-0">✓</span>
+                        <span>{tip}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
             {/* AI Match Analysis */}
             <div>
               <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2.5 flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-blue-500" />
-                AI Match Analysis (Local Model)
+                AI Match Analysis ({aiStatus?.providerName || "AI Engine"})
               </h3>
               <MatchBreakdown match={job.match} />
             </div>
@@ -340,8 +422,8 @@ export function JobModal({ job, onClose, onUpdateStatus }: JobModalProps) {
                 <div>
                   <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
                     AI Job Assistant
-                    <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono">
-                      Qwen2.5 / Local
+                    <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-gradient-to-r from-blue-500/20 to-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-medium truncate max-w-[150px]">
+                      {activeChatModel || aiStatus?.displayName || "AI Assistant"}
                     </span>
                   </h3>
                   <p className="text-[10px] text-slate-400">Context pre-loaded with full job details</p>

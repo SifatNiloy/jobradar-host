@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Search, ArrowUpDown, X, Globe, MapPin, Check, ChevronDown, Filter, Sparkles } from "lucide-react";
+import { Search, ArrowUpDown, X, Globe, MapPin, Check, ChevronDown, Sparkles } from "lucide-react";
+import { RoleCategory } from "@/types/job";
 
 export type GeographicMode = "all" | "worldwide" | "countries";
 
 interface JobFiltersProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  category: RoleCategory;
+  onCategoryChange: (cat: RoleCategory) => void;
   geographicMode: GeographicMode;
   onGeographicModeChange: (mode: GeographicMode) => void;
   selectedCountries: string[];
@@ -71,6 +74,8 @@ export const AVAILABLE_COUNTRIES = [
 export function JobFilters({
   searchQuery,
   onSearchChange,
+  category,
+  onCategoryChange,
   geographicMode,
   onGeographicModeChange,
   selectedCountries,
@@ -110,6 +115,7 @@ export function JobFilters({
   );
 
   const hasActiveFilters =
+    category !== "all" ||
     geographicMode !== "all" ||
     selectedCountries.length > 0 ||
     remoteType !== "all" ||
@@ -117,6 +123,16 @@ export function JobFilters({
     minMatch > 0 ||
     dateRange !== "all" ||
     searchQuery.length > 0;
+
+  const ROLE_CATEGORIES: { id: RoleCategory; label: string; icon: string }[] = [
+    { id: "all", label: "All Roles", icon: "🌐" },
+    { id: "mern", label: "MERN Stack", icon: "⚛️" },
+    { id: "swe", label: "Software Engineer", icon: "💻" },
+    { id: "ml_ai", label: "Machine Learning / AI", icon: "🤖" },
+    { id: "python", label: "Python Developer", icon: "🐍" },
+    { id: "data_annotation", label: "Data Annotation & Entry", icon: "📝" },
+    { id: "internship", label: "Internships & Junior", icon: "🎓" }
+  ];
 
   return (
     <div className="space-y-4 bg-slate-900/90 border border-slate-700/80 p-5 rounded-2xl shadow-xl backdrop-blur-md">
@@ -279,7 +295,41 @@ export function JobFilters({
         </div>
       </div>
 
-      {/* 2. Main Search Bar & Sorting */}
+      {/* 2. Role & Stack Category Presets */}
+      <div className="space-y-2 pb-3.5 border-b border-slate-800">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+            2. Role & Tech Stack Categories
+          </span>
+          <span className="text-xs text-slate-400">
+            {category === "all" ? "Showing all categories" : `Filtered by: ${category.toUpperCase()}`}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {ROLE_CATEGORIES.map((cat) => {
+            const isSelected = category === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => onCategoryChange(cat.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                  isSelected
+                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-400 shadow-md shadow-blue-500/25 scale-[1.02]"
+                    : "bg-slate-800/90 text-slate-300 border-slate-700 hover:bg-slate-750 hover:text-white"
+                }`}
+              >
+                <span>{cat.icon}</span>
+                <span>{cat.label}</span>
+                {isSelected && <Check className="h-3 w-3" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. Main Search Bar & Sorting */}
       <div className="flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-blue-400" />
@@ -394,6 +444,7 @@ export function JobFilters({
             {[
               { id: "all", label: "All" },
               { id: "24h", label: "24h" },
+              { id: "3d", label: "3d" },
               { id: "7d", label: "7d" },
               { id: "30d", label: "30d" }
             ].map((d) => (

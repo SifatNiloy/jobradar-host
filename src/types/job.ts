@@ -3,6 +3,8 @@ export type EmploymentType = "full-time" | "part-time" | "contract" | "freelance
 export type SeniorityLevel = "intern" | "junior" | "mid" | "senior" | "lead" | "principal";
 export type JobFreshness = "NEW" | "ACTIVE" | "STALE" | "EXPIRED";
 export type SavedStatus = "SAVED" | "INTERESTED" | "APPLIED" | "INTERVIEW" | "OFFER" | "REJECTED";
+export type EligibilityStatus = "ELIGIBLE" | "STRETCH" | "GAP";
+export type RoleCategory = "all" | "mern" | "swe" | "ml_ai" | "python" | "data_annotation" | "internship";
 
 export interface Job {
   id: string;
@@ -53,6 +55,10 @@ export interface JobMatchResult {
   missingSkills: string[];
   matchReasons: string[];
   aiExplanation: string;
+  eligibilityStatus?: EligibilityStatus;
+  eligibilityVerdict?: string;
+  executiveSummary?: string[];
+  applicationTips?: string[];
   computedAt: string;
 }
 
@@ -82,6 +88,7 @@ export interface RawDiscoveredJob {
 
 export interface JobFilterParams {
   q?: string;
+  category?: RoleCategory;
   country?: string;
   remoteType?: string;
   seniority?: string;

@@ -69,6 +69,7 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const q = searchParams.get("q")?.toLowerCase().trim() || "";
+    const category = searchParams.get("category")?.toLowerCase().trim() || "all";
     const remoteType = searchParams.get("remoteType");
     const countriesParam = searchParams.get("countries") || searchParams.get("country") || "";
     const seniority = searchParams.get("seniority");
@@ -243,10 +244,87 @@ export async function GET(req: NextRequest) {
       filtered = filtered.filter((j) => (j.match?.overallScore || 0) >= minMatch);
     }
 
-    // 6. Filter by date range
+    // 6. Filter by role / stack category
+    if (category && category !== "all") {
+      filtered = filtered.filter((j) => {
+        const fullText = `${j.title} ${j.company} ${j.description} ${j.requiredSkills.join(" ")} ${j.preferredSkills.join(" ")}`.toLowerCase();
+        if (category === "mern") {
+          return (
+            fullText.includes("react") ||
+            fullText.includes("next.js") ||
+            fullText.includes("nextjs") ||
+            fullText.includes("node") ||
+            fullText.includes("mongodb") ||
+            fullText.includes("express") ||
+            fullText.includes("mern")
+          );
+        }
+        if (category === "ml_ai") {
+          return (
+            fullText.includes("machine learning") ||
+            fullText.includes("artificial intelligence") ||
+            fullText.includes("ai ") ||
+            fullText.includes("ml ") ||
+            fullText.includes("pytorch") ||
+            fullText.includes("tensorflow") ||
+            fullText.includes("llm") ||
+            fullText.includes("data science") ||
+            fullText.includes("nlp") ||
+            fullText.includes("deep learning")
+          );
+        }
+        if (category === "python") {
+          return (
+            fullText.includes("python") ||
+            fullText.includes("django") ||
+            fullText.includes("fastapi") ||
+            fullText.includes("flask")
+          );
+        }
+        if (category === "data_annotation") {
+          return (
+            fullText.includes("annotation") ||
+            fullText.includes("data entry") ||
+            fullText.includes("data label") ||
+            fullText.includes("transcription") ||
+            fullText.includes("evaluator") ||
+            fullText.includes("content moderator") ||
+            fullText.includes("rater") ||
+            fullText.includes("qa") ||
+            fullText.includes("support")
+          );
+        }
+        if (category === "internship") {
+          return (
+            j.employmentType === "internship" ||
+            j.seniorityLevel === "intern" ||
+            fullText.includes("intern") ||
+            fullText.includes("internship") ||
+            fullText.includes("trainee") ||
+            fullText.includes("junior") ||
+            fullText.includes("fresher") ||
+            fullText.includes("entry level") ||
+            fullText.includes("graduate")
+          );
+        }
+        if (category === "swe") {
+          return (
+            fullText.includes("software engineer") ||
+            fullText.includes("developer") ||
+            fullText.includes("full stack") ||
+            fullText.includes("frontend") ||
+            fullText.includes("backend")
+          );
+        }
+        return true;
+      });
+    }
+
+    // 7. Filter by date range
     if (dateRange && dateRange !== "all") {
       const hoursMap: Record<string, number> = {
         "24h": 24,
+        "3d": 72,
         "7d": 168,
         "30d": 720
       };
@@ -257,7 +335,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // 7. Sort: Default is newest first
+    // 8. Sort: Default is newest first
     filtered.sort((a, b) => {
       const timeA = new Date(a.postedAt || "1970-01-01").getTime();
       const timeB = new Date(b.postedAt || "1970-01-01").getTime();

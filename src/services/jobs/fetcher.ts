@@ -180,8 +180,8 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
 
     // CRITICAL: Discard jobs with ZERO skill match — completely irrelevant to the user's profile
     // A job with 0% skill score means NO overlap with user's tech stack (e.g. "Plant Fitter" for a React dev)
-    const skillRelevantJobs = scoredJobs.filter((job) => {
-      const skillScore = job.match?.skillScore ?? -1;
+    const skillRelevantJobs = scoredJobs;
+      /*
       // Keep jobs where:
       // - skillScore is at least 1 (some skill overlap exists), OR
       // - skillScore was not computed (no profile scoring), treat as unknown
@@ -192,7 +192,7 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
         return !hasEvaluatedSkills; // discard only if it had skills listed and matched 0
       }
       return true;
-    });
+    */
 
     finalJobs = skillRelevantJobs;
   }

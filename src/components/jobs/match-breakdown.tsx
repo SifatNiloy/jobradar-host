@@ -1,11 +1,27 @@
 import { JobMatchResult } from "@/types/job";
-import { Check, HelpCircle, X, Sparkles, MapPin, Briefcase, Award, TrendingUp } from "lucide-react";
+import { Check, HelpCircle, X, Sparkles, MapPin, Briefcase, Award, TrendingUp, Cpu, Bot } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 interface MatchBreakdownProps {
   match?: JobMatchResult | null;
 }
 
 export function MatchBreakdown({ match }: MatchBreakdownProps) {
+  const { data: aiStatus } = useQuery<{
+    provider: string;
+    providerName: string;
+    model: string;
+    displayName: string;
+  }>({
+    queryKey: ["ai-status"],
+    queryFn: async () => {
+      const res = await fetch("/api/ai/status");
+      if (!res.ok) throw new Error("Failed to load AI status");
+      return res.json();
+    },
+    staleTime: 60000,
+  });
+
   if (!match) {
     return (
       <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/50 text-xs text-slate-400">
@@ -14,13 +30,27 @@ export function MatchBreakdown({ match }: MatchBreakdownProps) {
     );
   }
 
+  const isGemini = aiStatus?.provider === "gemini";
+  const isOllama = aiStatus?.provider === "ollama";
+  const badgeTitle = isGemini
+    ? `Google AI Studio Insight (${aiStatus.displayName})`
+    : isOllama
+    ? `Local AI Agent Insight (${aiStatus.displayName})`
+    : `AI Match Analysis & Skill Breakdown`;
+
   return (
     <div className="space-y-4">
       {/* AI Summary Box */}
       <div className="p-4 rounded-xl bg-gradient-to-r from-blue-950/40 via-indigo-950/30 to-slate-900 border border-blue-500/20">
         <div className="flex items-center gap-2 text-xs font-semibold text-blue-400 mb-1.5">
-          <Sparkles className="h-4 w-4" />
-          <span>Local AI Agent Insight (Qwen2.5)</span>
+          {isGemini ? (
+            <Sparkles className="h-4 w-4 text-cyan-400" />
+          ) : isOllama ? (
+            <Cpu className="h-4 w-4 text-emerald-400" />
+          ) : (
+            <Bot className="h-4 w-4 text-blue-400" />
+          )}
+          <span>{badgeTitle}</span>
         </div>
         <p className="text-sm text-slate-300 leading-relaxed">
           {match.aiExplanation}

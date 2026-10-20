@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Job, SavedStatus } from "@/types/job";
 import { JobCard } from "@/components/jobs/job-card";
 import { JobModal } from "@/components/jobs/job-modal";
-import { Bookmark, Sparkles, Filter, ExternalLink, Trash2 } from "lucide-react";
+import { Bookmark } from "lucide-react";
 
 export default function SavedJobsPage() {
   const queryClient = useQueryClient();

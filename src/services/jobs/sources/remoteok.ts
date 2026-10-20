@@ -1,6 +1,6 @@
 import { RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
 
-export async function fetchRemoteOKJobs(query: string = "dev", limit: number = 20): Promise<RawDiscoveredJob[]> {
+export async function fetchRemoteOKJobs(_query: string = "dev", limit: number = 20): Promise<RawDiscoveredJob[]> {
   try {
     const res = await fetch("https://remoteok.com/api", {
       headers: {

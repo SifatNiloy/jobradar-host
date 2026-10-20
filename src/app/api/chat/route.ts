@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateWithOllama, getActiveOllamaModel, isOllamaAvailable } from "@/services/ai/ollama";
+import { isGeminiAvailable, generateWithGeminiDetails } from "@/services/ai/gemini";
 import { Job } from "@/types/job";
 import { decodeHtmlEntities } from "@/lib/utils";
 
@@ -54,6 +55,26 @@ Instructions:
     }
     conversation += `\nCandidate: ${message}\nAI Advisor:`;
 
+    // 1. Primary AI Model: Google AI Studio Gemini Flash
+    if (isGeminiAvailable()) {
+      const prompt = `Conversation History:${conversation}\n\nCandidate Question: ${message}`;
+      const geminiResult = await generateWithGeminiDetails({
+        prompt,
+        systemPrompt,
+        temperature: 0.3,
+        maxTokens: 1000,
+        timeoutMs: 25000
+      });
+
+      if (geminiResult && geminiResult.text.trim().length > 0) {
+        return NextResponse.json({
+          reply: geminiResult.text.trim(),
+          model: `${geminiResult.model} (Gemini)`
+        });
+      }
+    }
+
+    // 2. Offline Fallback: Local Ollama
     if (isAvailable) {
       const prompt = `${systemPrompt}\n\nConversation History:${conversation}`;
       const response = await generateWithOllama({

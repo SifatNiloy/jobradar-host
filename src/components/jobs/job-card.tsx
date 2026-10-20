@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { Job, SavedStatus } from "@/types/job";
 import { MatchBadge } from "./match-badge";
-import { formatSalary, formatRelativeTime, decodeHtmlEntities } from "@/lib/utils";
-import { Bookmark, MapPin, Building2, ExternalLink, Globe, Sparkles, Check, ChevronRight, DollarSign } from "lucide-react";
+import { formatSalary, formatRelativeTime, decodeHtmlEntities, getFreshnessBadge } from "@/lib/utils";
+import { Bookmark, MapPin, Building2, Globe, Check, ChevronRight, DollarSign, Sparkles } from "lucide-react";
 
 interface JobCardProps {
   job: Job;
@@ -70,23 +70,35 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
           </div>
         </div>
 
-        {/* Tags row: Remote, Seniority, Salary */}
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20 capitalize">
+        {/* Tags row: Freshness, Remote, Seniority, Salary */}
+        <div className="flex flex-wrap items-center gap-1.5 mb-3">
+          <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getFreshnessBadge(job.postedAt).color}`}>
+            {getFreshnessBadge(job.postedAt).label}
+          </span>
+          <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20 capitalize">
             {job.remoteType}
           </span>
-          {job.seniorityLevel && (
-            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 capitalize">
-              {job.seniorityLevel}
+          {job.match?.eligibilityVerdict && (
+            <span
+              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border flex items-center gap-1 ${
+                job.match.eligibilityStatus === "ELIGIBLE"
+                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                  : job.match.eligibilityStatus === "STRETCH"
+                  ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                  : "bg-purple-500/15 text-purple-300 border-purple-500/30"
+              }`}
+            >
+              <Sparkles className="h-2.5 w-2.5" />
+              {job.match.eligibilityVerdict}
             </span>
           )}
           {hasSalary ? (
-            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
               <DollarSign className="h-3 w-3" />
               {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod)}
             </span>
           ) : (
-            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-normal bg-slate-800/80 text-slate-400 border border-slate-700/50">
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-normal bg-slate-800/80 text-slate-400 border border-slate-700/50">
               Salary not disclosed
             </span>
           )}

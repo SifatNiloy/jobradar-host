@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Job, SavedStatus } from "@/types/job";
-import { MatchBadge } from "@/components/jobs/match-badge";
 import { JobModal } from "@/components/jobs/job-modal";
-import { formatSalary, formatRelativeTime } from "@/lib/utils";
-import { KanbanSquare, Building2, MapPin, ChevronRight, ChevronLeft, Plus, ExternalLink, Sparkles } from "lucide-react";
+import { formatRelativeTime } from "@/lib/utils";
+import { KanbanSquare, Building2, ChevronRight, ChevronLeft } from "lucide-react";
 
 const COLUMNS: { id: SavedStatus; label: string; color: string; badgeBg: string }[] = [
   { id: "SAVED", label: "Saved Roles", color: "border-blue-500/30", badgeBg: "bg-blue-500/10 text-blue-400 border-blue-500/20" },
@@ -21,7 +20,7 @@ export default function ApplicationsPage() {
   const queryClient = useQueryClient();
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
-  const { data, isLoading } = useQuery<{ saved: { jobId: string; status: SavedStatus; notes?: string; job: Job }[] }>({
+  const { data } = useQuery<{ saved: { jobId: string; status: SavedStatus; notes?: string; job: Job }[] }>({
     queryKey: ["saved"],
     queryFn: async () => {
       const res = await fetch("/api/saved");

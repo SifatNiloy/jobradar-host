@@ -1,6 +1,6 @@
 import { RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
 
-export async function fetchArbeitnowJobs(query: string = "", limit: number = 20): Promise<RawDiscoveredJob[]> {
+export async function fetchArbeitnowJobs(_query: string = "", limit: number = 20): Promise<RawDiscoveredJob[]> {
   try {
     const url = "https://www.arbeitnow.com/api/job-board-api";
     const res = await fetch(url, {
