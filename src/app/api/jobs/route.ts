@@ -28,41 +28,162 @@ function isBangladeshEligibleJob(job: {
   location?: string | null;
   remoteType?: unknown;
   description?: string | null;
+  company?: string | null;
+  sourceUrl?: string | null;
+  sourceName?: string | null;
+}): boolean {
+  const country = (job.country || "").toLowerCase().trim();
+  const location = (job.location || "").toLowerCase().trim();
+  const company = (job.company || "").toLowerCase().trim();
+  const sourceUrl = (job.sourceUrl || "").toLowerCase().trim();
+  const sourceName = (job.sourceName || "").toLowerCase().trim();
+  const description = (job.description || "").toLowerCase();
+
+  // 1. Explicit Bangladesh location / country / cities
+  const isBangladeshLocation =
+    country.includes("bangladesh") ||
+    country === "bd" ||
+    location.includes("bangladesh") ||
+    location.includes("dhaka") ||
+    location.includes("chittagong") ||
+    location.includes("chattogram") ||
+    location.includes("sylhet") ||
+    location.includes("rajshahi") ||
+    location.includes("khulna") ||
+    location.includes("gazipur") ||
+    location.includes("barisal") ||
+    location.includes("rangpur") ||
+    location.includes("mymensingh") ||
+    location.includes("comilla");
+
+  if (isBangladeshLocation) return true;
+
+  // 2. Verified Bangladesh tech companies & employers
+  const BD_COMPANIES = [
+    "brain station 23", "bjit", "enosis", "kaz software", "tigerit", "reve systems",
+    "selise", "therap bd", "therap", "wpdeveloper", "ollyo", "chaldal", "pathao", "shohoz",
+    "shopup", "10 minute school", "shajgoj", "priyo", "bikroy", "bkash", "nagad",
+    "robi axiata", "robi", "grameenphone", "datasoft", "nascenia", "optimizely bd", "cefalo",
+    "inverse ai", "bitflux", "coders trust", "sheba.xyz", "maya apa", "orjon",
+    "deligram", "next ventures", "nextventures", "field nation"
+  ];
+  if (BD_COMPANIES.some((c) => company.includes(c))) return true;
+
+  // 3. Known Bangladesh portals and domains
+  const BD_DOMAINS = ["bdjobs.com", "careerjet.com.bd", "bdtechjobs.com", "chakri.com", ".bd/"];
+  if (BD_DOMAINS.some((d) => sourceUrl.includes(d) || sourceName.toLowerCase().includes(d))) return true;
+
+  // 4. Description explicitly mentions office or hiring in Bangladesh / Dhaka
+  if (/\b(bangladesh|dhaka|chittagong|chattogram|sylhet)\b/i.test(description)) {
+    return true;
+  }
+
+  // Under NO circumstance should a generic "Worldwide" or foreign remote role match
+  // when the user selected Bangladesh.
+  return false;
+}
+
+function isWorldwideJob(job: {
+  country?: string | null;
+  location?: string | null;
+  remoteType?: unknown;
+  description?: string | null;
 }): boolean {
   const country = (job.country || "").toLowerCase().trim();
   const location = (job.location || "").toLowerCase().trim();
   const description = (job.description || "").toLowerCase();
   const remoteType = normalizedRemoteType(job.remoteType);
 
-  const isBangladeshLocation =
-    country.includes("bangladesh") ||
-    location.includes("bangladesh") ||
-    location.includes("dhaka") ||
-    location.includes("chittagong") ||
-    location.includes("sylhet");
+  if (country === "worldwide" || country === "remote" || location === "worldwide") return true;
+  if (location.includes("worldwide") || location.includes("anywhere") || location.includes("work from anywhere") || location.includes("global")) return true;
+  if (country.includes("worldwide") || country.includes("global")) return true;
+  if (remoteType === "remote" && (location === "" || location === "n/a" || location === "remote")) return true;
 
-  if (isBangladeshLocation) return true;
-  if (remoteType !== "remote") return false;
+  return /\b(worldwide|anywhere|work from anywhere|open to all locations|global remote)\b/i.test(description);
+}
 
-  // A remote role is safe for this filter only when the source does not
-  // restrict applicants to another country or region. Do not treat a role
-  // marked merely "remote" as worldwide: e.g. "Europe" may mean EU-only.
-  const hasRestrictedLocation = Boolean(location) &&
-    !location.includes("remote") &&
-    !location.includes("worldwide") &&
-    !location.includes("anywhere") &&
-    !location.includes("global");
+function matchesCountry(target: string, job: {
+  country?: string | null;
+  location?: string | null;
+  remoteType?: unknown;
+  description?: string | null;
+  company?: string | null;
+  sourceUrl?: string | null;
+  sourceName?: string | null;
+}): boolean {
+  const jobCountry = (job.country || "").toLowerCase().trim();
+  const jobLocation = (job.location || "").toLowerCase().trim();
+  const jobDesc = (job.description || "").toLowerCase();
 
-  if (hasRestrictedLocation) return false;
+  if (target === "bangladesh" || target === "bd") {
+    return isBangladeshEligibleJob(job);
+  }
+  if (target === "worldwide" || target === "remote") {
+    return isWorldwideJob(job);
+  }
+  if (target === "usa" || target === "united states" || target === "us") {
+    return (
+      jobCountry === "usa" ||
+      jobCountry.includes("united states") ||
+      jobCountry.includes("usa") ||
+      jobLocation.includes("united states") ||
+      jobLocation.includes("usa") ||
+      /\b(us remote|united states|u\.s\.)\b/i.test(jobDesc)
+    );
+  }
+  if (target === "uk" || target === "united kingdom") {
+    return (
+      jobCountry === "uk" ||
+      jobCountry.includes("united kingdom") ||
+      jobLocation.includes("london") ||
+      jobLocation.includes("united kingdom") ||
+      /\b(uk remote|united kingdom)\b/i.test(jobDesc)
+    );
+  }
+  if (target === "germany") {
+    return (
+      jobCountry.includes("germany") ||
+      jobCountry.includes("deutschland") ||
+      jobLocation.includes("germany") ||
+      jobLocation.includes("berlin") ||
+      jobLocation.includes("munich") ||
+      jobLocation.includes("frankfurt") ||
+      jobLocation.includes("hamburg")
+    );
+  }
+  if (target === "india") {
+    return (
+      jobCountry.includes("india") ||
+      jobLocation.includes("india") ||
+      jobLocation.includes("bangalore") ||
+      jobLocation.includes("bengaluru") ||
+      jobLocation.includes("delhi") ||
+      jobLocation.includes("hyderabad") ||
+      jobLocation.includes("mumbai") ||
+      jobLocation.includes("pune")
+    );
+  }
+  if (target === "canada") {
+    return (
+      jobCountry.includes("canada") ||
+      jobLocation.includes("canada") ||
+      jobLocation.includes("toronto") ||
+      jobLocation.includes("vancouver") ||
+      jobLocation.includes("montreal") ||
+      jobLocation.includes("ottawa")
+    );
+  }
+  if (target === "australia") {
+    return (
+      jobCountry.includes("australia") ||
+      jobLocation.includes("australia") ||
+      jobLocation.includes("sydney") ||
+      jobLocation.includes("melbourne") ||
+      jobLocation.includes("brisbane")
+    );
+  }
 
-  return (
-    country.includes("remote") ||
-    country.includes("worldwide") ||
-    country.includes("global") ||
-    location === "" ||
-    location === "n/a" ||
-    /\b(worldwide|anywhere|global|work from anywhere|open to all locations)\b/.test(description)
-  );
+  return jobCountry.includes(target) || jobLocation.includes(target);
 }
 
 export async function GET(req: NextRequest) {
@@ -118,8 +239,7 @@ export async function GET(req: NextRequest) {
     }
 
     // 2. Filter by multi-country selection / scope
-    // IMPORTANT: Bangladesh targeting is location-aware. It includes jobs in
-    // Bangladesh plus unrestricted remote roles, not foreign office roles.
+    // Worldwide jobs ONLY show when user explicitly requests Worldwide / Remote or All Locations
     if (countriesParam && countriesParam !== "all") {
       const selectedCountries = countriesParam
         .split(",")
@@ -127,91 +247,8 @@ export async function GET(req: NextRequest) {
         .filter(Boolean);
 
       if (selectedCountries.length > 0) {
-        const includesBangladesh = selectedCountries.includes("bangladesh") || selectedCountries.includes("bd");
-        const includesWorldwide = selectedCountries.includes("worldwide") || selectedCountries.includes("remote");
-
         filtered = filtered.filter((j) => {
-          const jobCountry = (j.country || "").toLowerCase();
-          const jobLocation = (j.location || "").toLowerCase();
-          const isRemoteJob =
-            normalizedRemoteType(j.remoteType) === "remote" ||
-            jobCountry.includes("remote") ||
-            jobCountry.includes("worldwide") ||
-            jobLocation.includes("worldwide") ||
-            jobLocation.includes("remote") ||
-            jobLocation.includes("anywhere") ||
-            jobLocation === "" ||
-            jobLocation === "n/a";
-
-          // Bangladesh targeting is strict: include BD roles and only
-          // unrestricted remote roles that can actually be worked from BD.
-          if (includesBangladesh) {
-            return isBangladeshEligibleJob(j);
-          }
-
-          // Worldwide / Remote only mode
-          if (includesWorldwide) {
-            return isRemoteJob;
-          }
-
-          // Specific country matching
-          return selectedCountries.some((target) => {
-            if (target === "usa" || target === "united states" || target === "us") {
-              return (
-                jobCountry.includes("usa") ||
-                jobCountry.includes("united states") ||
-                jobLocation.includes("united states") ||
-                jobLocation.includes("usa") ||
-                isRemoteJob
-              );
-            }
-            if (target === "uk" || target === "united kingdom") {
-              return (
-                jobCountry.includes("uk") ||
-                jobCountry.includes("united kingdom") ||
-                jobLocation.includes("london") ||
-                jobLocation.includes("united kingdom") ||
-                isRemoteJob
-              );
-            }
-            if (target === "germany") {
-              return (
-                jobCountry.includes("germany") ||
-                jobLocation.includes("germany") ||
-                jobLocation.includes("berlin") ||
-                jobLocation.includes("munich") ||
-                isRemoteJob
-              );
-            }
-            if (target === "india") {
-              return (
-                jobCountry.includes("india") ||
-                jobLocation.includes("india") ||
-                jobLocation.includes("bangalore") ||
-                jobLocation.includes("delhi") ||
-                isRemoteJob
-              );
-            }
-            if (target === "canada") {
-              return (
-                jobCountry.includes("canada") ||
-                jobLocation.includes("canada") ||
-                jobLocation.includes("toronto") ||
-                jobLocation.includes("vancouver") ||
-                isRemoteJob
-              );
-            }
-            if (target === "australia") {
-              return (
-                jobCountry.includes("australia") ||
-                jobLocation.includes("australia") ||
-                jobLocation.includes("sydney") ||
-                jobLocation.includes("melbourne") ||
-                isRemoteJob
-              );
-            }
-            return jobCountry.includes(target) || jobLocation.includes(target) || isRemoteJob;
-          });
+          return selectedCountries.some((target) => matchesCountry(target, j));
         });
       }
     }

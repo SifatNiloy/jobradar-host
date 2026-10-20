@@ -357,7 +357,11 @@ export default function DiscoverPage() {
       const res = await fetch("/api/jobs/discover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ countries: targetCountries, limit: 60 })
+        body: JSON.stringify({
+          countries: targetCountries,
+          query: searchQuery || (category !== "all" ? category : undefined),
+          limit: 60
+        })
       });
       const resData = await res.json();
       if (resData.success) {
@@ -462,20 +466,6 @@ export default function DiscoverPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Single unified search button */}
-          <button
-            onClick={triggerLiveDiscovery}
-            disabled={isDiscovering}
-            className="flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 text-white text-sm font-bold shadow-xl shadow-blue-500/30 transition-all duration-200 disabled:opacity-60 cursor-pointer border border-blue-400/30"
-          >
-            {isDiscovering ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Search className="h-4 w-4" />
-            )}
-            <span>{isDiscovering ? "Scanning 150+ Sources..." : "Search Live Jobs"}</span>
-          </button>
-
           {/* Stats Badge */}
           <button
             onClick={() => { if (total < allTotal) { setGeographicMode("all"); setSelectedCountries([]); setCurrentPage(1); } }}
@@ -588,6 +578,8 @@ export default function DiscoverPage() {
         sort={sort}
         onSortChange={setSort}
         onResetFilters={handleResetFilters}
+        onSearchLiveJobs={triggerLiveDiscovery}
+        isDiscovering={isDiscovering}
       />
 
       {/* Job Grid or States */}

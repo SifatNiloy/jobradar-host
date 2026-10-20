@@ -82,26 +82,29 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
     sourceNames.push(isGlobalWebSearchEnabled ? "Open Web Search" : `Targeted Search (${ddgDomains.join(", ")})`);
   }
 
-  // 2. Remotive API - Only if specifically enabled or in global search
-  if (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remotive.com") || s.name.toLowerCase().includes("remotive"))) {
+  const isTargetingWorldwideOrAll = countries.length === 0 || countries.some((c) => ["all", "worldwide", "remote"].includes(c.toLowerCase()));
+  const isTargetingGermany = countries.some((c) => c.toLowerCase() === "germany");
+
+  // 2. Remotive API - Only when worldwide/remote is targeted or specifically enabled
+  if (isTargetingWorldwideOrAll && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remotive.com") || s.name.toLowerCase().includes("remotive")))) {
     promises.push(fetchRemotiveJobs(primarySkill, limit));
     sourceNames.push("Remotive API");
   }
 
-  // 3. RemoteOK API - Only if specifically enabled or in global search
-  if (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remoteok.com") || s.name.toLowerCase().includes("remoteok"))) {
+  // 3. RemoteOK API - Only when worldwide/remote is targeted or specifically enabled
+  if (isTargetingWorldwideOrAll && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remoteok.com") || s.name.toLowerCase().includes("remoteok")))) {
     promises.push(fetchRemoteOKJobs(primarySkill, limit));
     sourceNames.push("RemoteOK");
   }
 
-  // 4. Arbeitnow API - Only if specifically enabled or in global search
-  if (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("arbeitnow.com") || s.name.toLowerCase().includes("arbeitnow"))) {
+  // 4. Arbeitnow API - When Germany or worldwide is targeted
+  if ((isTargetingWorldwideOrAll || isTargetingGermany) && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("arbeitnow.com") || s.name.toLowerCase().includes("arbeitnow")))) {
     promises.push(fetchArbeitnowJobs(query, limit));
     sourceNames.push("Arbeitnow");
   }
 
-  // 5. Jobicy API - Only if specifically enabled or in global search
-  if (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("jobicy.com") || s.name.toLowerCase().includes("jobicy"))) {
+  // 5. Jobicy API - Only when worldwide/remote is targeted or specifically enabled
+  if (isTargetingWorldwideOrAll && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("jobicy.com") || s.name.toLowerCase().includes("jobicy")))) {
     promises.push(fetchJobicyJobs("dev", limit));
     sourceNames.push("Jobicy");
   }

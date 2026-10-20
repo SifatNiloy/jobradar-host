@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, ArrowUpDown, X, Globe, MapPin, Check, ChevronDown, Sparkles } from "lucide-react";
+import { Search, ArrowUpDown, X, Globe, MapPin, Check, ChevronDown, Sparkles, Loader2 } from "lucide-react";
 import { RoleCategory } from "@/types/job";
 
 export type GeographicMode = "all" | "worldwide" | "countries";
@@ -26,6 +26,8 @@ interface JobFiltersProps {
   sort: string;
   onSortChange: (s: string) => void;
   onResetFilters: () => void;
+  onSearchLiveJobs?: () => void;
+  isDiscovering?: boolean;
 }
 
 export const AVAILABLE_COUNTRIES = [
@@ -90,7 +92,9 @@ export function JobFilters({
   onDateRangeChange,
   sort,
   onSortChange,
-  onResetFilters
+  onResetFilters,
+  onSearchLiveJobs,
+  isDiscovering = false
 }: JobFiltersProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState("");
@@ -464,15 +468,56 @@ export function JobFilters({
           </div>
         </div>
 
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="text-xs text-rose-400 hover:text-rose-300 font-semibold underline px-2 cursor-pointer ml-auto"
-          >
-            Reset Filters
-          </button>
-        )}
+      </div>
+
+      {/* 4. Action Section: Search Live Jobs (Appears after choosing all filters) */}
+      <div className="pt-4 border-t border-slate-800/90 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span>
+            Targeting: <strong className="text-slate-200">
+              {geographicMode === "all"
+                ? "All Locations"
+                : geographicMode === "worldwide"
+                ? "Worldwide / Remote Only"
+                : selectedCountries.length > 0
+                ? selectedCountries
+                    .map((id) => AVAILABLE_COUNTRIES.find((c) => c.id === id)?.label || id)
+                    .join(", ")
+                : "All Locations"}
+            </strong>
+            {category !== "all" && <span> • <strong className="text-indigo-300">{category.toUpperCase()}</strong></span>}
+            {remoteType !== "all" && <span> • <strong className="text-blue-300 capitalize">{remoteType}</strong></span>}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3 self-end sm:self-auto w-full sm:w-auto justify-end">
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="text-xs text-rose-400 hover:text-rose-300 font-semibold underline px-2 cursor-pointer transition-colors"
+            >
+              Reset Filters
+            </button>
+          )}
+
+          {onSearchLiveJobs && (
+            <button
+              type="button"
+              onClick={onSearchLiveJobs}
+              disabled={isDiscovering}
+              className="w-full sm:w-auto flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 text-white text-sm font-bold shadow-lg shadow-blue-500/25 transition-all duration-200 disabled:opacity-60 cursor-pointer border border-blue-400/30 hover:scale-[1.02] active:scale-[0.98]"
+            >
+              {isDiscovering ? (
+                <Loader2 className="h-4 w-4 animate-spin text-white" />
+              ) : (
+                <Search className="h-4 w-4 text-blue-200" />
+              )}
+              <span>{isDiscovering ? "Scanning 150+ Sources..." : "Search Live Jobs"}</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

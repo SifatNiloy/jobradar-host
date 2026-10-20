@@ -457,12 +457,16 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
 def parse_job_item_initial(title: str, snippet: str, url: str, target_country: str) -> Optional[Dict[str, Any]]:
     full_text = f"{title} {snippet} {url}"
 
-    # 0. URL Type Filter (Reject non-job URLs: company pages, directories, user profiles, social posts, category indexes, landing pages)
+    # 0. URL Type Filter (Reject non-job URLs: tutorials, docs, company pages, directories, user profiles, social groups/posts, landing pages)
     url_lower = url.lower().rstrip("/")
     BAD_DOMAINS = [
         "clutch.co", "goodfirms.co", "g2.com", "trustpilot.com", "wikipedia.org",
         "youtube.com", "udemy.com", "coursera.org", "medium.com", "dev.to",
-        "quora.com", "reddit.com", "facebook.com/login", "facebook.com/signup"
+        "quora.com", "reddit.com", "facebook.com/login", "facebook.com/signup",
+        "facebook.com/groups", "facebook.com/people", "facebook.com/profile",
+        "react.dev", "reactjs.org", "w3schools.com", "geeksforgeeks.org",
+        "freecodecamp.org", "stackoverflow.com", "developer.mozilla.org",
+        "tutorialspoint.com", "javatpoint.com", "npmjs.com", "github.com/topics"
     ]
     if any(b in url_lower for b in BAD_DOMAINS):
         return None
@@ -520,33 +524,72 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
     if clean_title == "GENERIC_COLLECTION_PAGE":
         return None
 
-    # 4. Country & Remote Type
-    country = "Worldwide / Remote"
+    # Filter out tutorial, community, or auth titles
+    clean_lower = clean_title.lower()
+    if any(bad in clean_lower for bad in [
+        "tutorial", "quick start", "oauth", "one moment", "just a moment",
+        "community", "learner", "group", "discussion", "career guide", "career path",
+        "a javascript library", "introduction to", "documentation"
+    ]):
+        return None
+
+    # 4. Country & Remote Type: Strict classification
+    country = "Worldwide"
     location = parsed_location
     remote_type = "remote"
 
-    target_c_lower = target_country.lower() if target_country else ""
     full_lower = full_text.lower()
+    BD_CITIES = ["dhaka", "chittagong", "chattogram", "sylhet", "rajshahi", "khulna", "gazipur"]
+    BD_COMPANIES = [
+        "brain station 23", "bjit", "enosis", "kaz software", "tigerit", "reve systems",
+        "selise", "therap", "wpdeveloper", "ollyo", "chaldal", "pathao", "shohoz",
+        "shopup", "10 minute school", "shajgoj", "priyo", "bikroy", "bkash", "nagad",
+        "robi", "grameenphone", "datasoft", "nascenia", "optimizely bd", "cefalo",
+        "inverse ai", "bitflux", "coders trust", "sheba.xyz", "maya apa", "next ventures", "field nation"
+    ]
+    BD_DOMAINS = ["careerjet.com.bd", "bdjobs.com", "bdtechjobs.com", "chakri.com", ".bd/"]
 
-    if "bangladesh" in full_lower or "dhaka" in full_lower or "careerjet.com.bd" in full_lower or "bdjobs.com" in full_lower or target_c_lower in ["bangladesh", "bd"]:
+    is_bd = (
+        "bangladesh" in full_lower or
+        any(city in full_lower for city in BD_CITIES) or
+        any(src in full_lower for src in BD_DOMAINS) or
+        any(comp in full_lower for comp in BD_COMPANIES)
+    )
+
+    is_german = (
+        "germany" in full_lower or "berlin" in full_lower or "munich" in full_lower or
+        "frankfurt" in full_lower or "hamburg" in full_lower or "deutschland" in full_lower or
+        "arbeitnow.com" in url_lower
+    )
+
+    if is_bd and not is_german:
         country = "Bangladesh"
-        location = "Dhaka, Bangladesh" if ("dhaka" in full_lower or "onsite" in full_lower) else "Bangladesh (Remote / Hybrid)"
+        location = "Dhaka, Bangladesh" if any(c in full_lower for c in ["dhaka", "onsite"]) else "Bangladesh (Remote / Hybrid)"
         remote_type = "remote" if "remote" in full_lower else ("hybrid" if "hybrid" in full_lower else "onsite")
-    elif "united states" in full_lower or "usa" in full_lower or target_c_lower in ["usa", "united states", "us"]:
-        country = "USA"
-        location = "United States"
-        remote_type = "remote" if "remote" in full_lower else "hybrid"
-    elif "germany" in full_lower or "berlin" in full_lower or target_c_lower == "germany":
+    elif is_german:
         country = "Germany"
         location = "Germany"
         remote_type = "remote" if "remote" in full_lower else "hybrid"
-    elif "united kingdom" in full_lower or "uk" in full_lower or target_c_lower in ["uk", "united kingdom"]:
+    elif "united states" in full_lower or "usa" in full_lower or "us remote" in full_lower:
+        country = "USA"
+        location = "United States"
+        remote_type = "remote" if "remote" in full_lower else "hybrid"
+    elif "united kingdom" in full_lower or "london" in full_lower or "uk remote" in full_lower:
         country = "United Kingdom"
         location = "United Kingdom"
         remote_type = "remote" if "remote" in full_lower else "hybrid"
-    elif target_country and target_c_lower not in ["all", "remote", "worldwide"]:
-        country = target_country
-        location = f"{target_country} / Remote"
+    elif "india" in full_lower or "bangalore" in full_lower or "bengaluru" in full_lower or "delhi" in full_lower:
+        country = "India"
+        location = "India"
+        remote_type = "remote" if "remote" in full_lower else "hybrid"
+    elif "worldwide" in full_lower or "anywhere" in full_lower or "global" in full_lower:
+        country = "Worldwide"
+        location = "Remote (Worldwide)"
+        remote_type = "remote"
+    else:
+        country = "Remote"
+        location = "Remote"
+        remote_type = "remote"
 
     if "remote" in full_lower or "work from home" in full_lower:
         remote_type = "remote"
@@ -732,67 +775,59 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
         is_bd_targeted = any(c.lower() in ["bangladesh", "bd"] for c in countries_to_search)
 
         if is_bd_targeted:
-            # 1. Top BD Tech Giants & Agencies (16 specific queries)
+            # 1. Top BD Tech Companies (targeted hiring queries)
             bd_companies = [
-                ("Brain Station 23", "site:brainstation-23.com OR \"Brain Station 23\""),
-                ("Field Nation", "site:fieldnation.com OR \"Field Nation\" Dhaka"),
-                ("Next Ventures", "site:nextventures.io OR \"Next Ventures\" Dhaka"),
-                ("Ollyo", "site:ollyo.com OR \"Ollyo\" developer"),
-                ("WPDeveloper", "site:wpdeveloper.com OR \"WPDeveloper\" engineer"),
-                ("Enosis Solutions", "\"Enosis Solutions\" software engineer"),
-                ("BJIT Group", "\"BJIT\" software engineer developer Dhaka"),
-                ("Therap BD", "\"Therap BD\" OR \"Therap\" software engineer Dhaka"),
-                ("Selise", "\"Selise\" software engineer developer Dhaka"),
-                ("DSi", "\"Dynamic Solution Innovators\" OR \"DSi\" software engineer Dhaka"),
-                ("Kaz Software", "\"Kaz Software\" developer hiring Dhaka"),
-                ("TigerIT", "\"TigerIT\" software engineer developer Dhaka"),
-                ("Chaldal", "\"Chaldal\" developer software engineer Dhaka"),
-                ("Pathao", "\"Pathao\" software engineer hiring 2026"),
-                ("Sharetrip", "\"Sharetrip\" software engineer developer"),
+                ("Brain Station 23", "\"Brain Station 23\" hiring developer OR engineer"),
+                ("Field Nation", "\"Field Nation\" Dhaka engineer OR developer"),
+                ("Next Ventures", "\"Next Ventures\" Dhaka developer OR engineer"),
+                ("Ollyo", "\"Ollyo\" developer OR engineer"),
+                ("WPDeveloper", "\"WPDeveloper\" developer OR engineer"),
+                ("Enosis Solutions", "\"Enosis Solutions\" developer OR engineer"),
+                ("BJIT Group", "\"BJIT\" developer OR software engineer Dhaka"),
+                ("Therap BD", "\"Therap BD\" software engineer Dhaka"),
+                ("Selise", "\"Selise\" software engineer Dhaka"),
+                ("Kaz Software", "\"Kaz Software\" developer Dhaka"),
+                ("TigerIT", "\"TigerIT\" software engineer Dhaka"),
+                ("Chaldal", "\"Chaldal\" software engineer Dhaka"),
+                ("Pathao", "\"Pathao\" software engineer hiring"),
                 ("REVE Systems", "\"REVE Systems\" software engineer Dhaka")
             ]
             for comp_name, comp_query in bd_companies:
                 queries.append(f"{primary_skill} developer {comp_query} hiring 2026")
 
-            # 2. BD Portals & Aggregators (8 queries)
+            # 2. BD Portals & Aggregators
             queries.extend([
-                f"{primary_skill} developer site:bdjobs.com",
-                f"{skills_query} software engineer site:bdjobs.com",
                 f"{primary_skill} developer site:careerjet.com.bd",
                 f"{skills_query} engineer site:careerjet.com.bd",
                 f"{primary_skill} developer site:bdtechjobs.com",
-                f"{primary_skill} developer site:nextjobz.com.bd",
+                f"{skills_query} software engineer site:bdtechjobs.com",
                 f"{primary_skill} developer hiring Dhaka Bangladesh 2026",
-                f"{skills_query} software engineer jobs Bangladesh 2026"
-            ])
-
-            # 3. Social & Public Tech Circles (4 queries)
-            queries.extend([
-                f"{primary_skill} developer site:facebook.com \"hiring\" Dhaka OR Bangladesh 2026",
-                f"\"{primary_skill} developer\" site:facebook.com \"we are hiring\" Bangladesh",
+                f"{skills_query} software engineer jobs Bangladesh 2026",
                 f"{primary_skill} developer site:linkedin.com/jobs/view Bangladesh",
                 f"{skills_query} software engineer site:linkedin.com/jobs/view Dhaka"
             ])
 
-        # 4. Global Remote & Worldwide Targets (16 queries)
-        queries.extend([
-            f"{primary_skill} developer site:weworkremotely.com",
-            f"{skills_query} software engineer site:wellfound.com",
-            f"{primary_skill} remote developer site:remoteok.com",
-            f"{skills_query} remote developer site:remotive.com",
-            f"{primary_skill} remote software engineer site:turing.com",
-            f"{primary_skill} remote developer site:toptal.com",
-            f"{primary_skill} developer site:jobicy.com",
-            f"{primary_skill} remote software engineer site:crossover.com",
-            f"{skills_query} developer site:boards.greenhouse.io remote 2026",
-            f"{skills_query} developer site:jobs.lever.co remote 2026",
-            f"{skills_query} engineer site:jobs.ashbyhq.com 2026",
-            f"{primary_skill} developer site:apply.workable.com 2026",
-            f"{primary_skill} remote developer hiring 2026 worldwide",
-            f"{skills_query} remote software engineer hiring 2026",
-            f"{primary_skill} full stack developer remote worldwide 2026",
-            f"{primary_skill} frontend developer remote worldwide 2026"
-        ])
+        # 4. Global Remote & Worldwide Targets - ONLY when Worldwide or All Locations is targeted
+        is_worldwide_targeted = any(c.lower() in ["worldwide", "remote", "all"] for c in countries_to_search) or not countries_to_search
+        if is_worldwide_targeted:
+            queries.extend([
+                f"{primary_skill} developer site:weworkremotely.com",
+                f"{skills_query} software engineer site:wellfound.com",
+                f"{primary_skill} remote developer site:remoteok.com",
+                f"{skills_query} remote developer site:remotive.com",
+                f"{primary_skill} remote software engineer site:turing.com",
+                f"{primary_skill} remote developer site:toptal.com",
+                f"{primary_skill} developer site:jobicy.com",
+                f"{primary_skill} remote software engineer site:crossover.com",
+                f"{skills_query} developer site:boards.greenhouse.io remote 2026",
+                f"{skills_query} developer site:jobs.lever.co remote 2026",
+                f"{skills_query} engineer site:jobs.ashbyhq.com 2026",
+                f"{primary_skill} developer site:apply.workable.com 2026",
+                f"{primary_skill} remote developer hiring 2026 worldwide",
+                f"{skills_query} remote software engineer hiring 2026",
+                f"{primary_skill} full stack developer remote worldwide 2026",
+                f"{primary_skill} frontend developer remote worldwide 2026"
+            ])
 
         # 5. Additional Target Countries if selected
         for c in countries_to_search:
