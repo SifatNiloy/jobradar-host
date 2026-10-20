@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import { ThemeSwitcher } from "./theme-switcher";
 
 export function Header() {
   return (
@@ -11,6 +12,10 @@ export function Header() {
           <span>AI Job Hunter</span>
           <span className="hidden sm:inline-block text-xs font-normal text-slate-400">| Deep Web Job Discovery</span>
         </h1>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <ThemeSwitcher />
       </div>
     </header>
   );

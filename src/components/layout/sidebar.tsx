@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Compass, Bookmark, KanbanSquare, User, Globe, Cpu, Sparkles, Zap, Bot } from "lucide-react";
+import { ThemeSwitcher } from "./theme-switcher";
 import { cn } from "@/lib/utils";
 
 interface AIStatusResponse {
@@ -129,16 +130,23 @@ export function Sidebar() {
         </nav>
       </div>
 
-      {/* Dynamic AI System Footnote */}
-      <div 
-        className={cn(
-          "p-3.5 m-3 rounded-2xl border shadow-inner transition-all",
-          isGemini && "border-cyan-500/30 bg-gradient-to-br from-slate-950 via-cyan-950/20 to-slate-950",
-          isOllama && "border-emerald-500/30 bg-gradient-to-br from-slate-950 via-emerald-950/20 to-slate-950",
-          isHeuristic && "border-amber-500/30 bg-gradient-to-br from-slate-950 via-amber-950/20 to-slate-950"
-        )}
-        title={aiStatus?.description || "Active AI Intelligence engine"}
-      >
+      {/* Footer Area: Theme Switcher & AI System Footnote */}
+      <div className="p-3 space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Theme</span>
+          <ThemeSwitcher compact />
+        </div>
+
+        {/* Dynamic AI System Footnote */}
+        <div 
+          className={cn(
+            "p-3 rounded-2xl border shadow-inner transition-all",
+            isGemini && "border-cyan-500/30 bg-gradient-to-br from-slate-950 via-cyan-950/20 to-slate-950",
+            isOllama && "border-emerald-500/30 bg-gradient-to-br from-slate-950 via-emerald-950/20 to-slate-950",
+            isHeuristic && "border-amber-500/30 bg-gradient-to-br from-slate-950 via-amber-950/20 to-slate-950"
+          )}
+          title={aiStatus?.description || "Active AI Intelligence engine"}
+        >
         <div className="flex items-center gap-3">
           <div 
             className={cn(
@@ -196,6 +204,7 @@ export function Sidebar() {
           </div>
         </div>
       </div>
-    </aside>
+    </div>
+  </aside>
   );
 }
