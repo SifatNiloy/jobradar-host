@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Job, SavedStatus } from "@/types/job";
 import { MatchBreakdown } from "./match-breakdown";
+import { FormattedMessage } from "./formatted-message";
 import { formatSalary, formatRelativeTime, decodeHtmlEntities } from "@/lib/utils";
 import { 
   X, Building2, MapPin, ExternalLink, Globe, 
@@ -456,13 +457,17 @@ function JobModalContent({
                     className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
                   >
                     <div
-                      className={`max-w-[90%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-line ${
+                      className={`max-w-[90%] p-3.5 rounded-2xl leading-relaxed ${
                         isUser
-                          ? "bg-blue-600 text-white rounded-br-xs shadow-md shadow-blue-600/20 font-medium"
+                          ? "bg-blue-600 text-white rounded-br-xs shadow-md shadow-blue-600/20 font-medium whitespace-pre-line"
                           : "bg-slate-900 border border-slate-800 text-slate-200 rounded-bl-xs shadow-md"
                       }`}
                     >
-                      {msg.content}
+                      {isUser ? (
+                        msg.content
+                      ) : (
+                        <FormattedMessage content={msg.content} />
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 mt-1 px-1">
