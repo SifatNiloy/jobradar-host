@@ -8,6 +8,39 @@ export interface UserSkill {
   sortOrder: number;
 }
 
+export interface UserEducation {
+  id: string;
+  degree: string;
+  institution: string;
+  fieldOfStudy?: string;
+  startYear?: string;
+  endYear?: string;
+  grade?: string;
+  description?: string;
+}
+
+export interface UserQualification {
+  id: string;
+  title: string;
+  issuer: string;
+  issueYear?: string;
+  credentialUrl?: string;
+}
+
+export interface UserLanguage {
+  id: string;
+  language: string;
+  proficiency: "Native / Bilingual" | "Fluent / Professional" | "Conversational" | "Basic";
+}
+
+export interface UserResume {
+  fileName: string;
+  fileSize: number;
+  uploadedAt: string;
+  extractedText: string;
+  pageCount?: number;
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -29,6 +62,10 @@ export interface UserProfile {
   githubUrl?: string;
   portfolioUrl?: string;
   languages: string[];
+  languagesList?: UserLanguage[];
+  education?: UserEducation[];
+  qualifications?: UserQualification[];
+  resume?: UserResume | null;
   noticePeriod?: string;
   skills: UserSkill[];
   updatedAt: string;
@@ -40,9 +77,9 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
   title: "Full Stack Engineer",
   email: "developer@example.com",
   bio: "Software engineer building scalable web applications with React, Next.js, Node.js, and TypeScript.",
-  yearsOfExperience: 3,
-  seniorityLevel: "mid",
-  currentLocation: "Bangladesh",
+  yearsOfExperience: 2,
+  seniorityLevel: "junior",
+  currentLocation: "Dhaka, Bangladesh",
   preferredCountries: ["Bangladesh", "Remote / Worldwide", "United States", "Germany", "United Kingdom", "Canada"],
   remotePreference: "remote",
   expectedSalaryMin: 60000,
@@ -58,6 +95,31 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
   ],
   preferredIndustries: ["SaaS", "AI / Web", "Fintech", "Developer Tools"],
   languages: ["English", "Bengali"],
+  languagesList: [
+    { id: "lang-1", language: "English", proficiency: "Fluent / Professional" },
+    { id: "lang-2", language: "Bengali", proficiency: "Native / Bilingual" }
+  ],
+  education: [
+    {
+      id: "edu-1",
+      degree: "B.Sc. in Computer Science & Engineering",
+      institution: "Leading University",
+      fieldOfStudy: "Software Engineering & Computer Science",
+      startYear: "2020",
+      endYear: "2024",
+      grade: "3.75 / 4.00",
+      description: "Focused on Data Structures, Algorithms, Web Engineering, and Distributed Systems."
+    }
+  ],
+  qualifications: [
+    {
+      id: "qual-1",
+      title: "Meta Certified Front-End Developer",
+      issuer: "Meta / Coursera",
+      issueYear: "2023"
+    }
+  ],
+  resume: null,
   noticePeriod: "Immediate / 2 weeks",
   skills: [
     { id: "sk-1", name: "React.js", confidence: 9, category: "Frontend", sortOrder: 1 },

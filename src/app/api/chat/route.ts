@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateWithOllama, getActiveOllamaModel, isOllamaAvailable } from "@/services/ai/ollama";
 import { isGeminiAvailable, generateWithGeminiDetails } from "@/services/ai/gemini";
-import { getStoredProfile } from "@/lib/storage";
+import { getStoredProfile, getMemoriesForAIContext } from "@/lib/storage";
 import { Job } from "@/types/job";
 import { decodeHtmlEntities } from "@/lib/utils";
 
@@ -20,10 +20,16 @@ export async function POST(req: NextRequest) {
 
     // Load candidate's real profile for personalized coaching
     let profile = null;
+    let memoryContext = "";
     try {
       profile = await getStoredProfile();
     } catch {
       profile = null;
+    }
+    try {
+      memoryContext = await getMemoriesForAIContext();
+    } catch {
+      memoryContext = "";
     }
 
     const isAvailable = await isOllamaAvailable();
@@ -66,6 +72,7 @@ ${job.match.applicationTips && job.match.applicationTips.length > 0 ? `- Recomme
 
 ${candidateProfileContext}
 
+${memoryContext}
 JOB DETAILS:
 - Role: ${jobTitle}
 - Company: ${jobCompany}

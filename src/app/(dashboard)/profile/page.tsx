@@ -4,7 +4,12 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { UserProfile, DEFAULT_USER_PROFILE } from "@/types/profile";
 import { SkillEditor } from "@/components/profile/skill-editor";
-import { Save, CheckCircle2, User, Sparkles } from "lucide-react";
+import { PersonalInfoCard } from "@/components/profile/personal-info-card";
+import { EducationManager } from "@/components/profile/education-manager";
+import { CertificationsManager } from "@/components/profile/certifications-manager";
+import { LanguagesManager } from "@/components/profile/languages-manager";
+import { ResumeUploader } from "@/components/profile/resume-uploader";
+import { Save, CheckCircle2, User, Sparkles, AlertCircle } from "lucide-react";
 
 export default function ProfilePage() {
   const queryClient = useQueryClient();
@@ -28,10 +33,15 @@ export default function ProfilePage() {
 
   const saveMutation = useMutation({
     mutationFn: async (updated: UserProfile) => {
+      // Sync languages array with languagesList if needed
+      const synced = { ...updated };
+      if (synced.languagesList && synced.languagesList.length > 0) {
+        synced.languages = synced.languagesList.map((l) => l.language);
+      }
       const res = await fetch("/api/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updated)
+        body: JSON.stringify(synced)
       });
       return res.json();
     },
@@ -40,7 +50,7 @@ export default function ProfilePage() {
       setRescoredCount(resData.rescoredCount || null);
       queryClient.invalidateQueries({ queryKey: ["profile"] });
       queryClient.invalidateQueries({ queryKey: ["jobs"] });
-      setTimeout(() => setSaveSuccess(false), 3000);
+      setTimeout(() => setSaveSuccess(false), 3500);
     }
   });
 
@@ -60,16 +70,16 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto p-6 space-y-8 animate-fade-in">
+    <div className="max-w-5xl mx-auto p-6 space-y-8 animate-fade-in pb-20">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
             <User className="h-6 w-6 text-blue-400" />
-            Job Profile & Skills Matrix
+            Job Profile, Credentials & Skills
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Configure your expertise and confidence ratings. The AI agent uses this to discover and rank opportunities.
+            Personalize your education, qualifications, resume, languages, and skills matrix. The AI uses this entire profile to analyze job openings.
           </p>
         </div>
 
@@ -92,12 +102,38 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Skills Matrix Section */}
+      {saveMutation.isError && (
+        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-300 flex items-center gap-2.5">
+          <AlertCircle className="h-5 w-5 text-red-400 shrink-0" />
+          <span>Failed to save profile changes. Please try again.</span>
+        </div>
+      )}
+
+      {/* 1. Resume Upload & Indexer */}
+      <section>
+        <ResumeUploader
+          resume={profile.resume}
+          onUpdate={(resume) => {
+            setProfile({ ...profile, resume });
+            queryClient.invalidateQueries({ queryKey: ["profile"] });
+          }}
+        />
+      </section>
+
+      {/* 2. Personal & Career Details */}
+      <section>
+        <PersonalInfoCard
+          profile={profile}
+          onChange={(updates) => setProfile({ ...profile, ...updates })}
+        />
+      </section>
+
+      {/* 3. Skills Matrix Section */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-indigo-400" />
-            Skills & Confidence Ratings
+            Technical Skills & Confidence Ratings
           </h2>
         </div>
         <SkillEditor
@@ -105,6 +141,42 @@ export default function ProfilePage() {
           onChange={(skills) => setProfile({ ...profile, skills })}
         />
       </section>
+
+      {/* 4. Educational Background */}
+      <section>
+        <EducationManager
+          education={profile.education || []}
+          onChange={(education) => setProfile({ ...profile, education })}
+        />
+      </section>
+
+      {/* 5. Certifications & Qualifications */}
+      <section>
+        <CertificationsManager
+          qualifications={profile.qualifications || []}
+          onChange={(qualifications) => setProfile({ ...profile, qualifications })}
+        />
+      </section>
+
+      {/* 6. Languages & Spoken Fluency */}
+      <section>
+        <LanguagesManager
+          languages={profile.languagesList || []}
+          onChange={(languagesList) => setProfile({ ...profile, languagesList })}
+        />
+      </section>
+
+      {/* Bottom Sticky Floating Save Bar */}
+      <div className="sticky bottom-6 z-20 flex justify-end">
+        <button
+          onClick={handleSave}
+          disabled={saveMutation.isPending}
+          className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white text-sm font-bold shadow-2xl shadow-blue-500/40 border border-blue-400/40 transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer backdrop-blur-md"
+        >
+          <Save className="h-4 w-4" />
+          <span>{saveMutation.isPending ? "Saving Profile..." : "Save All Profile Changes"}</span>
+        </button>
+      </div>
     </div>
   );
 }

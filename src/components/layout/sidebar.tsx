@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Compass, Bookmark, KanbanSquare, User, Globe, Cpu, Sparkles, Zap, Bot } from "lucide-react";
+import { Compass, Bookmark, User, Globe, Cpu, Sparkles, Zap, Bot, Brain } from "lucide-react";
 import { ThemeSwitcher } from "./theme-switcher";
 import { cn } from "@/lib/utils";
 
@@ -46,9 +46,18 @@ const NAV_ITEMS = [
     icon: Bookmark,
   },
   {
-    label: "Applications",
-    href: "/applications",
-    icon: KanbanSquare,
+    label: "AI Memory",
+    href: "/memory",
+    icon: Brain,
+    badge: "Context",
+    badgeColor: "bg-purple-500/20 text-purple-300 border-purple-500/30"
+  },
+  {
+    label: "AI Job Fit Analyzer",
+    href: "/analyzer",
+    icon: Sparkles,
+    badge: "AI Chat",
+    badgeColor: "bg-gradient-to-r from-blue-500/20 to-purple-500/20 text-purple-300 border-purple-500/30"
   }
 ];
 
