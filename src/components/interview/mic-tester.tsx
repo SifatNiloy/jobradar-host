@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Mic, MicOff, CheckCircle2, AlertCircle, Volume2, ShieldCheck, ArrowRight } from "lucide-react";
+import { Mic, CheckCircle2, AlertCircle, Volume2, ShieldCheck, ArrowRight } from "lucide-react";
 
 interface MicTesterProps {
   onPermissionGranted: () => void;

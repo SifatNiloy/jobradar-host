@@ -67,7 +67,17 @@ export async function computeJobMatch(
         (clean.includes("aws") && uSkill.includes("aws")) ||
         (clean.includes("docker") && uSkill.includes("docker")) ||
         (clean.includes("graphql") && uSkill.includes("graphql")) ||
-        (clean.includes("python") && uSkill.includes("python"))
+        (clean.includes("python") && uSkill.includes("python")) ||
+        (clean.includes("fastapi") && uSkill.includes("fastapi")) ||
+        (clean.includes("express") && uSkill.includes("express")) ||
+        (clean.includes("django") && uSkill.includes("django")) ||
+        (clean.includes("flask") && uSkill.includes("flask")) ||
+        (clean.includes("sql") && uSkill.includes("sql")) ||
+        (clean.includes("git") && uSkill.includes("git")) ||
+        (clean.includes("ci/cd") && (uSkill.includes("ci/cd") || uSkill.includes("cicd"))) ||
+        (clean.includes("langchain") && uSkill.includes("langchain")) ||
+        (clean.includes("llm") && (uSkill.includes("llm") || uSkill.includes("ai"))) ||
+        ((clean.includes("fullstack") || clean.includes("full stack")) && (uSkill.includes("fullstack") || uSkill.includes("full stack") || uSkill.includes("react") || uSkill.includes("node")))
       ) {
         return { matched: true, confidence: conf, name: reqSkill };
       }

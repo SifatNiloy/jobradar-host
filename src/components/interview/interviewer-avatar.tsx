@@ -58,6 +58,7 @@ export function InterviewerAvatar({
     // Cleanup: no-op intentionally.
     // speak() already calls stop() before starting, so question transitions are handled.
     // Calling stop() here would cancel audio on StrictMode's unmount-remount cycle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question.id, activeClarification?.interviewerReply, personaKey]);
 
   const handleToggleSpeech = () => {
@@ -151,34 +152,55 @@ export function InterviewerAvatar({
                 </div>
               </div>
 
-              {/* TTS Audio toggle/replay button */}
-              <button
-                onClick={handleToggleSpeech}
-                disabled={isLoadingAudio}
-                className={`p-2 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-semibold cursor-pointer ${
-                  isSpeaking
-                    ? "bg-blue-500/20 text-blue-300 border-blue-400 animate-pulse"
-                    : "bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white"
-                }`}
-                title={isSpeaking ? "Pause audio" : "Listen to human voice"}
-              >
-                {isLoadingAudio ? (
-                  <>
-                    <Loader2 className="h-4 w-4 text-blue-400 animate-spin" />
-                    <span className="hidden sm:inline">Synthesizing...</span>
-                  </>
-                ) : isSpeaking ? (
-                  <>
-                    <Volume2 className="h-4 w-4 text-blue-400 animate-bounce" />
-                    <span className="hidden sm:inline">Speaking...</span>
-                  </>
-                ) : (
-                  <>
+              {/* TTS Audio Controls */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  className={`p-2 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-semibold cursor-pointer ${
+                    isMuted
+                      ? "bg-red-500/15 text-red-300 border-red-500/40 hover:bg-red-500/25"
+                      : "bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white"
+                  }`}
+                  title={isMuted ? "Unmute audio" : "Mute audio"}
+                >
+                  {isMuted ? (
+                    <VolumeX className="h-4 w-4 text-red-400" />
+                  ) : (
                     <Volume2 className="h-4 w-4 text-slate-400" />
-                    <span className="hidden sm:inline">Replay Voice</span>
-                  </>
-                )}
-              </button>
+                  )}
+                  <span className="hidden sm:inline">{isMuted ? "Muted" : "Mute"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleToggleSpeech}
+                  disabled={isLoadingAudio}
+                  className={`p-2 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-semibold cursor-pointer ${
+                    isSpeaking
+                      ? "bg-blue-500/20 text-blue-300 border-blue-400 animate-pulse"
+                      : "bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white"
+                  }`}
+                  title={isSpeaking ? "Pause audio" : "Listen to human voice"}
+                >
+                  {isLoadingAudio ? (
+                    <>
+                      <Loader2 className="h-4 w-4 text-blue-400 animate-spin" />
+                      <span className="hidden sm:inline">Synthesizing...</span>
+                    </>
+                  ) : isSpeaking ? (
+                    <>
+                      <Volume2 className="h-4 w-4 text-blue-400 animate-bounce" />
+                      <span className="hidden sm:inline">Speaking...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="h-4 w-4 text-slate-400" />
+                      <span className="hidden sm:inline">Replay</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Clarification Callout if candidate asked for clarification */}

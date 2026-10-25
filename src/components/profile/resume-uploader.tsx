@@ -56,7 +56,7 @@ export function ResumeUploader({ resume, onUpdate }: ResumeUploaderProps) {
       onUpdate(null);
       setTranscriptText("");
       setShowTranscript(false);
-    } catch (err: any) {
+    } catch {
       setErrorMsg("Failed to remove resume");
     }
   };
@@ -75,7 +75,7 @@ export function ResumeUploader({ resume, onUpdate }: ResumeUploaderProps) {
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 2500);
       }
-    } catch (err: any) {
+    } catch {
       setErrorMsg("Failed to save transcript updates");
     } finally {
       setIsSavingTranscript(false);

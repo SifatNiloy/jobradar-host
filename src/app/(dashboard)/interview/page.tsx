@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   InterviewSession,
   InterviewTarget,
@@ -35,8 +35,6 @@ import {
   CheckCircle2,
   ChevronRight,
   ShieldCheck,
-  Play,
-  Clock,
   Trophy,
   Volume2,
 } from "lucide-react";
@@ -60,8 +58,6 @@ function InterviewLoadingFallback() {
 
 function InterviewPageContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
-  const queryClient = useQueryClient();
 
   const prefilledJobId = searchParams.get("jobId");
   const lastPrefilledJobIdRef = useRef<string | null>(null);
@@ -305,12 +301,6 @@ function InterviewPageContent() {
 
   // Handle Starting Setup
   const handleInitiateSetup = () => {
-    // Validate
-    const parsedSkills = skillsInput
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
     let finalTitle = jobTitle.trim();
     let finalCompany = company.trim();
 

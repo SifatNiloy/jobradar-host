@@ -13,8 +13,9 @@ export async function POST(req: NextRequest) {
 
     const profile = await getStoredProfile();
 
-    // FRESH DISCOVERY: Always start from scratch — clear stale uncached data
-    // Never merge old discovery results, only saved jobs persist
+    // FRESH DISCOVERY: Clear previous jobs and start from scratch
+    await saveStoredJobs([]);
+
     const discovery = await runJobDiscovery({
       query,
       countries,

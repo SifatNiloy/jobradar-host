@@ -1,5 +1,5 @@
 import { JobMatchResult } from "@/types/job";
-import { Check, HelpCircle, X, Zap, MapPin, Briefcase, Award, TrendingUp, Cpu, Bot, BarChart3 } from "lucide-react";
+import { Check, HelpCircle, X, Zap, MapPin, Briefcase, Award, TrendingUp, Cpu, Bot } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 interface MatchBreakdownProps {
@@ -110,9 +110,9 @@ export function MatchBreakdown({ match }: MatchBreakdownProps) {
               <span>Strong Match ({match.strongMatches.length})</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {match.strongMatches.map((skill) => (
+              {match.strongMatches.map((skill, sIdx) => (
                 <span
-                  key={skill}
+                  key={`${skill}-${sIdx}`}
                   className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 flex items-center gap-1"
                 >
                   <Check className="h-3 w-3 text-emerald-400" />
@@ -131,9 +131,9 @@ export function MatchBreakdown({ match }: MatchBreakdownProps) {
               <span>Partial / Related Match ({match.partialMatches.length})</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {match.partialMatches.map((skill) => (
+              {match.partialMatches.map((skill, sIdx) => (
                 <span
-                  key={skill}
+                  key={`${skill}-${sIdx}`}
                   className="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20 flex items-center gap-1"
                 >
                   ~ {skill}
@@ -151,9 +151,9 @@ export function MatchBreakdown({ match }: MatchBreakdownProps) {
               <span>Skill Gaps ({match.missingSkills.length})</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {match.missingSkills.map((skill) => (
+              {match.missingSkills.map((skill, sIdx) => (
                 <span
-                  key={skill}
+                  key={`${skill}-${sIdx}`}
                   className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 text-rose-300 border border-rose-500/20 flex items-center gap-1"
                 >
                   <X className="h-3 w-3 text-rose-400" />

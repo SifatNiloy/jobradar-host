@@ -2,10 +2,8 @@ import {
   InterviewSession,
   InterviewTarget,
   InterviewQuestion,
-  InterviewExchange,
   QuestionEvaluation,
   CategoryBreakdown,
-  PreparationRoadmapItem,
   INTERVIEWER_PERSONAS,
   InterviewPhase,
 } from "@/types/interview";
@@ -133,7 +131,7 @@ export async function generateAdaptiveNextQuestionAI(
   const target = session.target;
 
   // Compile history of previous exchanges to maintain conversation flow
-  const recentExchanges = session.exchanges.slice(-3).map((ex, i) => {
+  const recentExchanges = session.exchanges.slice(-3).map((ex) => {
     return `[Q${ex.question.index} (${ex.question.focusArea})]: ${ex.question.questionText}\n[Candidate Answer]: ${ex.candidateAnswer.slice(0, 400)}`;
   }).join("\n\n");
 
@@ -408,7 +406,7 @@ export function calculateHiringVerdict(
  */
 export async function evaluateInterviewSessionAI(
   session: InterviewSession,
-  profile?: UserProfile | null
+  _profile?: UserProfile | null
 ): Promise<Partial<InterviewSession>> {
   const NON_ANSWERS = ["", "(no answer provided)", "(candidate provided a concise reply)", "(no answer recorded)"];
 

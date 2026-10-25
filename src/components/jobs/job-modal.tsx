@@ -225,6 +225,19 @@ function JobModalContent({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            {job.sourceUrl && (
+              <a
+                href={job.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-blue-500/25 hover:scale-105 cursor-pointer border border-blue-400/30"
+                title={`Apply directly on ${job.sourceName || "Job Platform"}`}
+              >
+                <span>Apply on {job.sourceName || "Portal"}</span>
+                <ExternalLink className="h-3.5 w-3.5 text-blue-200" />
+              </a>
+            )}
+
             <Link
               href={`/interview?jobId=${job.id}`}
               onClick={onClose}

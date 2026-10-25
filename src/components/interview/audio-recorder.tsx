@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Mic, MicOff, Square, Send, RotateCcw, MessageSquare, Loader2, Volume2, AlertCircle } from "lucide-react";
+import { Mic, Square, Send, RotateCcw, MessageSquare, Loader2 } from "lucide-react";
 import { interviewAudio } from "@/lib/interview-audio";
 
 interface AudioRecorderProps {
@@ -29,7 +29,6 @@ export function AudioRecorder({
   const [transcript, setTranscript] = useState("");
   const [duration, setDuration] = useState(0);
   const [isAiTranscribing, setIsAiTranscribing] = useState(false);
-  const [speechApiSupported, setSpeechApiSupported] = useState(true);
   const [liveAudioLevel, setLiveAudioLevel] = useState(0);
 
   const recognitionRef = useRef<any>(null);
@@ -41,22 +40,12 @@ export function AudioRecorder({
   const animFrameRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  // Check Web Speech API support
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const win = window as IWindowSpeech;
-      const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        setSpeechApiSupported(false);
-      }
-    }
-  }, []);
-
   // Reset transcript when questionNumber changes
   useEffect(() => {
     setTranscript("");
     setDuration(0);
     stopRecording();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [questionNumber]);
 
   // Clean up on unmount
@@ -66,6 +55,7 @@ export function AudioRecorder({
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const startRecording = async () => {

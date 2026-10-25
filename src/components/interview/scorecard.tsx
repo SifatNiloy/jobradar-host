@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { InterviewSession, QuestionEvaluation } from "@/types/interview";
+import { InterviewSession } from "@/types/interview";
 import {
   Trophy,
   CheckCircle2,
@@ -16,8 +16,6 @@ import {
   Copy,
   Check,
   TrendingUp,
-  Brain,
-  MessageSquare,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -227,7 +225,6 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
             const evalData = ex.evaluation;
             const hasAns = ex.candidateAnswer && ex.candidateAnswer.trim().length > 0 && ex.candidateAnswer.trim() !== "(No answer provided)";
             const scoreVal = evalData?.score !== undefined ? evalData.score : (hasAns ? 6 : 0);
-            const scorePercent = scoreVal * 10;
 
             return (
               <div

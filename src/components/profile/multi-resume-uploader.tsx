@@ -193,7 +193,7 @@ export function MultiResumeUploader({
         // Now trigger re-extraction to apply changes to profile
         await handleReExtract(resumes.find((r) => r.id === resumeId)!);
       }
-    } catch (err: any) {
+    } catch {
       setErrorMsg("Failed to save transcript");
     } finally {
       setIsSavingTranscript(false);

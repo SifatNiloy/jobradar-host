@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
     updatedResumes.unshift(newResume); // Put latest on top
 
     // Automatically apply extracted details into profile
-    let updatedProfile = applyExtractedDataToProfile(currentProfile, extractedData);
+    const updatedProfile = applyExtractedDataToProfile(currentProfile, extractedData);
     updatedProfile.resumes = updatedResumes;
     updatedProfile.activeResumeId = newResume.id;
     updatedProfile.resume = newResume; // legacy compatibility
@@ -323,7 +323,7 @@ export async function DELETE(req: NextRequest) {
     const resumeId = url.searchParams.get("id");
 
     const currentProfile = await getStoredProfile();
-    let existingResumes: UserResume[] = Array.isArray(currentProfile.resumes) ? currentProfile.resumes : [];
+    const existingResumes: UserResume[] = Array.isArray(currentProfile.resumes) ? currentProfile.resumes : [];
 
     if (!resumeId) {
       // Clear all resumes

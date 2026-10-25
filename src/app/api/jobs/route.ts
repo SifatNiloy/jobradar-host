@@ -205,29 +205,12 @@ export async function GET(req: NextRequest) {
     const dateRange = searchParams.get("dateRange") || "all";
     const sort = searchParams.get("sort") || "newest";
     const resumeId = searchParams.get("resumeId") || undefined;
-    // By default, only show jobs with some skill relevance (skillScore > 0)
-    // User can override with minMatch=0 to see all jobs
-    const showAllSkills = searchParams.get("minMatch") === "0";
-
     const allJobs = await getStoredJobs();
     const savedEntries = await getSavedJobEntries();
     const now = Date.now();
 
-    // Load candidate profile for experience gap evaluation and resume-targeted scoring
-    let userExp = 2;
-    let profile = await getStoredProfile();
-    try {
-      if (profile?.yearsOfExperience) {
-        userExp = profile.yearsOfExperience;
-      }
-      const targetedResume = resumeId
-        ? profile.resumes?.find((r) => r.id === resumeId)
-        : profile.resumes?.find((r) => r.isActive) || profile.resume;
-
-      if (targetedResume?.extractedData?.yearsOfExperience !== undefined) {
-        userExp = targetedResume.extractedData.yearsOfExperience;
-      }
-    } catch {}
+    // Load candidate profile for resume-targeted scoring
+    const profile = await getStoredProfile();
 
     // If resumeId is specified, re-score jobs dynamically against this targeted resume
     let evaluatedJobs = allJobs;
@@ -329,34 +312,12 @@ export async function GET(req: NextRequest) {
       filtered = filtered.filter((j) => (j.remoteType || "").toLowerCase().trim() === remoteType.toLowerCase().trim());
     }
 
-    // 4. Filter by seniority & 1-year experience gap rule
+    // 4. Filter by seniority
     if (seniority && seniority !== "all") {
       filtered = filtered.filter((j) => (j.seniorityLevel || "").toLowerCase() === seniority.toLowerCase());
-    } else {
-      // By default when browsing, respect candidate's experience level:
-      // Exclude roles with an insurmountable experience gap (> 1 year, e.g. 4+ year Senior roles for a 2-year developer)
-      filtered = filtered.filter((j) => {
-        const reqExp = j.experienceMin ?? (j.seniorityLevel === "senior" || j.title.toLowerCase().includes("senior") ? 4 : 2);
-        const expGap = reqExp - userExp;
-        // Allow roles where gap is <= 1 year
-        return expGap <= 1;
-      });
     }
 
     // 5. Filter by minimum match score
-    // Default behavior: hide completely irrelevant jobs (skillScore = 0)
-    if (!showAllSkills) {
-      filtered = filtered.filter((j) => {
-        const skillScore = j.match?.skillScore;
-        if (skillScore === undefined || skillScore === null) return true; // unscored jobs, keep
-        if (skillScore === 0) {
-          // Only hide if it had skills listed (we truly evaluated it and found 0 matches)
-          const hasSkills = (j.requiredSkills?.length || 0) + (j.preferredSkills?.length || 0) > 0;
-          return !hasSkills;
-        }
-        return true;
-      });
-    }
     if (minMatch > 0) {
       filtered = filtered.filter((j) => (j.match?.overallScore || 0) >= minMatch);
     }

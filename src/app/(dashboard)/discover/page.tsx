@@ -91,7 +91,6 @@ const SEARCH_TARGETS = [
   { label: "Job Bangladesh", icon: "🏢" },
 
   // === SOCIAL PLATFORMS ===
-  { label: "LinkedIn Jobs", icon: "🔵" },
   { label: "Facebook Job Groups BD", icon: "👥" },
   { label: "Facebook Tech Pages", icon: "📘" },
   { label: "X / Twitter #hiring", icon: "🐦" },
@@ -103,10 +102,8 @@ const SEARCH_TARGETS = [
   { label: "Telegram Dev Job Groups", icon: "📲" },
 
   // === GLOBAL REMOTE JOB BOARDS ===
-  { label: "We Work Remotely", icon: "🌍" },
   { label: "RemoteOK", icon: "🌏" },
   { label: "Remotive", icon: "📱" },
-  { label: "Jobicy", icon: "📰" },
   { label: "Arbeitnow", icon: "🇩🇪" },
   { label: "Remote.co", icon: "🏡" },
   { label: "Flexjobs", icon: "🧘" },
@@ -121,7 +118,6 @@ const SEARCH_TARGETS = [
   { label: "Remoters", icon: "🌐" },
   { label: "Virtual Vocations", icon: "📞" },
   { label: "Lemon.io Remote", icon: "🍋" },
-  { label: "Arc.dev Remote", icon: "🌈" },
 
   // === TECH / STARTUP SPECIFIC BOARDS ===
   { label: "Wellfound (AngelList)", icon: "🌱" },
@@ -180,9 +176,6 @@ const SEARCH_TARGETS = [
   { label: "Outstaffing.io", icon: "👨‍💼" },
 
   // === ATS / COMPANY CAREER BOARDS ===
-  { label: "Greenhouse ATS", icon: "🔬" },
-  { label: "Lever ATS", icon: "⚙️" },
-  { label: "Ashby ATS", icon: "🎨" },
   { label: "Workable", icon: "📋" },
   { label: "SmartRecruiters", icon: "🎯" },
   { label: "Workday Jobs", icon: "💼" },
@@ -193,7 +186,6 @@ const SEARCH_TARGETS = [
 
   // === MAJOR GLOBAL JOB AGGREGATORS ===
   { label: "Indeed", icon: "🔍" },
-  { label: "Glassdoor Jobs", icon: "🪟" },
   { label: "Monster Jobs", icon: "👾" },
   { label: "ZipRecruiter", icon: "🤐" },
   { label: "SimplyHired", icon: "✅" },
@@ -368,13 +360,17 @@ export default function DiscoverPage() {
   };
 
   const triggerLiveDiscovery = async () => {
-    // A fresh scan replaces the result set, but user-selected filters are
-    // view preferences and must remain active throughout the scan.
+    // A fresh scan replaces the result set and starts completely from scratch
     setCurrentPage(1);
+    setDateRange("all"); // Reset date range so fresh jobs aren't hidden by a 24h filter
+    setDiscoveredCount(null);
+    setSourceBreakdown(null);
+
+    // Immediately remove previous jobs from the React Query cache so the UI starts fresh
+    queryClient.setQueriesData({ queryKey: ["jobs"] }, { jobs: [], total: 0, allTotal: 0 });
 
     setIsDiscovering(true);
     setDiscoveryPhase(1);
-    setDiscoveredCount(null);
     startScanAnimation();
 
     const t2 = setTimeout(() => setDiscoveryPhase(2), 5000);
@@ -398,7 +394,7 @@ export default function DiscoverPage() {
         body: JSON.stringify({
           countries: targetCountries,
           query: searchQuery || (category !== "all" ? category : undefined),
-          limit: 60
+          limit: 100
         })
       });
       const resData = await res.json();
@@ -407,7 +403,7 @@ export default function DiscoverPage() {
         if (resData.sourceBreakdown) {
           setSourceBreakdown(resData.sourceBreakdown);
         }
-        queryClient.invalidateQueries({ queryKey: ["jobs"] });
+        await queryClient.invalidateQueries({ queryKey: ["jobs"] });
         setCurrentPage(1);
       }
     } catch (err) {
@@ -538,8 +534,8 @@ export default function DiscoverPage() {
 
           {/* Stats Badge */}
           <button
-            onClick={() => { if (total < allTotal) { setGeographicMode("all"); setSelectedCountries([]); setCurrentPage(1); } }}
-            title={total < allTotal ? "Click to view all discovered jobs" : "Viewing all jobs"}
+            onClick={handleResetFilters}
+            title={total < allTotal ? "Click to view all discovered jobs without filters" : "Viewing all discovered jobs"}
             className="px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 hover:border-blue-500/50 text-right shadow-sm transition-all cursor-pointer group"
           >
             <div className="text-[11px] font-semibold text-slate-400 group-hover:text-blue-300 transition-colors">Showing</div>
@@ -557,10 +553,10 @@ export default function DiscoverPage() {
             <CheckCircle2 className="h-4 w-4 text-emerald-400" />
             Live Search Verified:
           </span>
-          {Object.entries(sourceBreakdown).map(([source, count]) => {
+          {Object.entries(sourceBreakdown).map(([source, count], sbIdx) => {
             const shortName = source.startsWith("Targeted Search") ? "Web Portals" : source;
             return (
-              <span key={source} className="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/80 font-medium text-slate-200">
+              <span key={`${source}-${sbIdx}`} className="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/80 font-medium text-slate-200">
                 <span className="text-blue-400 font-extrabold">{count}</span> {shortName}
               </span>
             );
@@ -622,12 +618,12 @@ export default function DiscoverPage() {
                 <span>Scanning {SEARCH_TARGETS.length}+ sources simultaneously</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {SEARCH_TARGETS.map((t) => {
+                {SEARCH_TARGETS.map((t, tIdx) => {
                   const isDone = completedTargets.includes(t.label);
                   const isActive = activeScanTargets.includes(t.label);
                   return (
                     <span
-                      key={t.label}
+                      key={`${t.label}-${tIdx}`}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all duration-300 ${
                         isDone
                           ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
@@ -674,7 +670,34 @@ export default function DiscoverPage() {
       />
 
       {/* Job Grid or States */}
-      {isLoading && !isDiscovering ? (
+      {isDiscovering ? (
+        <div className="p-8 sm:p-12 text-center rounded-3xl bg-slate-900/90 border border-blue-500/30 space-y-4 my-4 shadow-2xl animate-fade-in">
+          <div className="h-14 w-14 rounded-2xl bg-blue-500/15 border border-blue-400/40 flex items-center justify-center mx-auto text-blue-400 shadow-lg">
+            <Loader2 className="h-7 w-7 animate-spin text-blue-400" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-lg font-bold text-white">Previous Jobs Cleared • Fresh Deep Search In Progress</h3>
+            <p className="text-xs text-blue-200 max-w-lg mx-auto">
+              Scanning Himalayas, We Work Remotely, Jobicy, Google Jobs, Arc.dev, Turing, Micro1, Glassdoor, Indeed, Facebook CSE Groups, and Company ATS portals. Finding active developer postings matching your profile...
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4 opacity-40 pointer-events-none">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div key={n} className="p-5 rounded-2xl bg-slate-900 border border-slate-800 animate-pulse h-48 space-y-3">
+                <div className="flex gap-3">
+                  <div className="h-10 w-10 bg-slate-800 rounded-xl" />
+                  <div className="space-y-2 flex-1">
+                    <div className="h-4 bg-slate-800 rounded w-3/4" />
+                    <div className="h-3 bg-slate-800 rounded w-1/2" />
+                  </div>
+                </div>
+                <div className="h-3 bg-slate-800 rounded w-full" />
+                <div className="h-3 bg-slate-800 rounded w-4/5" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
           {[1, 2, 3, 4, 5, 6].map((n) => (
             <div key={n} className="p-5 rounded-2xl bg-slate-900 border border-slate-800 animate-pulse h-64 space-y-4">
@@ -691,7 +714,7 @@ export default function DiscoverPage() {
             </div>
           ))}
         </div>
-      ) : allFilteredJobs.length === 0 && !isDiscovering ? (
+      ) : allFilteredJobs.length === 0 ? (
         /* Empty State */
         <div className="p-12 text-center rounded-3xl bg-slate-900/90 border border-slate-700/80 space-y-5 my-6 shadow-xl">
           <div className="h-16 w-16 rounded-3xl bg-blue-500/10 border border-blue-400/30 flex items-center justify-center mx-auto text-blue-400">
@@ -730,9 +753,9 @@ export default function DiscoverPage() {
         /* Jobs Grid + Pagination */
         <div className="space-y-6 pt-2">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {paginatedJobs.map((job) => (
+            {paginatedJobs.map((job, jIdx) => (
               <JobCard
-                key={job.id}
+                key={`${job.id}-${jIdx}`}
                 job={job}
                 onSelectJob={(j) => setSelectedJob(j)}
                 onToggleSave={handleToggleSave}
@@ -763,7 +786,7 @@ export default function DiscoverPage() {
                 </span>
                 {total < allTotal && (
                   <button
-                    onClick={() => { setGeographicMode("all"); setSelectedCountries([]); setCurrentPage(1); }}
+                    onClick={handleResetFilters}
                     className="px-2.5 py-0.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/30 text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1"
                   >
                     <span>View all {allTotal} discovered</span>

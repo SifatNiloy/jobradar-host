@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Job, SavedStatus } from "@/types/job";
 import { MatchBadge } from "./match-badge";
 import { formatSalary, formatRelativeTime, decodeHtmlEntities, getFreshnessBadge } from "@/lib/utils";
-import { Bookmark, MapPin, Building2, Globe, Check, ChevronRight, DollarSign, Target, Clock, Mic } from "lucide-react";
+import { Bookmark, MapPin, Building2, Globe, Check, ChevronRight, DollarSign, Target, Clock, Mic, ExternalLink } from "lucide-react";
 import Link from "next/link";
 
 interface JobCardProps {
@@ -121,11 +121,11 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
 
         {/* Skills preview */}
         <div className="flex flex-wrap gap-1.5 mb-4">
-          {job.requiredSkills.slice(0, 5).map((skill) => {
+          {job.requiredSkills.slice(0, 5).map((skill, sIdx) => {
             const isMatched = job.match?.strongMatches.includes(skill);
             return (
               <span
-                key={skill}
+                key={`${skill}-${sIdx}`}
                 className={`px-2 py-0.5 rounded text-[11px] font-medium border flex items-center gap-1 ${
                   isMatched
                     ? "bg-blue-500/15 text-blue-300 border-blue-500/30 font-semibold"
@@ -160,6 +160,20 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          {job.sourceUrl && (
+            <a
+              href={job.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm shadow-blue-500/25 transition-all hover:scale-105 cursor-pointer"
+              title={`Apply directly on ${job.sourceName || "Company Portal"}`}
+            >
+              <span>Apply</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+
           <Link
             href={`/interview?jobId=${job.id}`}
             onClick={(e) => e.stopPropagation()}

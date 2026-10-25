@@ -87,9 +87,6 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   const sourceConfigs = await getStoredSources();
   const enabledSources = sourceConfigs.filter((s) => s.enabled);
   const isGlobalWebSearchEnabled = enabledSources.some((s) => s.domain === "*" || s.id === "src-global-web");
-  
-  // Extract allowed domains for targeted search
-  const enabledDomains = enabledSources.map((s) => s.domain.toLowerCase().trim()).filter(Boolean);
 
   const query = options.query || (
     profile?.preferredTitles && profile.preferredTitles.length > 0
