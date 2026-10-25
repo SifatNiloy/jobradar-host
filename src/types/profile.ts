@@ -138,6 +138,8 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
     }
   ],
   resume: null,
+  resumes: [],
+  activeResumeId: undefined,
   noticePeriod: "Immediate / 2 weeks",
   skills: [
     { id: "sk-1", name: "React.js", confidence: 9, category: "Frontend", sortOrder: 1 },
