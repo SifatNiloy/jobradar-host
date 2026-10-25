@@ -380,6 +380,29 @@ Return ONLY a JSON object matching this schema with NO markdown code fences:
 }
 
 /**
+ * Calculate consistent hiring verdict based strictly on overall score and completion percentage.
+ * Guarantees that verdict and score are NEVER contradictory.
+ */
+export function calculateHiringVerdict(
+  overallScore: number,
+  answeredCount: number,
+  totalQuestions: number
+): "Strong Hire" | "Hire" | "Leaning Hire" | "Leaning No Hire" | "No Hire" {
+  if (answeredCount === 0 || overallScore < 40) {
+    return "No Hire";
+  }
+  // If candidate completed less than half the interview questions, they cannot receive Hire / Strong Hire
+  if (answeredCount < Math.ceil(totalQuestions * 0.5)) {
+    return overallScore >= 40 ? "Leaning No Hire" : "No Hire";
+  }
+  if (overallScore >= 88) return "Strong Hire";
+  if (overallScore >= 75) return "Hire";
+  if (overallScore >= 60) return "Leaning Hire";
+  if (overallScore >= 40) return "Leaning No Hire";
+  return "No Hire";
+}
+
+/**
  * Full Session Evaluation: Analyzes all Q&A pairs, scores on scale of 100,
  * provides question-by-question breakdown, ideal answers, and preparation roadmap.
  */
@@ -387,7 +410,55 @@ export async function evaluateInterviewSessionAI(
   session: InterviewSession,
   profile?: UserProfile | null
 ): Promise<Partial<InterviewSession>> {
-  const exchangesText = session.exchanges.map((ex, i) => {
+  const NON_ANSWERS = ["", "(no answer provided)", "(candidate provided a concise reply)", "(no answer recorded)"];
+
+  const answeredExchanges = session.exchanges.filter(
+    (ex) => {
+      const ans = (ex.candidateAnswer || "").trim().toLowerCase();
+      return ans.length > 0 && !NON_ANSWERS.includes(ans);
+    }
+  );
+
+  // ZERO-ANSWER GUARD: If candidate exited or ended without answering any questions
+  if (answeredExchanges.length === 0) {
+    const updatedExchanges = session.exchanges.map((ex) => ({
+      ...ex,
+      evaluation: {
+        score: 0,
+        verdict: "Needs Improvement" as const,
+        strengths: ["None (No response provided)"],
+        improvements: ["Provide a verbal or written answer to demonstrate technical and communication readiness."],
+        idealAnswer: `For this ${session.target.jobTitle} position at ${session.target.company}, an effective response directly answers the question with structured reasoning, architectural depth, and specific technical experience.`,
+      },
+    }));
+
+    return {
+      overallScore: 0,
+      hiringVerdict: "No Hire",
+      executiveSummary: "The mock interview was concluded without any submitted answers. Without responses to the interview questions, technical competence, problem-solving, and communication skills could not be evaluated.",
+      categoryBreakdown: {
+        technicalAccuracy: 0,
+        communicationClarity: 0,
+        problemSolving: 0,
+        experienceDepth: 0,
+        behavioralCulture: 0,
+      },
+      keyStrengths: ["Session initiated"],
+      criticalGaps: ["Candidate exited or submitted the interview without answering any questions"],
+      roadmap: [
+        {
+          topic: "Verbal Mock Interview Practice",
+          priority: "High",
+          recommendation: "Practice speaking your answers aloud into the microphone or typing responses to complete a full session and receive actionable AI scoring.",
+        },
+      ],
+      exchanges: updatedExchanges,
+      status: "completed",
+      completedAt: new Date().toISOString(),
+    };
+  }
+
+  const exchangesText = session.exchanges.map((ex) => {
     return `### Question ${ex.question.index} (${ex.question.phaseLabel} - Focus: ${ex.question.focusArea}):
 Interviewer: "${ex.question.questionText}"
 Candidate Answer: "${ex.candidateAnswer || "(No answer provided)"}"`;
@@ -399,40 +470,50 @@ Role: ${session.target.jobTitle}
 Company: ${session.target.company}
 Target Seniority: ${session.target.seniorityLevel.toUpperCase()}
 Key Skills: ${session.target.skills.join(", ")}
+Total Questions Planned for this Interview: ${session.totalQuestions}
+Questions Attempted: ${session.exchanges.length} of ${session.totalQuestions}
+Questions with Answers: ${answeredExchanges.length} of ${session.totalQuestions}
 
-Here is the full interview transcript:
+Here is the interview transcript:
 ${exchangesText}
 
-YOUR EVALUATION TASK:
-Evaluate each answer fairly but with high standards matching ${session.target.seniorityLevel} level expectations.
-Calculate an overall mark out of 100 based on weighted performance across questions.
-For each question, assign a score (0 to 10), verdict, 2 strengths, 2 improvement points, and a concise 2-3 sentence 'idealAnswer' that would score 10/10 in a top-tier interview.
+SCORING & EVALUATION RULES:
+1. Evaluate each answered question strictly out of 10 (0 = no answer / irrelevant, 5 = adequate, 7-8 = good / hire quality, 9-10 = exceptional).
+2. For any question with no answer or empty response, give score: 0 and verdict: "Needs Improvement".
+3. Calculate overallScore (0 to 100) based on performance across the ENTIRE interview of ${session.totalQuestions} total questions. If only ${session.exchanges.length} questions were answered, the remaining unasked questions count as 0.
+4. Category Scores (0 to 100): Must accurately reflect candidate depth. If answers were minimal or absent, category scores must be low.
+5. Hiring Verdict: Must strictly match overall score:
+   - 88 - 100: "Strong Hire"
+   - 75 - 87: "Hire"
+   - 60 - 74: "Leaning Hire"
+   - 40 - 59: "Leaning No Hire"
+   - 0 - 39: "No Hire"
+   NEVER assign "No Hire" to a score of 75+, and NEVER assign "Hire" to a failing score (<60).
 
 Return a valid JSON object strictly matching this schema with NO markdown code fences:
 {
-  "overallScore": 84,
-  "hiringVerdict": "Strong Hire" | "Hire" | "Leaning Hire" | "Leaning No Hire" | "No Hire",
-  "executiveSummary": "2-3 crisp sentences summarizing the candidate's interview performance, core strengths, and main growth areas.",
+  "overallScore": 82,
+  "hiringVerdict": "Hire",
+  "executiveSummary": "2-3 crisp sentences summarizing performance, core strengths, and growth areas.",
   "categoryBreakdown": {
     "technicalAccuracy": 85,
     "communicationClarity": 80,
-    "problemSolving": 88,
-    "experienceDepth": 82,
-    "behavioralCulture": 90
+    "problemSolving": 84,
+    "experienceDepth": 78,
+    "behavioralCulture": 85
   },
   "keyStrengths": [
-    "Specific strength 1 with evidence from their answers",
-    "Specific strength 2 with evidence",
-    "Specific strength 3 with evidence"
+    "Specific strength 1 with evidence from answers",
+    "Specific strength 2 with evidence"
   ],
   "criticalGaps": [
-    "Specific gap or improvement area 1",
-    "Specific gap or improvement area 2"
+    "Specific improvement area 1",
+    "Specific improvement area 2"
   ],
   "roadmap": [
     {
-      "topic": "System Design / Specific Tech",
-      "priority": "High" | "Medium" | "Low",
+      "topic": "System Design / Core Skill",
+      "priority": "High",
       "recommendation": "Concrete actionable practice advice to be 100% ready for real interviews"
     }
   ],
@@ -443,7 +524,7 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
       "verdict": "Good",
       "strengths": ["Clear introduction", "Mentioned relevant tech stack"],
       "improvements": ["Could quantify achievements with metrics"],
-      "idealAnswer": "High quality model answer demonstrating depth and conciseness."
+      "idealAnswer": "Concise model answer demonstrating depth."
     }
   ]
 }`;
@@ -466,16 +547,28 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
           ? parsed.questionEvaluations.find((qe: { questionIndex: number }) => qe.questionIndex === ex.question.index)
           : null;
 
+        const rawAns = (ex.candidateAnswer || "").trim();
+        const hasAnswer = rawAns.length > 0 && !NON_ANSWERS.includes(rawAns.toLowerCase());
+
+
+        const score = hasAnswer && typeof evalItem?.score === "number"
+          ? Math.min(10, Math.max(0, evalItem.score))
+          : hasAnswer ? 6 : 0;
+
+        const verdict = hasAnswer
+          ? evalItem?.verdict || (score >= 8 ? "Good" : score >= 5 ? "Adequate" : "Needs Improvement")
+          : "Needs Improvement";
+
         const evaluation: QuestionEvaluation = {
-          score: typeof evalItem?.score === "number" ? Math.min(10, Math.max(0, evalItem.score)) : 7,
-          verdict: evalItem?.verdict || "Adequate",
+          score,
+          verdict,
           strengths: Array.isArray(evalItem?.strengths) && evalItem.strengths.length > 0
             ? evalItem.strengths
-            : ["Structured communication", "Directly addressed the question"],
+            : hasAnswer ? ["Addressed the interviewer's question"] : ["None (No response provided)"],
           improvements: Array.isArray(evalItem?.improvements) && evalItem.improvements.length > 0
             ? evalItem.improvements
-            : ["Provide more concrete metrics and architectural trade-offs"],
-          idealAnswer: evalItem?.idealAnswer || "A complete answer would articulate the core architectural choices, operational tradeoffs, and concrete performance impact.",
+            : hasAnswer ? ["Provide more concrete production metrics and trade-offs"] : ["Submit a response to the question."],
+          idealAnswer: evalItem?.idealAnswer || `A complete answer for ${session.target.jobTitle} articulates core architectural patterns and production tradeoffs.`,
         };
 
         return {
@@ -484,26 +577,43 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
         };
       });
 
+      // Compute mathematical overall score bounded by total planned questions
+      const sumOfScores = updatedExchanges.reduce((sum, ex) => sum + (ex.evaluation?.score ?? 0), 0);
+      const computedOverall = Math.round((sumOfScores / (session.totalQuestions * 10)) * 100);
+      const rawParsedOverall = typeof parsed.overallScore === "number" ? Math.min(100, Math.max(0, parsed.overallScore)) : computedOverall;
+
+      // Ensure overall score reflects completion (prevent hallucinating 85 when candidate only answered 1 question)
+      const overallScore = Math.min(rawParsedOverall, Math.max(computedOverall, Math.round(computedOverall * 1.15)));
+      const hiringVerdict = calculateHiringVerdict(overallScore, answeredExchanges.length, session.totalQuestions);
+
+      const categoryBreakdown: CategoryBreakdown = {
+        technicalAccuracy: typeof parsed.categoryBreakdown?.technicalAccuracy === "number" ? Math.min(100, Math.max(0, parsed.categoryBreakdown.technicalAccuracy)) : overallScore,
+        communicationClarity: typeof parsed.categoryBreakdown?.communicationClarity === "number" ? Math.min(100, Math.max(0, parsed.categoryBreakdown.communicationClarity)) : overallScore,
+        problemSolving: typeof parsed.categoryBreakdown?.problemSolving === "number" ? Math.min(100, Math.max(0, parsed.categoryBreakdown.problemSolving)) : overallScore,
+        experienceDepth: typeof parsed.categoryBreakdown?.experienceDepth === "number" ? Math.min(100, Math.max(0, parsed.categoryBreakdown.experienceDepth)) : Math.max(0, overallScore - 5),
+        behavioralCulture: typeof parsed.categoryBreakdown?.behavioralCulture === "number" ? Math.min(100, Math.max(0, parsed.categoryBreakdown.behavioralCulture)) : overallScore,
+      };
+
       return {
-        overallScore: typeof parsed.overallScore === "number" ? Math.min(100, Math.max(0, parsed.overallScore)) : 78,
-        hiringVerdict: parsed.hiringVerdict || "Hire",
-        executiveSummary: parsed.executiveSummary || "The candidate displayed solid domain knowledge and thoughtful problem-solving throughout the interview.",
-        categoryBreakdown: {
-          technicalAccuracy: parsed.categoryBreakdown?.technicalAccuracy || 78,
-          communicationClarity: parsed.categoryBreakdown?.communicationClarity || 80,
-          problemSolving: parsed.categoryBreakdown?.problemSolving || 82,
-          experienceDepth: parsed.categoryBreakdown?.experienceDepth || 75,
-          behavioralCulture: parsed.categoryBreakdown?.behavioralCulture || 85,
-        },
-        keyStrengths: Array.isArray(parsed.keyStrengths) ? parsed.keyStrengths : ["Articulate communication", "Good foundational knowledge"],
-        criticalGaps: Array.isArray(parsed.criticalGaps) ? parsed.criticalGaps : ["Deepen architectural trade-off discussion"],
-        roadmap: Array.isArray(parsed.roadmap) ? parsed.roadmap : [
-          {
-            topic: "System Scalability & Edge Cases",
-            priority: "High",
-            recommendation: "Practice articulating load-balancing and caching tradeoffs under high traffic scenarios.",
-          },
-        ],
+        overallScore,
+        hiringVerdict,
+        executiveSummary: parsed.executiveSummary || `Candidate answered ${answeredExchanges.length} of ${session.totalQuestions} questions for ${session.target.jobTitle}.`,
+        categoryBreakdown,
+        keyStrengths: Array.isArray(parsed.keyStrengths) && parsed.keyStrengths.length > 0
+          ? parsed.keyStrengths
+          : ["Showed foundational understanding of engineering concepts"],
+        criticalGaps: Array.isArray(parsed.criticalGaps) && parsed.criticalGaps.length > 0
+          ? parsed.criticalGaps
+          : ["Deepen architectural trade-offs and quantitative benchmarks"],
+        roadmap: Array.isArray(parsed.roadmap) && parsed.roadmap.length > 0
+          ? parsed.roadmap
+          : [
+            {
+              topic: "System Scalability & Edge Cases",
+              priority: "High",
+              recommendation: "Practice articulating load-balancing and caching tradeoffs under high traffic scenarios.",
+            },
+          ],
         exchanges: updatedExchanges,
         status: "completed",
         completedAt: new Date().toISOString(),
@@ -516,15 +626,31 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
   // Resilient heuristic evaluation calculation
   let totalScore = 0;
   const updatedExchanges = session.exchanges.map((ex) => {
-    const wordCount = ex.candidateAnswer.trim().split(/\s+/).filter(Boolean).length;
+    const rawAnswer = (ex.candidateAnswer || "").trim();
+    const wordCount = rawAnswer.split(/\s+/).filter(Boolean).length;
+    const hasAnswer = wordCount > 0 && !NON_ANSWERS.includes(rawAnswer.toLowerCase());
+
+
+    if (!hasAnswer) {
+      return {
+        ...ex,
+        evaluation: {
+          score: 0,
+          verdict: "Needs Improvement" as const,
+          strengths: ["None (No response provided)"],
+          improvements: ["Candidate must answer the question to demonstrate domain proficiency."],
+          idealAnswer: `In a top-tier interview for ${session.target.jobTitle}, an ideal answer articulates core technical principles and concrete production examples.`,
+        },
+      };
+    }
+
     let score = 5;
     if (wordCount > 80) score += 3;
     else if (wordCount > 35) score += 2;
     else if (wordCount < 10) score = Math.max(2, score - 2);
 
-    // Bonus if mentioned skills or keywords
     const matchesSkill = session.target.skills.some((sk) =>
-      ex.candidateAnswer.toLowerCase().includes(sk.toLowerCase())
+      rawAnswer.toLowerCase().includes(sk.toLowerCase())
     );
     if (matchesSkill && score < 9) score += 1;
 
@@ -534,14 +660,14 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
       score,
       verdict: score >= 9 ? "Exceptional" : score >= 7 ? "Good" : score >= 5 ? "Adequate" : "Needs Improvement",
       strengths: [
-        "Directly addressed the interviewer's question with clarity.",
-        wordCount > 50 ? "Provided detailed context and relevant reasoning." : "Concise and to the point.",
+        "Directly addressed the interviewer's question.",
+        wordCount > 50 ? "Provided detailed technical context." : "Concise and clear.",
       ],
       improvements: [
         "Include more concrete metrics, numbers, or performance benchmarks.",
-        "Highlight alternative approaches and why you opted against them.",
+        "Highlight alternative approaches and architectural tradeoffs.",
       ],
-      idealAnswer: `In a top-tier interview for ${session.target.jobTitle}, an ideal answer articulates the technical principles behind the solution, cites specific production examples, and clearly highlights the outcome.`,
+      idealAnswer: `In a top-tier interview for ${session.target.jobTitle}, an ideal answer articulates technical principles, production examples, and measured impact.`,
     };
 
     return {
@@ -550,34 +676,27 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
     };
   });
 
-  const averageScore = Math.round((totalScore / (session.exchanges.length * 10)) * 100);
-  const normalizedOverall = Math.max(40, Math.min(95, averageScore));
-
-  const verdict =
-    normalizedOverall >= 88 ? "Strong Hire" :
-    normalizedOverall >= 78 ? "Hire" :
-    normalizedOverall >= 68 ? "Leaning Hire" :
-    normalizedOverall >= 55 ? "Leaning No Hire" : "No Hire";
+  const overallScore = Math.min(100, Math.max(0, Math.round((totalScore / (session.totalQuestions * 10)) * 100)));
+  const hiringVerdict = calculateHiringVerdict(overallScore, answeredExchanges.length, session.totalQuestions);
 
   return {
-    overallScore: normalizedOverall,
-    hiringVerdict: verdict,
-    executiveSummary: `Candidate completed a ${session.totalQuestions}-question mock interview for ${session.target.jobTitle}. Demonstrated practical experience with good potential, scoring ${normalizedOverall}/100.`,
+    overallScore,
+    hiringVerdict,
+    executiveSummary: `Candidate completed ${answeredExchanges.length} of ${session.totalQuestions} questions for ${session.target.jobTitle}, scoring ${overallScore}/100.`,
     categoryBreakdown: {
-      technicalAccuracy: Math.min(100, normalizedOverall + 2),
-      communicationClarity: normalizedOverall,
-      problemSolving: Math.min(100, normalizedOverall + 4),
-      experienceDepth: Math.max(50, normalizedOverall - 5),
-      behavioralCulture: Math.min(100, normalizedOverall + 5),
+      technicalAccuracy: Math.min(100, overallScore + 2),
+      communicationClarity: overallScore,
+      problemSolving: Math.min(100, overallScore + 4),
+      experienceDepth: Math.max(0, overallScore - 5),
+      behavioralCulture: overallScore,
     },
     keyStrengths: [
-      "Demonstrated practical familiarity with modern engineering paradigms",
+      "Demonstrated familiarity with modern engineering concepts",
       "Communicated thoughtfully under interview conditions",
-      "Exhibited readiness to tackle technical and situational challenges",
     ],
     criticalGaps: [
       "Deepen quantitative metrics when explaining past achievements",
-      "Elaborate more on error handling, concurrency, and performance bottlenecks",
+      "Elaborate more on error handling, concurrency, and bottlenecks",
     ],
     roadmap: [
       {

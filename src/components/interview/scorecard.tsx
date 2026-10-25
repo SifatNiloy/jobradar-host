@@ -31,8 +31,12 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
   const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
-  const overallScore = session.overallScore || 75;
-  const verdict = session.hiringVerdict || "Hire";
+  const answeredCount = session.exchanges.filter(
+    (e) => e.candidateAnswer && e.candidateAnswer.trim().length > 0 && e.candidateAnswer.trim() !== "(No answer provided)"
+  ).length;
+
+  const overallScore = session.overallScore ?? 0;
+  const verdict = session.hiringVerdict || (overallScore >= 75 ? "Hire" : "No Hire");
 
   const getVerdictStyle = (v: string) => {
     switch (v) {
@@ -42,6 +46,8 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
         return "bg-blue-500/20 text-blue-300 border-blue-500/40 from-blue-500/20 to-indigo-500/10";
       case "Leaning Hire":
         return "bg-amber-500/20 text-amber-300 border-amber-500/40 from-amber-500/20 to-orange-500/10";
+      case "Leaning No Hire":
+        return "bg-orange-500/20 text-orange-300 border-orange-500/40 from-orange-500/20 to-rose-500/10";
       default:
         return "bg-rose-500/20 text-rose-300 border-rose-500/40 from-rose-500/20 to-red-500/10";
     }
@@ -61,11 +67,15 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
 
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
           <div className="space-y-3 text-center md:text-left flex-1">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/60 border border-slate-700/60 text-xs font-semibold text-slate-200">
+            <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/60 border border-slate-700/60 text-xs font-semibold text-slate-200">
               <Trophy className="h-4 w-4 text-amber-400" />
               <span>Interview Performance Report</span>
               <span>•</span>
               <span className="capitalize">{session.target.seniorityLevel} Level</span>
+              <span>•</span>
+              <span className="text-slate-300 font-mono">
+                {answeredCount} of {session.totalQuestions} Questions Answered
+              </span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
@@ -109,11 +119,11 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
 
             <div className="space-y-3.5">
               {[
-                { label: "Technical Accuracy", score: session.categoryBreakdown.technicalAccuracy, color: "from-blue-500 to-indigo-500" },
-                { label: "Communication Clarity", score: session.categoryBreakdown.communicationClarity, color: "from-emerald-500 to-teal-500" },
-                { label: "Problem Solving & Architecture", score: session.categoryBreakdown.problemSolving, color: "from-purple-500 to-pink-500" },
-                { label: "Depth of Experience", score: session.categoryBreakdown.experienceDepth, color: "from-amber-500 to-orange-500" },
-                { label: "Behavioral & Culture Fit", score: session.categoryBreakdown.behavioralCulture, color: "from-indigo-500 to-cyan-500" },
+                { label: "Technical Accuracy", score: session.categoryBreakdown.technicalAccuracy ?? 0, color: "from-blue-500 to-indigo-500" },
+                { label: "Communication Clarity", score: session.categoryBreakdown.communicationClarity ?? 0, color: "from-emerald-500 to-teal-500" },
+                { label: "Problem Solving & Architecture", score: session.categoryBreakdown.problemSolving ?? 0, color: "from-purple-500 to-pink-500" },
+                { label: "Depth of Experience", score: session.categoryBreakdown.experienceDepth ?? 0, color: "from-amber-500 to-orange-500" },
+                { label: "Behavioral & Culture Fit", score: session.categoryBreakdown.behavioralCulture ?? 0, color: "from-indigo-500 to-cyan-500" },
               ].map((cat, i) => (
                 <div key={i} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -122,7 +132,7 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
                   </div>
                   <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
                     <div
-                      style={{ width: `${cat.score}%` }}
+                      style={{ width: `${Math.max(0, Math.min(100, cat.score))}%` }}
                       className={`h-full bg-gradient-to-r ${cat.color} rounded-full transition-all duration-500`}
                     />
                   </div>
@@ -215,7 +225,9 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
           {session.exchanges.map((ex, idx) => {
             const isExpanded = expandedIndex === idx;
             const evalData = ex.evaluation;
-            const scorePercent = evalData?.score ? evalData.score * 10 : 70;
+            const hasAns = ex.candidateAnswer && ex.candidateAnswer.trim().length > 0 && ex.candidateAnswer.trim() !== "(No answer provided)";
+            const scoreVal = evalData?.score !== undefined ? evalData.score : (hasAns ? 6 : 0);
+            const scorePercent = scoreVal * 10;
 
             return (
               <div
@@ -250,10 +262,10 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
                   <div className="flex items-center gap-3 shrink-0">
                     <div className="text-right">
                       <div className="text-sm font-extrabold font-mono text-emerald-400">
-                        {evalData?.score ?? 7}/10
+                        {scoreVal}/10
                       </div>
                       <span className="text-[10px] text-slate-400">
-                        {evalData?.verdict || "Adequate"}
+                        {evalData?.verdict || (hasAns ? "Adequate" : "No Answer")}
                       </span>
                     </div>
 

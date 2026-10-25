@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,6 +16,8 @@ import { MicTester } from "@/components/interview/mic-tester";
 import { AudioRecorder } from "@/components/interview/audio-recorder";
 import { InterviewerAvatar } from "@/components/interview/interviewer-avatar";
 import { Scorecard } from "@/components/interview/scorecard";
+import { interviewAudio } from "@/lib/interview-audio";
+import { VoiceSelector } from "@/components/interview/voice-selector";
 import {
   Mic,
   Sparkles,
@@ -33,6 +35,7 @@ import {
   Play,
   Clock,
   Trophy,
+  Volume2,
 } from "lucide-react";
 
 export default function InterviewPage() {
@@ -58,6 +61,7 @@ function InterviewPageContent() {
   const queryClient = useQueryClient();
 
   const prefilledJobId = searchParams.get("jobId");
+  const lastPrefilledJobIdRef = useRef<string | null>(null);
 
   // State
   const [activeTab, setActiveTab] = useState<InterviewType>("job_link");
@@ -74,6 +78,12 @@ function InterviewPageContent() {
   const [seniorityLevel, setSeniorityLevel] = useState<SeniorityLevel>("mid");
   const [totalQuestions, setTotalQuestions] = useState<number>(10);
   const [selectedPersona, setSelectedPersona] = useState<InterviewerPersona>("friendly_lead");
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string>("Orus"); // Default: deep male voice
+
+  // Sync chosen voice to audio singleton whenever it changes
+  useEffect(() => {
+    interviewAudio.setVoice(selectedVoiceId);
+  }, [selectedVoiceId]);
 
   // Fetch all jobs for quick dropdown selection
   const { data: jobs = [] } = useQuery<Job[]>({
@@ -101,26 +111,45 @@ function InterviewPageContent() {
 
   // Automatically prefill if jobId query parameter is passed from Discover / Saved Jobs
   useEffect(() => {
-    if (prefilledJobId && jobs.length > 0) {
-      const foundJob = jobs.find((j) => j.id === prefilledJobId);
-      if (foundJob) {
-        setJobTitle(foundJob.title);
-        setCompany(foundJob.company);
-        setJobUrl(foundJob.sourceUrl || "");
-        setJobDescription(foundJob.description || "");
-        if (foundJob.requiredSkills && foundJob.requiredSkills.length > 0) {
-          setSkillsInput(foundJob.requiredSkills.join(", "));
+    if (prefilledJobId) {
+      // If user navigated to a different job from Discover, terminate any previous job's session
+      if (lastPrefilledJobIdRef.current !== prefilledJobId) {
+        lastPrefilledJobIdRef.current = prefilledJobId;
+        if (currentSession && currentSession.target.jobId !== prefilledJobId) {
+          interviewAudio.stop();
+          setCurrentSession(null);
+          setIsMicCheckStep(false);
         }
-        if (foundJob.seniorityLevel) {
-          const s = foundJob.seniorityLevel.toLowerCase();
-          if (["junior", "mid", "senior", "lead"].includes(s)) {
-            setSeniorityLevel(s as SeniorityLevel);
+      }
+
+      if (jobs.length > 0) {
+        const foundJob = jobs.find((j) => j.id === prefilledJobId);
+        if (foundJob) {
+          setJobTitle(foundJob.title);
+          setCompany(foundJob.company);
+          setJobUrl(foundJob.sourceUrl || "");
+          setJobDescription(foundJob.description || "");
+          if (foundJob.requiredSkills && foundJob.requiredSkills.length > 0) {
+            setSkillsInput(foundJob.requiredSkills.join(", "));
+          }
+          if (foundJob.seniorityLevel) {
+            const s = foundJob.seniorityLevel.toLowerCase();
+            if (["junior", "mid", "senior", "lead"].includes(s)) {
+              setSeniorityLevel(s as SeniorityLevel);
+            }
+          }
+          setActiveTab("job_description");
+
+          // In case currentSession exists but belonged to another company (e.g. Optimizely)
+          if (currentSession && currentSession.target.company !== foundJob.company) {
+            interviewAudio.stop();
+            setCurrentSession(null);
+            setIsMicCheckStep(false);
           }
         }
-        setActiveTab("job_description");
       }
     }
-  }, [prefilledJobId, jobs]);
+  }, [prefilledJobId, jobs, currentSession]);
 
   // Mutations
   const startInterviewMutation = useMutation({
@@ -261,6 +290,7 @@ function InterviewPageContent() {
 
     const target: InterviewTarget = {
       type: activeTab,
+      jobId: prefilledJobId || undefined,
       jobTitle: jobTitle.trim() || "Software Engineer",
       company: company.trim() || "Tech Company",
       jobDescription: jobDescription.trim() || undefined,
@@ -344,11 +374,15 @@ function InterviewPageContent() {
         <Scorecard
           session={currentSession}
           onRetake={() => {
+            interviewAudio.stop();
             if (currentSession.target) {
               setIsMicCheckStep(true);
             }
           }}
-          onStartNew={() => setCurrentSession(null)}
+          onStartNew={() => {
+            interviewAudio.stop();
+            setCurrentSession(null);
+          }}
         />
       </div>
     );
@@ -365,24 +399,70 @@ function InterviewPageContent() {
     return (
       <div className="py-6 px-4 max-w-4xl mx-auto space-y-6">
         {/* Top Header info */}
-        <div className="flex items-center justify-between pb-2">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping" />
-            <span className="text-xs font-extrabold text-emerald-400 uppercase tracking-wider">
-              Live Mock Interview
-            </span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+          <div className="flex items-center gap-3">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-extrabold text-emerald-400 uppercase tracking-wider">
+                  Live Mock Interview
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 capitalize">
+                  {currentSession.target.seniorityLevel} Level
+                </span>
+              </div>
+              <div className="text-sm font-bold text-white flex items-center gap-1.5 mt-0.5">
+                <span>{currentSession.target.jobTitle}</span>
+                <span className="text-slate-500 font-normal">at</span>
+                <span className="text-emerald-300 font-semibold">{currentSession.target.company}</span>
+              </div>
+            </div>
           </div>
 
-          <button
-            onClick={() => {
-              if (confirm("Are you sure you want to end this interview session early and view current evaluation?")) {
-                evaluateInterviewMutation.mutate(currentSession.id);
-              }
-            }}
-            className="text-xs font-semibold text-rose-400 hover:text-rose-300 hover:underline cursor-pointer"
-          >
-            End Interview &amp; Score
-          </button>
+          <div className="flex items-center gap-2.5 self-end sm:self-center flex-wrap justify-end">
+            {/* Voice selector — compact mode during live interview */}
+            <VoiceSelector
+              selectedVoiceId={selectedVoiceId}
+              onChange={(id) => setSelectedVoiceId(id)}
+              compact
+            />
+            <button
+              onClick={() => {
+                if (confirm("Exit this mock interview without saving? Your session will be discarded and you will return to setup.")) {
+                  interviewAudio.stop();
+                  deleteSessionMutation.mutate(currentSession.id);
+                  setCurrentSession(null);
+                  setIsMicCheckStep(false);
+                }
+              }}
+              className="px-3.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-all border border-slate-700 cursor-pointer shadow-sm"
+            >
+              Exit to Setup / Switch Job
+            </button>
+
+            <button
+              onClick={() => {
+                const answeredCount = currentSession.exchanges.filter(
+                  (e) => e.candidateAnswer && e.candidateAnswer.trim().length > 0 && e.candidateAnswer.trim() !== "(No answer provided)"
+                ).length;
+
+                if (answeredCount === 0) {
+                  if (confirm("You haven't submitted any answers yet. Ending now will record a score of 0/100 (No Hire). Are you sure you want to end and score?")) {
+                    interviewAudio.stop();
+                    evaluateInterviewMutation.mutate(currentSession.id);
+                  }
+                } else {
+                  if (confirm(`You have answered ${answeredCount} of ${currentSession.totalQuestions} questions. Are you sure you want to end early and calculate your score?`)) {
+                    interviewAudio.stop();
+                    evaluateInterviewMutation.mutate(currentSession.id);
+                  }
+                }
+              }}
+              className="px-3.5 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 hover:text-rose-200 text-xs font-semibold transition-all border border-rose-800/40 cursor-pointer shadow-sm"
+            >
+              End Interview &amp; Score
+            </button>
+          </div>
         </div>
 
         {/* Interviewer Avatar & Question Card */}
@@ -514,8 +594,10 @@ function InterviewPageContent() {
   return (
     <div className="py-6 sm:py-10 px-4 max-w-4xl mx-auto space-y-8">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-blue-950/40 via-slate-900 to-indigo-950/30 border border-slate-700/80 shadow-2xl backdrop-blur-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-blue-950/40 via-slate-900 to-indigo-950/30 border border-slate-700/80 shadow-2xl backdrop-blur-xl relative">
+        <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
+          <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl" />
+        </div>
 
         <div className="space-y-2 relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-xs font-bold text-blue-300">
@@ -532,28 +614,63 @@ function InterviewPageContent() {
           </p>
         </div>
 
-        {pastInterviews.length > 0 && (
-          <button
-            onClick={() => setShowHistory(true)}
-            className="px-4 py-2.5 rounded-2xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 shadow-lg"
-          >
-            <History className="h-4 w-4 text-blue-400" />
-            <span>History ({pastInterviews.length})</span>
-          </button>
-        )}
+        <div className="flex items-center gap-3 relative z-30 self-start sm:self-center shrink-0 flex-wrap">
+          {/* Top Voice Selector Dropdown with Voice name and details */}
+          <VoiceSelector
+            selectedVoiceId={selectedVoiceId}
+            onChange={(id) => setSelectedVoiceId(id)}
+            compact
+          />
+
+          {pastInterviews.length > 0 && (
+            <button
+              onClick={() => setShowHistory(true)}
+              className="px-4 py-2.5 rounded-2xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 shadow-lg"
+            >
+              <History className="h-4 w-4 text-blue-400" />
+              <span>History ({pastInterviews.length})</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Target Setup Card */}
       <div className="p-6 sm:p-8 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-6">
         <div>
           <h2 className="text-base font-extrabold text-white tracking-tight flex items-center gap-2 mb-1">
-            <Briefcase className="h-4 w-4 text-blue-400" />
+            <Briefcase className="h-4 w-4 text-emerald-400" />
             1. Select Interview Target &amp; Job Context
           </h2>
           <p className="text-xs text-slate-400">
             Choose how you want to configure this mock interview session.
           </p>
         </div>
+
+        {/* Discovered Job Quick Status Card */}
+        {prefilledJobId && company && jobTitle && (
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-teal-950/40 via-emerald-950/30 to-slate-900 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+            <div className="space-y-0.5">
+              <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5" />
+                Target Job Selected from Discover
+              </span>
+              <h3 className="text-sm sm:text-base font-bold text-white">
+                {jobTitle} <span className="text-slate-400 font-normal">at</span> <span className="text-emerald-300 font-extrabold">{company}</span>
+              </h3>
+              <p className="text-xs text-slate-400">
+                Job requirements &amp; tech stack pre-filled. Ready to practice!
+              </p>
+            </div>
+
+            <button
+              onClick={handleInitiateSetup}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 hover:from-teal-500 hover:via-emerald-500 hover:to-cyan-500 text-white text-xs font-bold shadow-md shadow-emerald-900/30 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-center"
+            >
+              <span>Start Interview for this Job</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Input Mode Tabs */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-slate-950/80 border border-slate-800">
@@ -789,6 +906,24 @@ function InterviewPageContent() {
           </div>
         </div>
 
+        {/* 4. Interviewer Voice */}
+        <div className="pt-4 border-t border-slate-800/80 space-y-4">
+          <div>
+            <h2 className="text-base font-extrabold text-white tracking-tight flex items-center gap-2 mb-1">
+              <Volume2 className="h-4 w-4 text-blue-400" />
+              4. Choose Interviewer Voice
+            </h2>
+            <p className="text-xs text-slate-400">
+              Pick the voice that will ask you questions. Click the mic icon on any voice to hear a live preview.
+            </p>
+          </div>
+
+          <VoiceSelector
+            selectedVoiceId={selectedVoiceId}
+            onChange={(id) => setSelectedVoiceId(id)}
+          />
+        </div>
+
         {/* Action Button */}
         <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
           <div className="text-xs text-slate-400 flex items-center gap-2">
@@ -799,7 +934,7 @@ function InterviewPageContent() {
           <button
             onClick={handleInitiateSetup}
             disabled={startInterviewMutation.isPending}
-            className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-600 hover:from-blue-500 hover:via-indigo-500 hover:to-emerald-500 text-white font-extrabold text-sm flex items-center gap-2 shadow-xl shadow-blue-500/25 transition-all hover:scale-[1.02] cursor-pointer disabled:opacity-50"
+            className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 hover:from-teal-500 hover:via-emerald-500 hover:to-cyan-500 text-white font-extrabold text-sm flex items-center gap-2 shadow-xl shadow-emerald-900/30 transition-all hover:scale-[1.02] cursor-pointer disabled:opacity-50"
           >
             {startInterviewMutation.isPending ? (
               <>

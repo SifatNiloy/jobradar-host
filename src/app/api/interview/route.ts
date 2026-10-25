@@ -178,8 +178,10 @@ export async function POST(req: NextRequest) {
       }
 
       // 2. Normal Candidate Answer to the Question
+      // Store exactly what the candidate said. Empty string = no answer (scored 0).
+      // Do NOT substitute a fake placeholder — it fools the zero-answer guard.
       if (currentIdx >= 0) {
-        session.exchanges[currentIdx].candidateAnswer = candidateAnswer || "(Candidate provided a concise reply)";
+        session.exchanges[currentIdx].candidateAnswer = (candidateAnswer || "").trim();
         session.exchanges[currentIdx].audioDurationSeconds = audioDurationSeconds;
       }
       session.activeClarification = undefined;

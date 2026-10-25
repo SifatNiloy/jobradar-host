@@ -33,12 +33,28 @@ export interface UserLanguage {
   proficiency: "Native / Bilingual" | "Fluent / Professional" | "Conversational" | "Basic";
 }
 
+export interface ExtractedResumeSnapshot {
+  name?: string;
+  title?: string;
+  email?: string;
+  currentLocation?: string;
+  yearsOfExperience?: number;
+  seniorityLevel?: SeniorityLevel;
+  skills?: string[];
+  summary?: string;
+}
+
 export interface UserResume {
+  id: string;
+  label: string; // e.g. "Full Stack Developer Resume"
+  targetTitle?: string; // Targeted title e.g. "Full Stack Engineer"
   fileName: string;
   fileSize: number;
   uploadedAt: string;
   extractedText: string;
   pageCount?: number;
+  isActive: boolean; // Currently active resume for primary AI matching
+  extractedData?: ExtractedResumeSnapshot;
 }
 
 export interface UserProfile {
@@ -66,6 +82,8 @@ export interface UserProfile {
   education?: UserEducation[];
   qualifications?: UserQualification[];
   resume?: UserResume | null;
+  resumes?: UserResume[]; // Multi-resume support (up to 5 resumes)
+  activeResumeId?: string; // ID of the currently active resume
   noticePeriod?: string;
   skills: UserSkill[];
   updatedAt: string;

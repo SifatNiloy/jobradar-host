@@ -19,6 +19,7 @@ export type InterviewerPersona =
 
 export interface InterviewTarget {
   type: InterviewType;
+  jobId?: string;
   jobTitle: string;
   company: string;
   jobDescription?: string;

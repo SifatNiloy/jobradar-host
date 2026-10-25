@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Mic, MicOff, Square, Send, RotateCcw, Sparkles, Loader2, Volume2, AlertCircle } from "lucide-react";
+import { interviewAudio } from "@/lib/interview-audio";
 
 interface AudioRecorderProps {
   onAnswerSubmitted: (answer: string, durationSeconds: number) => void;
@@ -69,6 +70,9 @@ export function AudioRecorder({
 
   const startRecording = async () => {
     try {
+      // Immediately stop interviewer voice so candidate doesn't speak over interviewer
+      interviewAudio.stop();
+
       audioChunksRef.current = [];
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { InterviewerPersona, INTERVIEWER_PERSONAS, InterviewQuestion, WrapUpDialogue } from "@/types/interview";
+import { interviewAudio, AudioPlayerState } from "@/lib/interview-audio";
 import { Volume2, VolumeX, Sparkles, MessageSquare, Lightbulb, Loader2, HelpCircle } from "lucide-react";
 
 interface InterviewerAvatarProps {
@@ -26,11 +27,17 @@ export function InterviewerAvatar({
   wrapUpDialogues,
   onFinishWrapUp,
 }: InterviewerAvatarProps) {
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
-  const [audioSourceType, setAudioSourceType] = useState<"gemini_neural" | "browser_natural">("gemini_neural");
+  const [audioState, setAudioState] = useState<AudioPlayerState>(() => interviewAudio.getState());
+  // Track the last spoken key to prevent duplicate speaks on re-render / StrictMode double-mount
+  const lastSpokenKeyRef = useRef<string>("");
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const unsubscribe = interviewAudio.subscribe(() => {
+      setAudioState(interviewAudio.getState());
+    });
+    return unsubscribe;
+  }, []);
+
   const persona = INTERVIEWER_PERSONAS[personaKey] || INTERVIEWER_PERSONAS.friendly_lead;
 
   // The text to speak out loud
@@ -38,130 +45,37 @@ export function InterviewerAvatar({
     ? `${activeClarification.interviewerReply} ${activeClarification.updatedQuestion}`
     : question.questionText;
 
-  // Function to speak via browser's best available Natural Neural Voice
-  const speakWithNaturalBrowserVoice = (text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-
-    // Natural human speech configuration:
-    utterance.rate = 0.95; // Slightly measured rate to sound composed
-    utterance.pitch =
-      personaKey === "faang_bar_raiser" ? 1.02 :
-      personaKey === "startup_cto" ? 0.98 :
-      personaKey === "supportive_mentor" ? 1.04 : 0.96;
-
-    const voices = window.speechSynthesis.getVoices();
-
-    // Prefer ultra-realistic "Online (Natural)", "Natural", or "Google" neural voices
-    const preferredVoice =
-      voices.find((v) => v.lang.startsWith("en") && (v.name.includes("Online (Natural)") || v.name.includes("Jenny") || v.name.includes("Aria") || v.name.includes("Christopher"))) ||
-      voices.find((v) => v.lang.startsWith("en") && (v.name.includes("Google") || v.name.includes("Natural") || v.name.includes("Neural"))) ||
-      voices.find((v) => v.lang.startsWith("en-US")) ||
-      voices.find((v) => v.lang.startsWith("en"));
-
-    if (preferredVoice) {
-      utterance.voice = preferredVoice;
-    }
-
-    utterance.onstart = () => {
-      setIsSpeaking(true);
-      setAudioSourceType("browser_natural");
-    };
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-
-    window.speechSynthesis.speak(utterance);
-  };
-
-  // Play studio neural audio from Gemini TTS API
-  const playStudioSpeech = async (textToPlay: string) => {
-    try {
-      setIsLoadingAudio(true);
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      }
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-
-      const res = await fetch("/api/interview/speech", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: textToPlay,
-          persona: personaKey,
-        }),
-      });
-
-      if (!res.ok) {
-        setIsLoadingAudio(false);
-        speakWithNaturalBrowserVoice(textToPlay);
-        return;
-      }
-
-      const data = await res.json();
-
-      if (data.audioBase64) {
-        const audioSrc = `data:${data.mimeType || "audio/wav"};base64,${data.audioBase64}`;
-        const audio = new Audio(audioSrc);
-        audioRef.current = audio;
-
-        audio.onplay = () => {
-          setIsSpeaking(true);
-          setIsLoadingAudio(false);
-          setAudioSourceType("gemini_neural");
-        };
-        audio.onended = () => setIsSpeaking(false);
-        audio.onerror = () => {
-          setIsSpeaking(false);
-          setIsLoadingAudio(false);
-          speakWithNaturalBrowserVoice(textToPlay);
-        };
-
-        await audio.play();
-      } else {
-        setIsLoadingAudio(false);
-        speakWithNaturalBrowserVoice(textToPlay);
-      }
-    } catch {
-      setIsLoadingAudio(false);
-      speakWithNaturalBrowserVoice(textToPlay);
-    }
-  };
-
   // Auto-play when question or clarification updates
   useEffect(() => {
-    playStudioSpeech(currentSpokenText);
+    const speakKey = `${question.id}::${activeClarification?.interviewerReply ?? ""}::${personaKey}`;
 
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-      setIsSpeaking(false);
-    };
+    // Prevent duplicate speak on StrictMode double-mount or re-render without actual change
+    if (lastSpokenKeyRef.current === speakKey) return;
+    lastSpokenKeyRef.current = speakKey;
+
+    interviewAudio.speak(currentSpokenText, personaKey);
+
+    // Cleanup: no-op intentionally.
+    // speak() already calls stop() before starting, so question transitions are handled.
+    // Calling stop() here would cancel audio on StrictMode's unmount-remount cycle.
   }, [question.id, activeClarification?.interviewerReply, personaKey]);
 
   const handleToggleSpeech = () => {
-    if (isSpeaking) {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      }
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-      setIsSpeaking(false);
+    if (audioState.isSpeaking || audioState.isLoading) {
+      interviewAudio.stop();
     } else {
-      playStudioSpeech(currentSpokenText);
+      interviewAudio.speak(currentSpokenText, personaKey);
     }
   };
+
+  const handleToggleMute = () => {
+    interviewAudio.setMuted(!audioState.isMuted);
+  };
+
+  const isSpeaking = audioState.isSpeaking;
+  const isLoadingAudio = audioState.isLoading;
+  const isMuted = audioState.isMuted;
+
 
   const progressPercent = Math.round((currentIndex / totalQuestions) * 100);
 
@@ -230,7 +144,9 @@ export function InterviewerAvatar({
                 <div className="flex items-center gap-2 mt-0.5">
                   <p className="text-xs text-slate-400 italic">{persona.tone}</p>
                   <span className="text-[10px] font-mono text-emerald-400/90 bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                    {audioSourceType === "gemini_neural" ? "Studio Human Voice" : "Natural Neural Voice"}
+                    {audioState.sourceType === "gemini_neural"
+                      ? `${audioState.voiceName || "Gemini"} · AI Voice`
+                      : "Neural Male Voice"}
                   </span>
                 </div>
               </div>
