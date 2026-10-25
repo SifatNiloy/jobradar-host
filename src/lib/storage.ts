@@ -49,7 +49,36 @@ export async function getStoredProfile(): Promise<UserProfile> {
   }
   try {
     const raw = fs.readFileSync(PROFILE_FILE, "utf8");
-    return JSON.parse(raw);
+    const parsed: UserProfile = JSON.parse(raw);
+
+    // Seamless migration: Ensure resumes array exists
+    if (!Array.isArray(parsed.resumes)) {
+      if (parsed.resume) {
+        const migratedResume = {
+          id: (parsed.resume as any).id || "res-primary",
+          label: (parsed.resume as any).label || (parsed.resume as any).targetTitle || "Primary Resume",
+          targetTitle: (parsed.resume as any).targetTitle || parsed.title || undefined,
+          fileName: parsed.resume.fileName || "Resume.pdf",
+          fileSize: parsed.resume.fileSize || 0,
+          uploadedAt: parsed.resume.uploadedAt || new Date().toISOString(),
+          extractedText: parsed.resume.extractedText || "",
+          pageCount: parsed.resume.pageCount || 1,
+          isActive: true,
+          extractedData: (parsed.resume as any).extractedData,
+        };
+        parsed.resumes = [migratedResume];
+        parsed.activeResumeId = migratedResume.id;
+        parsed.resume = migratedResume;
+      } else {
+        parsed.resumes = [];
+      }
+    } else if (parsed.resumes.length > 0 && !parsed.activeResumeId) {
+      parsed.activeResumeId = parsed.resumes[0].id;
+      parsed.resumes[0].isActive = true;
+      parsed.resume = parsed.resumes[0];
+    }
+
+    return parsed;
   } catch {
     return DEFAULT_USER_PROFILE;
   }

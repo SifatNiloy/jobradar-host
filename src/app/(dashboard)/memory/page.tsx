@@ -19,7 +19,6 @@ import {
   Trash2,
   X,
   Check,
-  Sparkles,
   Filter,
   ChevronDown,
   AlertTriangle,
@@ -383,7 +382,7 @@ export default function MemoryPage() {
         <div className="bg-slate-900/95 border border-purple-500/30 rounded-3xl p-6 shadow-2xl space-y-5 animate-fade-in">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-purple-400" />
+              <Brain className="h-4 w-4 text-purple-400" />
               Add New Memory
             </h3>
             <button
@@ -839,7 +838,7 @@ export default function MemoryPage() {
       {/* Info note */}
       <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800/60 flex items-start gap-3">
         <div className="h-8 w-8 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center shrink-0">
-          <Sparkles className="h-4 w-4 text-purple-400" />
+          <Brain className="h-4 w-4 text-purple-400" />
         </div>
         <div>
           <p className="text-xs font-bold text-slate-300">

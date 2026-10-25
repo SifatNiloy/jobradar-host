@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Mic, MicOff, Square, Send, RotateCcw, Sparkles, Loader2, Volume2, AlertCircle } from "lucide-react";
+import { Mic, MicOff, Square, Send, RotateCcw, MessageSquare, Loader2, Volume2, AlertCircle } from "lucide-react";
 import { interviewAudio } from "@/lib/interview-audio";
 
 interface AudioRecorderProps {
@@ -377,7 +377,7 @@ export function AudioRecorder({
       <div className="relative rounded-2xl bg-slate-950/70 border border-slate-800 focus-within:border-blue-500/50 transition-colors overflow-hidden">
         <div className="p-3 bg-slate-900/50 border-b border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
           <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+            <MessageSquare className="h-3.5 w-3.5 text-blue-400" />
             {isWrapUpPhase ? "Your Question for the Interviewer" : "Your Answer (Live Speech-to-Text & Editable)"}
           </span>
           <span className="text-[11px] text-slate-500">

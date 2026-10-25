@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-export type Theme = "dark" | "light" | "nord" | "violet";
+export type Theme = "dark" | "light";
 
 export interface ThemeConfig {
   id: Theme;
@@ -17,8 +17,8 @@ export interface ThemeConfig {
 export const THEMES: ThemeConfig[] = [
   {
     id: "dark",
-    name: "Midnight Dark",
-    label: "Midnight",
+    name: "Dark Mode",
+    label: "Dark",
     icon: "🌙",
     description: "Deep obsidian & cyber blue",
     accentColor: "#3b82f6",
@@ -26,36 +26,19 @@ export const THEMES: ThemeConfig[] = [
   },
   {
     id: "light",
-    name: "Studio Light",
-    label: "Studio",
+    name: "Light Mode",
+    label: "Light",
     icon: "☀️",
-    description: "Clean, crisp executive light",
+    description: "Crisp, executive high-contrast light",
     accentColor: "#2563eb",
     bgPreview: "#f8fafc"
-  },
-  {
-    id: "nord",
-    name: "Nord Emerald",
-    label: "Emerald",
-    icon: "🌲",
-    description: "Forest deep night & mint",
-    accentColor: "#10b981",
-    bgPreview: "#061412"
-  },
-  {
-    id: "violet",
-    name: "Cyber Violet",
-    label: "Violet",
-    icon: "🌌",
-    description: "Cosmic purple & neon violet",
-    accentColor: "#8b5cf6",
-    bgPreview: "#0a0618"
   }
 ];
 
 interface ThemeContextType {
   theme: Theme;
   setTheme: (theme: Theme) => void;
+  toggleTheme: () => void;
   themes: ThemeConfig[];
   currentConfig: ThemeConfig;
 }
@@ -67,11 +50,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem("jobradar-theme") as Theme | null;
-      if (stored && (stored === "dark" || stored === "light" || stored === "nord" || stored === "violet")) {
+      const stored = localStorage.getItem("jobradar-theme") as string | null;
+      if (stored === "light" || stored === "dark") {
         setThemeState(stored);
         applyTheme(stored);
       } else {
+        // Fallback or migrate old "nord"/"violet" to "dark"
+        setThemeState("dark");
         applyTheme("dark");
       }
     } catch {
@@ -99,10 +84,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   };
 
+  const toggleTheme = () => {
+    setTheme(theme === "dark" ? "light" : "dark");
+  };
+
   const currentConfig = THEMES.find((t) => t.id === theme) || THEMES[0];
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, themes: THEMES, currentConfig }}>
+    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, themes: THEMES, currentConfig }}>
       {children}
     </ThemeContext.Provider>
   );

@@ -28,6 +28,7 @@ export interface InterviewTarget {
   seniorityLevel: SeniorityLevel;
   totalQuestions: number;
   persona: InterviewerPersona;
+  voiceId?: string;
 }
 
 export interface InterviewQuestion {

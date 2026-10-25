@@ -204,6 +204,7 @@ export async function GET(req: NextRequest) {
     const minMatch = searchParams.get("minMatch") ? Number(searchParams.get("minMatch")) : 0;
     const dateRange = searchParams.get("dateRange") || "all";
     const sort = searchParams.get("sort") || "newest";
+    const resumeId = searchParams.get("resumeId") || undefined;
     // By default, only show jobs with some skill relevance (skillScore > 0)
     // User can override with minMatch=0 to see all jobs
     const showAllSkills = searchParams.get("minMatch") === "0";
@@ -212,14 +213,33 @@ export async function GET(req: NextRequest) {
     const savedEntries = await getSavedJobEntries();
     const now = Date.now();
 
-    // Load candidate profile for experience gap evaluation
+    // Load candidate profile for experience gap evaluation and resume-targeted scoring
     let userExp = 2;
+    let profile = await getStoredProfile();
     try {
-      const profile = await getStoredProfile();
       if (profile?.yearsOfExperience) {
         userExp = profile.yearsOfExperience;
       }
+      const targetedResume = resumeId
+        ? profile.resumes?.find((r) => r.id === resumeId)
+        : profile.resumes?.find((r) => r.isActive) || profile.resume;
+
+      if (targetedResume?.extractedData?.yearsOfExperience !== undefined) {
+        userExp = targetedResume.extractedData.yearsOfExperience;
+      }
     } catch {}
+
+    // If resumeId is specified, re-score jobs dynamically against this targeted resume
+    let evaluatedJobs = allJobs;
+    if (resumeId && profile) {
+      const { computeJobMatch } = await import("@/services/ai/scorer");
+      evaluatedJobs = await Promise.all(
+        allJobs.map(async (job) => {
+          const match = await computeJobMatch(job, profile, { resumeId });
+          return { ...job, match };
+        })
+      );
+    }
 
     // 0. Filter out closed, expired, junk pages, or >60 days old jobs
     const JUNK_PATTERNS = [
@@ -231,7 +251,7 @@ export async function GET(req: NextRequest) {
       "candidate profile", "help me choose", "talent pool", "resume of"
     ];
 
-    const activeValidJobs = allJobs.filter((j) => {
+    const activeValidJobs = evaluatedJobs.filter((j) => {
       const fullText = `${j.title} ${j.company} ${j.description}`.toLowerCase();
       const titleLower = (j.title || "").toLowerCase();
 

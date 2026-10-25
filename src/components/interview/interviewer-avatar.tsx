@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { InterviewerPersona, INTERVIEWER_PERSONAS, InterviewQuestion, WrapUpDialogue } from "@/types/interview";
 import { interviewAudio, AudioPlayerState } from "@/lib/interview-audio";
-import { Volume2, VolumeX, Sparkles, MessageSquare, Lightbulb, Loader2, HelpCircle } from "lucide-react";
+import { Volume2, VolumeX, Target, MessageSquare, Lightbulb, Loader2, HelpCircle } from "lucide-react";
 
 interface InterviewerAvatarProps {
   personaKey: InterviewerPersona;
@@ -202,7 +202,7 @@ export function InterviewerAvatar({
             {/* Tags row: Focus area & Follow-up context */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+                <Target className="h-3.5 w-3.5 text-indigo-400" />
                 Focus: {question.focusArea}
               </span>
 

@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { UserProfile } from "@/types/profile";
 import { JobFitAnalysisResult } from "@/app/api/analyzer/evaluate/route";
 import {
-  Sparkles,
+  Target,
   Link as LinkIcon,
   FileText,
   Search,
@@ -230,8 +230,8 @@ export default function AnalyzerPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
         <div>
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
-              <Sparkles className="h-5 w-5 text-white" />
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white">
+              <Target className="h-5 w-5" />
             </div>
             <h1 className="text-2xl font-extrabold text-white tracking-tight">
               AI Job Fit Analyzer
@@ -428,7 +428,7 @@ export default function AnalyzerPage() {
               </>
             ) : (
               <>
-                <Sparkles className="h-5 w-5 text-cyan-200" />
+                <Target className="h-5 w-5 text-cyan-200" />
                 <span>Analyze Job Fit with My Profile & Resume</span>
               </>
             )}
@@ -965,7 +965,7 @@ export default function AnalyzerPage() {
                       {msg.content}
                       {msg.model && (
                         <div className="mt-2 pt-1 border-t border-slate-800 text-[10px] text-slate-500 flex items-center gap-1">
-                          <Sparkles className="h-3 w-3 text-cyan-400" />
+                          <Bot className="h-3 w-3 text-cyan-400" />
                           <span>{msg.model}</span>
                         </div>
                       )}

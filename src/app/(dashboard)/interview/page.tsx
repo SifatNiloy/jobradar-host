@@ -20,7 +20,10 @@ import { interviewAudio } from "@/lib/interview-audio";
 import { VoiceSelector } from "@/components/interview/voice-selector";
 import {
   Mic,
-  Sparkles,
+  Award,
+  Target,
+  Compass,
+  UserCheck,
   Link2,
   FileText,
   Code2,
@@ -163,11 +166,26 @@ function InterviewPageContent() {
         const err = await res.json();
         throw new Error(err.error || "Failed to start interview");
       }
-      const data = await res.json();
-      return data.session as InterviewSession;
+      return res.json() as Promise<{
+        session: InterviewSession;
+        initialAudio?: {
+          audioBase64: string;
+          mimeType: string;
+          voiceName: string;
+        } | null;
+      }>;
     },
-    onSuccess: (session) => {
-      setCurrentSession(session);
+    onSuccess: (data) => {
+      if (data.initialAudio && data.session.exchanges[0]?.question) {
+        interviewAudio.preloadAudio(
+          data.session.exchanges[0].question.questionText,
+          data.session.target.persona,
+          data.initialAudio.audioBase64,
+          data.initialAudio.mimeType,
+          data.initialAudio.voiceName
+        );
+      }
+      setCurrentSession(data.session);
       setIsMicCheckStep(false);
       refetchHistory();
     },
@@ -195,6 +213,9 @@ function InterviewPageContent() {
         isFinished?: boolean;
         isClarification?: boolean;
         isWrapUpDialogue?: boolean;
+        speechText?: string;
+        speechAudio?: { audioBase64: string; mimeType: string; voiceName: string } | null;
+        nextAudio?: { audioBase64: string; mimeType: string; voiceName: string } | null;
       }>;
     },
     onSuccess: (data) => {
@@ -202,6 +223,41 @@ function InterviewPageContent() {
         // Run full evaluation
         evaluateInterviewMutation.mutate(data.session.id);
       } else {
+        // Preload next audio into client cache for 0ms voice latency
+        if (data.isClarification && data.speechAudio) {
+          const spoken = data.speechText ||
+            (data.session.activeClarification
+              ? `${data.session.activeClarification.interviewerReply} ${data.session.activeClarification.updatedQuestion}`
+              : "");
+          if (spoken) {
+            interviewAudio.preloadAudio(
+              spoken,
+              data.session.target.persona,
+              data.speechAudio.audioBase64,
+              data.speechAudio.mimeType,
+              data.speechAudio.voiceName
+            );
+          }
+        } else if (data.isWrapUpDialogue && data.speechAudio && data.speechText) {
+          interviewAudio.preloadAudio(
+            data.speechText,
+            data.session.target.persona,
+            data.speechAudio.audioBase64,
+            data.speechAudio.mimeType,
+            data.speechAudio.voiceName
+          );
+        } else if (data.nextAudio) {
+          const currentEx = data.session.exchanges[data.session.currentQuestionIndex];
+          if (currentEx?.question) {
+            interviewAudio.preloadAudio(
+              currentEx.question.questionText,
+              data.session.target.persona,
+              data.nextAudio.audioBase64,
+              data.nextAudio.mimeType,
+              data.nextAudio.voiceName
+            );
+          }
+        }
         setCurrentSession(data.session);
       }
     },
@@ -299,6 +355,7 @@ function InterviewPageContent() {
       seniorityLevel,
       totalQuestions,
       persona: selectedPersona,
+      voiceId: selectedVoiceId || interviewAudio.getVoiceId() || undefined,
     };
 
     startInterviewMutation.mutate(target);
@@ -329,8 +386,8 @@ function InterviewPageContent() {
     return (
       <div className="min-h-[75vh] flex flex-col items-center justify-center p-6 max-w-2xl mx-auto text-center space-y-6">
         <div className="relative">
-          <div className="h-24 w-24 rounded-3xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-emerald-500 flex items-center justify-center shadow-2xl shadow-blue-500/30 animate-pulse">
-            <Sparkles className="h-12 w-12 text-white" />
+          <div className="h-24 w-24 rounded-3xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-emerald-500 flex items-center justify-center shadow-2xl shadow-blue-500/30 animate-pulse text-white">
+            <Award className="h-12 w-12" />
           </div>
           <div className="absolute -bottom-2 -right-2 h-8 w-8 rounded-full bg-slate-900 border-2 border-slate-700 flex items-center justify-center">
             <Loader2 className="h-4 w-4 text-emerald-400 animate-spin" />
@@ -423,7 +480,16 @@ function InterviewPageContent() {
             {/* Voice selector — compact mode during live interview */}
             <VoiceSelector
               selectedVoiceId={selectedVoiceId}
-              onChange={(id) => setSelectedVoiceId(id)}
+              onChange={(id) => {
+                setSelectedVoiceId(id);
+                interviewAudio.setVoice(id);
+                if (currentSession) {
+                  setCurrentSession({
+                    ...currentSession,
+                    target: { ...currentSession.target, voiceId: id },
+                  });
+                }
+              }}
               compact
             />
             <button
@@ -651,7 +717,7 @@ function InterviewPageContent() {
           <div className="p-4 rounded-2xl bg-gradient-to-r from-teal-950/40 via-emerald-950/30 to-slate-900 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
             <div className="space-y-0.5">
               <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5" />
+                <Target className="h-3.5 w-3.5" />
                 Target Job Selected from Discover
               </span>
               <h3 className="text-sm sm:text-base font-bold text-white">
@@ -678,7 +744,7 @@ function InterviewPageContent() {
             { id: "job_link", label: "Job Post URL", icon: Link2 },
             { id: "job_description", label: "Paste Description", icon: FileText },
             { id: "custom_skills", label: "Skills & Role", icon: Code2 },
-            { id: "from_saved", label: "Discovered Jobs", icon: Sparkles },
+            { id: "from_saved", label: "Discovered Jobs", icon: Compass },
           ].map((tab) => {
             const Icon = tab.icon;
             const isSelected = activeTab === tab.id || (tab.id === "from_saved" && prefilledJobId);
@@ -710,7 +776,7 @@ function InterviewPageContent() {
         {jobs.length > 0 && (
           <div className="p-4 rounded-2xl bg-blue-950/20 border border-blue-500/20 space-y-2">
             <label className="text-xs font-bold text-blue-300 flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+              <Compass className="h-3.5 w-3.5 text-blue-400" />
               Quick Select from Your Discovered Jobs:
             </label>
             <select
@@ -870,7 +936,7 @@ function InterviewPageContent() {
         {/* 3. Interviewer Persona */}
         <div className="pt-4 border-t border-slate-800/80 space-y-4">
           <h2 className="text-base font-extrabold text-white tracking-tight flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-emerald-400" />
+            <UserCheck className="h-4 w-4 text-emerald-400" />
             3. Choose Interviewer Persona
           </h2>
 

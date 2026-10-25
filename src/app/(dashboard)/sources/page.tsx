@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { JobSourceConfig, DEFAULT_JOB_SOURCES } from "@/types/sources";
-import { Globe, Plus, Trash2, CheckCircle2, RefreshCw, Sparkles } from "lucide-react";
+import { Globe, Plus, Trash2, CheckCircle2, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function SourcesPage() {
@@ -146,8 +146,8 @@ export default function SourcesPage() {
       {/* Mode Notice Banner */}
       <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-blue-300 shrink-0">
-            <Sparkles className="h-4 w-4" />
+          <div className="h-9 w-9 rounded-xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-blue-400 shrink-0">
+            <Globe className="h-4 w-4" />
           </div>
           <div className="text-xs">
             <div className="font-bold text-white">
@@ -165,7 +165,7 @@ export default function SourcesPage() {
       </div>
 
       {/* Add Custom Company Portal Form */}
-      <div className="p-5 rounded-2xl bg-[#0c1222]/90 border border-slate-800 space-y-4 shadow-md">
+      <div className="p-5 rounded-2xl bg-slate-900 [data-theme=light]:bg-white border border-slate-800 [data-theme=light]:border-slate-200 space-y-4 shadow-md">
         <h2 className="text-sm font-bold text-slate-200 flex items-center gap-2">
           <Plus className="h-4 w-4 text-blue-400" />
           Add Custom Job Site or Target Company Career Page

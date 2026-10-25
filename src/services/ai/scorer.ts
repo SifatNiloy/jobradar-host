@@ -17,6 +17,7 @@ async function checkOllamaCached(): Promise<boolean> {
 
 export interface ScorerOptions {
   useAI?: boolean;
+  resumeId?: string;
 }
 
 export async function computeJobMatch(
@@ -24,9 +25,25 @@ export async function computeJobMatch(
   profile: UserProfile,
   options: ScorerOptions = { useAI: false }
 ): Promise<JobMatchResult> {
+  const selectedResume = options.resumeId
+    ? profile.resumes?.find((r) => r.id === options.resumeId)
+    : profile.resumes?.find((r) => r.isActive) || profile.resume;
+
   const userSkillMap = new Map<string, number>();
+
+  // If a specific resume is targeted and has extracted skills, prioritize them
+  if (selectedResume?.extractedData?.skills && selectedResume.extractedData.skills.length > 0) {
+    for (const skName of selectedResume.extractedData.skills) {
+      userSkillMap.set(skName.toLowerCase().trim(), 9);
+    }
+  }
+
+  // Complement with user's full skills matrix
   for (const sk of profile.skills) {
-    userSkillMap.set(sk.name.toLowerCase().trim(), sk.confidence);
+    const key = sk.name.toLowerCase().trim();
+    if (!userSkillMap.has(key)) {
+      userSkillMap.set(key, sk.confidence);
+    }
   }
 
   // Helper to find matching skill with aliases
@@ -108,7 +125,7 @@ export async function computeJobMatch(
 
   // 2. Experience Match (20% weight)
   let experienceScore = 80;
-  const userExp = profile.yearsOfExperience ?? 2;
+  const userExp = selectedResume?.extractedData?.yearsOfExperience ?? profile.yearsOfExperience ?? 2;
   
   // Infer required minimum experience accurately
   let reqMinExp = job.experienceMin ?? null;
@@ -161,7 +178,12 @@ export async function computeJobMatch(
   // 4. Job Preference & Role Relevance Match (15% weight)
   let preferenceScore = 20;
   const titleLower = job.title.toLowerCase();
-  const matchedTitle = profile.preferredTitles.find((pt) => titleLower.includes(pt.toLowerCase()));
+  const targetedTitles = [
+    ...(selectedResume?.targetTitle ? [selectedResume.targetTitle] : []),
+    ...(selectedResume?.label ? [selectedResume.label] : []),
+    ...(profile.preferredTitles || []),
+  ];
+  const matchedTitle = targetedTitles.find((pt) => titleLower.includes(pt.toLowerCase()));
   
   const TECH_KEYWORDS = [
     "engineer", "developer", "architect", "programmer", "frontend", "front-end", "backend",
@@ -192,16 +214,17 @@ export async function computeJobMatch(
 
   // 5. Seniority Match (5% weight)
   let seniorityScore = 80;
-  if (job.seniorityLevel && profile.seniorityLevel) {
-    if (job.seniorityLevel === profile.seniorityLevel) {
+  const userSeniority = selectedResume?.extractedData?.seniorityLevel ?? profile.seniorityLevel;
+  if (job.seniorityLevel && userSeniority) {
+    if (job.seniorityLevel === userSeniority) {
       seniorityScore = 100;
     } else if (
-      (profile.seniorityLevel === "junior" && job.seniorityLevel === "mid") ||
-      (profile.seniorityLevel === "mid" && job.seniorityLevel === "senior") ||
-      (profile.seniorityLevel === "senior" && job.seniorityLevel === "lead")
+      (userSeniority === "junior" && job.seniorityLevel === "mid") ||
+      (userSeniority === "mid" && job.seniorityLevel === "senior") ||
+      (userSeniority === "senior" && job.seniorityLevel === "lead")
     ) {
       seniorityScore = 75;
-    } else if (profile.seniorityLevel === "junior" && (job.seniorityLevel === "senior" || reqMinExp >= 4)) {
+    } else if (userSeniority === "junior" && (job.seniorityLevel === "senior" || reqMinExp >= 4)) {
       // Junior applying to Senior role: severe seniority mismatch
       seniorityScore = 15;
     } else {

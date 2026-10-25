@@ -1,5 +1,5 @@
 import { JobMatchResult } from "@/types/job";
-import { Check, HelpCircle, X, Sparkles, MapPin, Briefcase, Award, TrendingUp, Cpu, Bot } from "lucide-react";
+import { Check, HelpCircle, X, Zap, MapPin, Briefcase, Award, TrendingUp, Cpu, Bot, BarChart3 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 interface MatchBreakdownProps {
@@ -44,7 +44,7 @@ export function MatchBreakdown({ match }: MatchBreakdownProps) {
       <div className="p-4 rounded-xl bg-gradient-to-r from-blue-950/40 via-indigo-950/30 to-slate-900 border border-blue-500/20">
         <div className="flex items-center gap-2 text-xs font-semibold text-blue-400 mb-1.5">
           {isGemini ? (
-            <Sparkles className="h-4 w-4 text-cyan-400" />
+            <Zap className="h-4 w-4 text-cyan-400" />
           ) : isOllama ? (
             <Cpu className="h-4 w-4 text-emerald-400" />
           ) : (

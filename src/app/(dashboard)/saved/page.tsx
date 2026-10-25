@@ -70,9 +70,9 @@ export default function SavedJobsPage() {
           </p>
         </div>
 
-        <div className="px-4 py-2 rounded-2xl bg-[#0c1222] border border-slate-800">
+        <div className="px-4 py-2 rounded-2xl bg-slate-900 [data-theme=light]:bg-white border border-slate-800 [data-theme=light]:border-slate-200 shadow-sm">
           <span className="text-xs text-slate-400 block">Total Bookmarks</span>
-          <span className="text-lg font-bold text-slate-100">{savedList.length} jobs</span>
+          <span className="text-lg font-bold text-slate-100 [data-theme=light]:text-slate-900">{savedList.length} jobs</span>
         </div>
       </div>
 

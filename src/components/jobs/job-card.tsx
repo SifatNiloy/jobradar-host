@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Job, SavedStatus } from "@/types/job";
 import { MatchBadge } from "./match-badge";
 import { formatSalary, formatRelativeTime, decodeHtmlEntities, getFreshnessBadge } from "@/lib/utils";
-import { Bookmark, MapPin, Building2, Globe, Check, ChevronRight, DollarSign, Sparkles, Clock, Mic } from "lucide-react";
+import { Bookmark, MapPin, Building2, Globe, Check, ChevronRight, DollarSign, Target, Clock, Mic } from "lucide-react";
 import Link from "next/link";
 
 interface JobCardProps {
@@ -35,7 +35,7 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
   return (
     <div
       onClick={() => onSelectJob(job)}
-      className="group relative p-5 rounded-2xl border border-slate-800 bg-[#0f172a]/90 hover:bg-[#131d35] hover:border-slate-700 transition-all duration-200 cursor-pointer shadow-lg shadow-black/20 hover:shadow-blue-500/5 flex flex-col justify-between"
+      className="group relative p-5 rounded-2xl border border-slate-800 [data-theme=light]:border-slate-200 bg-slate-900 [data-theme=light]:bg-white hover:border-slate-700 [data-theme=light]:hover:border-blue-400/60 transition-all duration-200 cursor-pointer shadow-lg shadow-black/10 [data-theme=light]:shadow-slate-200/50 hover:shadow-blue-500/5 flex flex-col justify-between"
     >
       <div>
         {/* Card Header: Company, Location, Match Badge */}
@@ -92,13 +92,13 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
             <span
               className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border flex items-center gap-1 ${
                 job.match.eligibilityStatus === "ELIGIBLE"
-                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                  ? "bg-emerald-500/15 text-emerald-400 [data-theme=light]:text-emerald-700 border-emerald-500/30"
                   : job.match.eligibilityStatus === "STRETCH"
-                  ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                  : "bg-purple-500/15 text-purple-300 border-purple-500/30"
+                  ? "bg-amber-500/15 text-amber-400 [data-theme=light]:text-amber-700 border-amber-500/30"
+                  : "bg-purple-500/15 text-purple-400 [data-theme=light]:text-purple-700 border-purple-500/30"
               }`}
             >
-              <Sparkles className="h-2.5 w-2.5" />
+              <Target className="h-2.5 w-2.5" />
               {job.match.eligibilityVerdict}
             </span>
           )}

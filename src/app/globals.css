@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* =========================================================================
-   JobRadar Multi-Theme Engine
-   Supported: Midnight Dark (default), Studio Light, Nord Emerald, Cyber Violet
+   JobRadar Dual-Theme System
+   Supported: Midnight Dark (default) and Studio Light
    ========================================================================= */
 
 :root,
@@ -11,9 +11,11 @@
   --bg-canvas-gradient: radial-gradient(circle at 50% 0%, #172554 0%, #0b0f19 50%, #030712 100%);
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
+  --text-muted: #64748b;
 
   --color-slate-950: #020618;
   --color-slate-900: #0f172b;
+  --color-slate-850: #141f36;
   --color-slate-800: #1d293d;
   --color-slate-700: #314158;
   --color-slate-600: #45556f;
@@ -33,12 +35,14 @@
 
 [data-theme="light"] {
   --bg-canvas: #f8fafc;
-  --bg-canvas-gradient: radial-gradient(circle at 50% 0%, #e0e7ff 0%, #f1f5f9 45%, #f8fafc 100%);
+  --bg-canvas-gradient: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 40%, #ffffff 100%);
   --text-primary: #0f172a;
-  --text-secondary: #475569;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
 
-  --color-slate-950: #ffffff;
-  --color-slate-900: #f8fafc;
+  --color-slate-950: #f1f5f9;
+  --color-slate-900: #ffffff;
+  --color-slate-850: #f8fafc;
   --color-slate-800: #e2e8f0;
   --color-slate-700: #cbd5e1;
   --color-slate-600: #94a3b8;
@@ -49,61 +53,11 @@
   --color-slate-100: #0f172a;
 
   --card-glow: rgba(37, 99, 235, 0.08);
-  --glass-bg: rgba(255, 255, 255, 0.95);
+  --glass-bg: rgba(255, 255, 255, 0.96);
   --glass-border: rgba(226, 232, 240, 0.9);
 
   --scrollbar-track: #f1f5f9;
   --scrollbar-thumb: #cbd5e1;
-}
-
-[data-theme="nord"] {
-  --bg-canvas: #040e0c;
-  --bg-canvas-gradient: radial-gradient(circle at 50% 0%, #064e3b 0%, #081d1a 50%, #030807 100%);
-  --text-primary: #ecfdf5;
-  --text-secondary: #6ee7b7;
-
-  --color-slate-950: #030a09;
-  --color-slate-900: #071916;
-  --color-slate-800: #0e2a25;
-  --color-slate-700: #164039;
-  --color-slate-600: #1e564d;
-  --color-slate-500: #2d7a6e;
-  --color-slate-400: #6ee7b7;
-  --color-slate-300: #a7f3d0;
-  --color-slate-200: #d1fae5;
-  --color-slate-100: #ecfdf5;
-
-  --card-glow: rgba(16, 185, 129, 0.2);
-  --glass-bg: rgba(7, 25, 22, 0.88);
-  --glass-border: rgba(22, 64, 57, 0.7);
-
-  --scrollbar-track: #030a09;
-  --scrollbar-thumb: #0e2a25;
-}
-
-[data-theme="violet"] {
-  --bg-canvas: #070312;
-  --bg-canvas-gradient: radial-gradient(circle at 50% 0%, #3b0764 0%, #0d0622 50%, #030109 100%);
-  --text-primary: #faf5ff;
-  --text-secondary: #c084fc;
-
-  --color-slate-950: #05020d;
-  --color-slate-900: #0d0622;
-  --color-slate-800: #170b3b;
-  --color-slate-700: #26125e;
-  --color-slate-600: #3c1c8f;
-  --color-slate-500: #5b28d9;
-  --color-slate-400: #c084fc;
-  --color-slate-300: #e9d5ff;
-  --color-slate-200: #f3e8ff;
-  --color-slate-100: #faf5ff;
-
-  --card-glow: rgba(168, 85, 247, 0.22);
-  --glass-bg: rgba(13, 6, 34, 0.88);
-  --glass-border: rgba(38, 18, 94, 0.7);
-
-  --scrollbar-track: #05020d;
-  --scrollbar-thumb: #170b3b;
 }
 
 /* Base Body Styles */
@@ -111,57 +65,145 @@ body {
   background: var(--bg-canvas-gradient);
   background-attachment: fixed;
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Helvetica, Arial, sans-serif;
   min-height: 100vh;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
-  transition: background 0.3s ease, color 0.3s ease;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background 0.25s ease, color 0.25s ease;
 }
 
-/* Light Theme Special Adjustments */
-[data-theme="light"] aside {
-  background-color: rgba(255, 255, 255, 0.98);
-  border-right-color: #e2e8f0;
-  box-shadow: 2px 0 16px rgba(15, 23, 42, 0.04);
-}
+/* =========================================================================
+   Light Theme Precision Contrast & Legibility Overrides
+   ========================================================================= */
 
-[data-theme="light"] header {
-  background-color: rgba(255, 255, 255, 0.95);
-  border-bottom-color: #e2e8f0;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
-}
-
-/* Ensure headings & titles have strong dark contrast in Light mode */
-[data-theme="light"] h1.text-white,
-[data-theme="light"] h2.text-white,
-[data-theme="light"] h3.text-white,
-[data-theme="light"] h4.text-white,
-[data-theme="light"] span.text-white:not([class*="bg-"]):not([class*="rounded-full"]),
-[data-theme="light"] p.text-white:not([class*="bg-"]) {
+/* Headings in Light Mode */
+[data-theme="light"] h1,
+[data-theme="light"] h2,
+[data-theme="light"] h3,
+[data-theme="light"] h4,
+[data-theme="light"] h5,
+[data-theme="light"] h6 {
   color: #0f172a !important;
 }
 
-[data-theme="light"] input,
-[data-theme="light"] select,
-[data-theme="light"] textarea {
-  color: #0f172a;
-  background-color: #ffffff;
-  border-color: #cbd5e1;
+/* Ensure text-white on neutral elements turns dark, BUT preserves white on colored CTA buttons */
+[data-theme="light"] .text-white:not([class*="bg-blue"]):not([class*="bg-indigo"]):not([class*="bg-emerald"]):not([class*="bg-purple"]):not([class*="bg-teal"]):not([class*="bg-red"]):not([class*="bg-gradient"]):not(button[class*="bg-"]),
+[data-theme="light"] span.text-white:not([class*="bg-"]):not([class*="rounded-full"]),
+[data-theme="light"] p.text-white:not([class*="bg-"]),
+[data-theme="light"] div.text-white:not([class*="bg-"]):not([class*="rounded-"]),
+[data-theme="light"] label.text-white {
+  color: #0f172a !important;
+}
+
+/* Colored buttons with white text MUST stay crisp white in light mode */
+[data-theme="light"] button.bg-blue-600,
+[data-theme="light"] button[class*="bg-blue-600"],
+[data-theme="light"] button[class*="bg-gradient"],
+[data-theme="light"] a[class*="bg-gradient"],
+[data-theme="light"] a.bg-blue-600 {
+  color: #ffffff !important;
+}
+
+/* Hover States in Light Mode (Prevent text becoming white on light gray hover) */
+[data-theme="light"] .hover\:text-white:hover {
+  color: #0f172a !important;
+}
+[data-theme="light"] .group:hover .group-hover\:text-white {
+  color: #0f172a !important;
+}
+[data-theme="light"] .hover\:bg-slate-800:hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* Inputs, Textareas, Selects in Light Mode */
+[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="light"] textarea,
+[data-theme="light"] select {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+[data-theme="light"] select option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 [data-theme="light"] input::placeholder,
 [data-theme="light"] textarea::placeholder {
-  color: #94a3b8;
+  color: #94a3b8 !important;
 }
 
-/* Modal backdrop in light mode */
+/* Cards & Containers in Light Mode */
+[data-theme="light"] .bg-slate-900,
+[data-theme="light"] [class*="bg-slate-900/"] {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+}
+
+[data-theme="light"] .bg-slate-950,
+[data-theme="light"] [class*="bg-slate-950/"] {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+/* Job Cards & Modals */
+[data-theme="light"] .bg-\[\#0f172a\],
+[data-theme="light"] [class*="bg-\[\#0f172a\]"],
+[data-theme="light"] .bg-\[\#0c1222\],
+[data-theme="light"] [class*="bg-\[\#0c1222\]"],
+[data-theme="light"] .bg-\[\#0b101e\],
+[data-theme="light"] .bg-\[\#0d1427\],
+[data-theme="light"] .bg-\[\#0e172e\] {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Modal Backdrop */
 [data-theme="light"] .fixed.inset-0.bg-black\/75,
-[data-theme="light"] .fixed.inset-0.bg-black\/80 {
-  background-color: rgba(15, 23, 42, 0.45);
+[data-theme="light"] .fixed.inset-0.bg-black\/80,
+[data-theme="light"] .fixed.inset-0.bg-black\/85 {
+  background-color: rgba(15, 23, 42, 0.45) !important;
 }
 
-/* Custom modern scrollbars */
+/* High Contrast Colored Tags & Badges in Light Mode */
+[data-theme="light"] [class*="text-blue-300"],
+[data-theme="light"] [class*="text-blue-400"] {
+  color: #1d4ed8 !important; /* blue-700 */
+}
+[data-theme="light"] [class*="text-indigo-300"],
+[data-theme="light"] [class*="text-indigo-400"] {
+  color: #4338ca !important; /* indigo-700 */
+}
+[data-theme="light"] [class*="text-emerald-300"],
+[data-theme="light"] [class*="text-emerald-400"] {
+  color: #047857 !important; /* emerald-700 */
+}
+[data-theme="light"] [class*="text-purple-300"],
+[data-theme="light"] [class*="text-purple-400"] {
+  color: #6d28d9 !important; /* purple-700 */
+}
+[data-theme="light"] [class*="text-teal-300"],
+[data-theme="light"] [class*="text-teal-400"] {
+  color: #0f766e !important; /* teal-700 */
+}
+[data-theme="light"] [class*="text-cyan-300"],
+[data-theme="light"] [class*="text-cyan-400"] {
+  color: #0e7490 !important; /* cyan-700 */
+}
+[data-theme="light"] [class*="text-amber-300"],
+[data-theme="light"] [class*="text-amber-400"] {
+  color: #b45309 !important; /* amber-700 */
+}
+[data-theme="light"] [class*="text-red-300"],
+[data-theme="light"] [class*="text-red-400"] {
+  color: #b91c1c !important; /* red-700 */
+}
+
+/* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -177,7 +219,7 @@ body {
   background: #3b82f6;
 }
 
-/* Card Glow and Glassmorphism */
+/* Glass Panels */
 .glass-panel {
   background: var(--glass-bg);
   backdrop-filter: blur(12px);

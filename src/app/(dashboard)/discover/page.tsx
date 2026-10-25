@@ -8,10 +8,11 @@ import { JobModal } from "@/components/jobs/job-modal";
 import { JobFilters, GeographicMode, AVAILABLE_COUNTRIES } from "@/components/jobs/job-filters";
 import { Pagination } from "@/components/jobs/pagination";
 import {
-  Compass, Sparkles, Search, CheckCircle2, Globe,
-  Loader2, ArrowRight, MapPin, Zap, Code2
+  Compass, Search, CheckCircle2, Globe, Radar, Target,
+  Loader2, ArrowRight, MapPin, Zap, Code2, FileText
 } from "lucide-react";
 import Link from "next/link";
+import { UserProfile } from "@/types/profile";
 
 // The 150+ platforms being searched — shown live in the scanning UI
 const SEARCH_TARGETS = [
@@ -235,6 +236,22 @@ export default function DiscoverPage() {
   // The discovery pipeline presents filtered jobs newest-first by default.
   const [sort, setSort] = useState("newest");
 
+  // Multi-resume selection for tailored matching
+  const [selectedResumeId, setSelectedResumeId] = useState<string>("active");
+
+  // Load user profile & multiple resumes
+  const { data: profileData } = useQuery<{ profile: UserProfile }>({
+    queryKey: ["profile"],
+    queryFn: async () => {
+      const res = await fetch("/api/profile");
+      return res.json();
+    },
+    staleTime: 30000,
+  });
+
+  const profileResumes = profileData?.profile?.resumes || (profileData?.profile?.resume ? [profileData.profile.resume] : []);
+  const activeResume = profileResumes.find((r) => r.id === profileData?.profile?.activeResumeId) || profileResumes.find((r) => r.isActive) || profileResumes[0];
+
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(9);
@@ -251,7 +268,7 @@ export default function DiscoverPage() {
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [category, geographicMode, selectedCountries, searchQuery, remoteType, seniority, minMatch, dateRange, sort]);
+  }, [category, geographicMode, selectedCountries, searchQuery, remoteType, seniority, minMatch, dateRange, sort, selectedResumeId]);
 
   // Fetch stored jobs from DB
   const { data, isLoading } = useQuery<{ jobs: Job[]; total: number; allTotal: number }>({
@@ -261,7 +278,8 @@ export default function DiscoverPage() {
         category,
         geographicMode,
         countries: geographicMode === "countries" ? selectedCountries.join(",") : geographicMode,
-        searchQuery, remoteType, seniority, minMatch, dateRange, sort
+        searchQuery, remoteType, seniority, minMatch, dateRange, sort,
+        resumeId: selectedResumeId !== "active" ? selectedResumeId : undefined
       }
     ],
     queryFn: async () => {
@@ -278,6 +296,7 @@ export default function DiscoverPage() {
       if (minMatch > 0) params.append("minMatch", String(minMatch));
       if (dateRange !== "all") params.append("dateRange", dateRange);
       if (sort) params.append("sort", sort);
+      if (selectedResumeId && selectedResumeId !== "active") params.append("resumeId", selectedResumeId);
 
       const res = await fetch(`/api/jobs?${params.toString()}`);
       return res.json();
@@ -446,9 +465,9 @@ export default function DiscoverPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-slate-700/80">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/40 text-xs font-bold flex items-center gap-1.5 shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 text-blue-400" />
-              Live AI Job Discovery Feed
+            <span className="px-3 py-1 rounded-full bg-blue-500/15 text-blue-400 [data-theme=light]:text-blue-700 border border-blue-400/30 text-xs font-bold flex items-center gap-1.5 shadow-xs">
+              <Radar className="h-3.5 w-3.5 text-blue-400 animate-pulse" />
+              Live Job Discovery Radar
             </span>
             <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-medium flex items-center gap-1">
               <MapPin className="h-3 w-3 text-emerald-400" />
@@ -469,7 +488,36 @@ export default function DiscoverPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Multi-Resume Selector for tailored job matching */}
+          {profileResumes.length > 0 && (
+            <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/80 shadow-sm">
+              <FileText className="h-4 w-4 text-blue-400 shrink-0" />
+              <div className="space-y-0.5 text-left">
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                  <span>Match Against:</span>
+                  {selectedResumeId !== "active" && (
+                    <span className="text-[9px] text-blue-300 font-normal">Custom Resume</span>
+                  )}
+                </div>
+                <select
+                  value={selectedResumeId}
+                  onChange={(e) => setSelectedResumeId(e.target.value)}
+                  className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer pr-1"
+                >
+                  <option value="active" className="bg-slate-900 text-white">
+                    ● Active: {activeResume?.label || "Primary"}
+                  </option>
+                  {profileResumes.map((r) => (
+                    <option key={r.id} value={r.id} className="bg-slate-900 text-white">
+                      {r.label} {r.targetTitle ? `• ${r.targetTitle}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
           {/* Stats Badge */}
           <button
             onClick={() => { if (total < allTotal) { setGeographicMode("all"); setSelectedCountries([]); setCurrentPage(1); } }}
@@ -530,7 +578,7 @@ export default function DiscoverPage() {
               {[
                 { icon: <Globe className="h-4 w-4" />, label: "1. Query 150+ Portals, Companies & Socials", color: "blue" },
                 { icon: <Code2 className="h-4 w-4" />, label: "2. Verify Live Pages & Extract Data", color: "indigo" },
-                { icon: <Sparkles className="h-4 w-4" />, label: "3. AI Skill Scoring & Ranking", color: "emerald" },
+                { icon: <Target className="h-4 w-4" />, label: "3. AI Skill Scoring & Ranking", color: "emerald" },
               ].map((step, i) => (
                 <div
                   key={i}

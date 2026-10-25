@@ -13,6 +13,7 @@ import {
   evaluateInterviewSessionAI,
   handleCandidateInteractionAI,
 } from "@/services/ai/interview";
+import { synthesizeSpeechAudio, PERSONA_VOICE_MAP } from "@/services/ai/tts";
 import { InterviewSession, InterviewTarget } from "@/types/interview";
 
 export async function GET(req: NextRequest) {
@@ -96,8 +97,21 @@ export async function POST(req: NextRequest) {
         ],
       };
 
-      await saveInterviewSession(newSession);
-      return NextResponse.json({ session: newSession });
+      // Pre-synthesize speech for Question 1 in parallel with saving session
+      const voiceName = target.voiceId || PERSONA_VOICE_MAP[target.persona] || "Charon";
+      const [, initialAudio] = await Promise.all([
+        saveInterviewSession(newSession),
+        synthesizeSpeechAudio(firstQuestion.questionText, voiceName, target.persona, 6000).catch(() => null),
+      ]);
+
+      return NextResponse.json({
+        session: newSession,
+        initialAudio: initialAudio ? {
+          audioBase64: initialAudio.audioBase64,
+          mimeType: initialAudio.mimeType,
+          voiceName: initialAudio.voiceName,
+        } : null
+      });
     }
 
     // ========================================================================
@@ -143,13 +157,24 @@ export async function POST(req: NextRequest) {
           updatedQuestion: interaction.updatedQuestion,
         };
 
-        await saveInterviewSession(session);
+        // Pre-synthesize clarification speech in parallel with saving session
+        const voiceName = session.target.voiceId || PERSONA_VOICE_MAP[session.target.persona] || "Charon";
+        const [, speechAudio] = await Promise.all([
+          saveInterviewSession(session),
+          synthesizeSpeechAudio(interaction.speechText, voiceName, session.target.persona, 6000).catch(() => null),
+        ]);
+
         return NextResponse.json({
           session,
           isClarification: true,
           interviewerReply: interaction.interviewerReply,
           updatedQuestion: interaction.updatedQuestion,
           speechText: interaction.speechText,
+          speechAudio: speechAudio ? {
+            audioBase64: speechAudio.audioBase64,
+            mimeType: speechAudio.mimeType,
+            voiceName: speechAudio.voiceName,
+          } : null,
         });
       }
 
@@ -167,13 +192,24 @@ export async function POST(req: NextRequest) {
         session.exchanges[currentIdx].candidateAnswer = candidateAnswer;
         session.activeClarification = undefined;
 
-        await saveInterviewSession(session);
+        // Pre-synthesize wrap up speech in parallel with saving session
+        const voiceName = session.target.voiceId || PERSONA_VOICE_MAP[session.target.persona] || "Charon";
+        const [, speechAudio] = await Promise.all([
+          saveInterviewSession(session),
+          synthesizeSpeechAudio(interaction.speechText, voiceName, session.target.persona, 6000).catch(() => null),
+        ]);
+
         return NextResponse.json({
           session,
           isWrapUpDialogue: true,
           interviewerAnswer: interaction.interviewerAnswer,
           hasMoreQuestionsPrompt: interaction.hasMoreQuestionsPrompt,
           speechText: interaction.speechText,
+          speechAudio: speechAudio ? {
+            audioBase64: speechAudio.audioBase64,
+            mimeType: speechAudio.mimeType,
+            voiceName: speechAudio.voiceName,
+          } : null,
         });
       }
 
@@ -208,8 +244,22 @@ export async function POST(req: NextRequest) {
         timestamp: new Date().toISOString(),
       });
 
-      await saveInterviewSession(session);
-      return NextResponse.json({ session, isFinished: false });
+      // Pre-synthesize next question speech in parallel with saving session
+      const voiceName = session.target.voiceId || PERSONA_VOICE_MAP[session.target.persona] || "Charon";
+      const [, nextAudio] = await Promise.all([
+        saveInterviewSession(session),
+        synthesizeSpeechAudio(nextQuestion.questionText, voiceName, session.target.persona, 6000).catch(() => null),
+      ]);
+
+      return NextResponse.json({
+        session,
+        isFinished: false,
+        nextAudio: nextAudio ? {
+          audioBase64: nextAudio.audioBase64,
+          mimeType: nextAudio.mimeType,
+          voiceName: nextAudio.voiceName,
+        } : null,
+      });
     }
 
     // ========================================================================

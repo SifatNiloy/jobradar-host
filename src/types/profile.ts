@@ -1,4 +1,5 @@
 import { EmploymentType, RemoteType, SeniorityLevel } from "./job";
+export type { SeniorityLevel };
 
 export interface UserSkill {
   id: string;

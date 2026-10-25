@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, ArrowUpDown, X, Globe, MapPin, Check, ChevronDown, Sparkles, Loader2 } from "lucide-react";
+import { Search, ArrowUpDown, X, Globe, MapPin, Check, ChevronDown, Code2, Loader2 } from "lucide-react";
 import { RoleCategory } from "@/types/job";
 
 export type GeographicMode = "all" | "worldwide" | "countries";
@@ -303,7 +303,7 @@ export function JobFilters({
       <div className="space-y-2 pb-3.5 border-b border-slate-800">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+            <Code2 className="h-3.5 w-3.5 text-indigo-400" />
             2. Role & Tech Stack Categories
           </span>
           <span className="text-xs text-slate-400">

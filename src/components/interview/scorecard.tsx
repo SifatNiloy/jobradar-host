@@ -6,7 +6,7 @@ import {
   Trophy,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
+  Award,
   ChevronDown,
   ChevronUp,
   RotateCcw,
@@ -146,7 +146,7 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
         <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-4 flex flex-col justify-between">
           <div className="space-y-3">
             <h2 className="text-sm font-extrabold text-slate-200 uppercase tracking-wider flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-400" />
+              <Award className="h-4 w-4 text-amber-400" />
               Key Strengths
             </h2>
             <ul className="space-y-1.5">
@@ -343,7 +343,7 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
                       <div className="p-4 rounded-xl bg-gradient-to-br from-blue-950/30 to-indigo-950/30 border border-blue-500/30 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-blue-300 flex items-center gap-1.5">
-                            <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+                            <CheckCircle2 className="h-3.5 w-3.5 text-blue-400" />
                             Model 10/10 Answer:
                           </span>
                           <button

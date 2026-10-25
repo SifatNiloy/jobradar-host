@@ -8,8 +8,8 @@ import { PersonalInfoCard } from "@/components/profile/personal-info-card";
 import { EducationManager } from "@/components/profile/education-manager";
 import { CertificationsManager } from "@/components/profile/certifications-manager";
 import { LanguagesManager } from "@/components/profile/languages-manager";
-import { ResumeUploader } from "@/components/profile/resume-uploader";
-import { Save, CheckCircle2, User, Sparkles, AlertCircle } from "lucide-react";
+import { MultiResumeUploader } from "@/components/profile/multi-resume-uploader";
+import { Save, CheckCircle2, User, Code2, AlertCircle } from "lucide-react";
 
 export default function ProfilePage() {
   const queryClient = useQueryClient();
@@ -111,11 +111,18 @@ export default function ProfilePage() {
 
       {/* 1. Resume Upload & Indexer */}
       <section>
-        <ResumeUploader
-          resume={profile.resume}
-          onUpdate={(resume) => {
-            setProfile({ ...profile, resume });
+        <MultiResumeUploader
+          resumes={profile.resumes || (profile.resume ? [profile.resume] : [])}
+          activeResumeId={profile.activeResumeId || profile.resume?.id}
+          onProfileUpdated={(updatedProfile, message) => {
+            setProfile(updatedProfile);
+            if (message) {
+              setRescoredCount(null);
+              setSaveSuccess(true);
+              setTimeout(() => setSaveSuccess(false), 4500);
+            }
             queryClient.invalidateQueries({ queryKey: ["profile"] });
+            queryClient.invalidateQueries({ queryKey: ["jobs"] });
           }}
         />
       </section>
@@ -132,7 +139,7 @@ export default function ProfilePage() {
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-indigo-400" />
+            <Code2 className="h-5 w-5 text-indigo-400" />
             Technical Skills & Confidence Ratings
           </h2>
         </div>

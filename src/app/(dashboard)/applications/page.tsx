@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { Target, ArrowRight } from "lucide-react";
 
 export default function ApplicationsRedirectPage() {
   const router = useRouter();
@@ -16,7 +16,7 @@ export default function ApplicationsRedirectPage() {
     <div className="p-8 flex items-center justify-center min-h-[60vh]">
       <div className="text-center space-y-4 max-w-md">
         <div className="h-12 w-12 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center mx-auto animate-pulse">
-          <Sparkles className="h-6 w-6" />
+          <Target className="h-6 w-6" />
         </div>
         <h2 className="text-lg font-bold text-white">Redirecting to AI Job Fit Analyzer...</h2>
         <p className="text-xs text-slate-400">
