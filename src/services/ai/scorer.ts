@@ -15,7 +15,15 @@ async function checkOllamaCached(): Promise<boolean> {
   return available;
 }
 
-export async function computeJobMatch(job: Job, profile: UserProfile): Promise<JobMatchResult> {
+export interface ScorerOptions {
+  useAI?: boolean;
+}
+
+export async function computeJobMatch(
+  job: Job,
+  profile: UserProfile,
+  options: ScorerOptions = { useAI: false }
+): Promise<JobMatchResult> {
   const userSkillMap = new Map<string, number>();
   for (const sk of profile.skills) {
     userSkillMap.set(sk.name.toLowerCase().trim(), sk.confidence);
@@ -267,9 +275,9 @@ export async function computeJobMatch(job: Job, profile: UserProfile): Promise<J
       : "Link directly to your GitHub portfolio and live demos."
   ];
 
-  // 1. Primary AI Intelligence: Google AI Studio Gemini Flash (Zero cost, 1,000,000 token context)
+  // 1. Primary AI Intelligence: Optional on-demand Google Gemini Flash assessment
   let aiAssessed = false;
-  if (isGeminiAvailable()) {
+  if (options.useAI && isGeminiAvailable()) {
     try {
       const geminiAssessment = await generateJobAIAssessment(job, profile);
       if (geminiAssessment) {
@@ -305,7 +313,7 @@ export async function computeJobMatch(job: Job, profile: UserProfile): Promise<J
   }
 
   // 2. Offline Fallback: Local Ollama llama3.1 / qwen2.5 if Gemini not used/failed
-  if (!aiAssessed) {
+  if (options.useAI && !aiAssessed) {
     const ollamaOnline = await checkOllamaCached();
     if (ollamaOnline) {
       try {

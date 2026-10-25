@@ -73,6 +73,9 @@ export async function checkGeminiStatus(): Promise<{ available: boolean; model: 
         lastWorkingGeminiModel = model;
         geminiHealthCache = { available: true, model, timestamp: now };
         return { available: true, model };
+      } else if (res.status === 400) {
+        geminiHealthCache = { available: false, model: null, timestamp: now };
+        return { available: false, model: null };
       }
     } catch {
       // try next
@@ -136,8 +139,12 @@ export async function generateWithGeminiDetails(
           geminiHealthCache = { available: true, model, timestamp: Date.now() };
           return { text: text.trim(), model };
         }
+      } else if (res.status === 400) {
+        console.warn(`Gemini API key is invalid or malformed (HTTP 400). Please verify GEMINI_API_KEY.`);
+        break; // Key invalid, other models won't succeed
+      } else if (res.status === 429) {
+        console.warn(`Gemini model ${model} rate limit reached (HTTP 429). Backing off.`);
       } else {
-        // If 429, 404, or 503, try next model in waterfall
         console.warn(`Gemini model ${model} returned HTTP ${res.status}, trying next model in list...`);
       }
     } catch (err: unknown) {

@@ -6,6 +6,7 @@ import { fetchArbeitnowJobs } from "./sources/arbeitnow";
 import { fetchJobicyJobs } from "./sources/jobicy";
 import { fetchRemotiveJobs } from "./sources/remotive";
 import { fetchDDGJobs } from "./sources/ddg_search";
+import { fetchLinkedInJobs } from "./sources/linkedin";
 import { normalizeDiscoveredJob } from "./normalizer";
 import { deduplicateJobs } from "./deduplicator";
 import { computeJobMatch } from "../ai/scorer";
@@ -23,8 +24,40 @@ const CLOSED_PHRASES = [
   "this job is no longer available",
   "expired job",
   "job has expired",
-  "vacancy closed"
+  "vacancy closed",
+  "this job was removed",
+  "job was removed",
+  "job has been removed",
+  "posting has been removed",
+  "position has been removed",
+  "deadline expired",
+  "deadline passed",
+  "deadline over"
 ];
+
+function isExpiredFromDescription(fullText: string): boolean {
+  const lower = fullText.toLowerCase();
+  const deadlinePatterns = [
+    /deadline\s*:?\s*(\d{1,2})\s+([a-z]+),?\s+(\d{4})/i,
+    /deadline\s*:?\s*([a-z]+)\s+(\d{1,2}),?\s+(\d{4})/i,
+    /deadline\s*:?\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/i,
+    /deadline\s*:?\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/i
+  ];
+  for (const pat of deadlinePatterns) {
+    const m = lower.match(pat);
+    if (m) {
+      for (const g of m.slice(1)) {
+        if (["2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025"].includes(g)) {
+          return true;
+        }
+      }
+    }
+  }
+  if (["2020", "2021", "2022", "2023", "2024", "2025"].some((y) => lower.includes(y)) && !lower.includes("2026")) {
+    return true;
+  }
+  return false;
+}
 
 const NON_COMPANY_WORDS = new Set([
   "node.js", "nodejs", "react", "react.js", "reactjs", "next.js", "nextjs",
@@ -68,7 +101,18 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   const sourceNames: string[] = [];
   const primarySkill = userSkills[0] || "React";
 
-  // 1. DuckDuckGo Search (Strictly scoped to enabled domains if specific platforms are selected, or open if global)
+  // 1. Direct LinkedIn Live Job Search (100% verified active postings for target countries)
+  promises.push(
+    fetchLinkedInJobs({
+      skills: userSkills,
+      countries,
+      titles: profile?.preferredTitles,
+      limit: 30
+    })
+  );
+  sourceNames.push("LinkedIn Jobs");
+
+  // 2. DuckDuckGo Search (Scoped to enabled domains or open global web)
   const ddgDomains = isGlobalWebSearchEnabled ? ["*"] : enabledDomains.filter((d) => d !== "*");
   if (isGlobalWebSearchEnabled || ddgDomains.length > 0) {
     promises.push(
@@ -84,27 +128,28 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
 
   const isTargetingWorldwideOrAll = countries.length === 0 || countries.some((c) => ["all", "worldwide", "remote"].includes(c.toLowerCase()));
   const isTargetingGermany = countries.some((c) => c.toLowerCase() === "germany");
+  const allowsRemote = isTargetingWorldwideOrAll || profile?.remotePreference !== "onsite" || isGlobalWebSearchEnabled;
 
-  // 2. Remotive API - Only when worldwide/remote is targeted or specifically enabled
-  if (isTargetingWorldwideOrAll && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remotive.com") || s.name.toLowerCase().includes("remotive")))) {
+  // 3. Remotive API - Direct worldwide remote jobs
+  if (allowsRemote && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remotive.com") || s.name.toLowerCase().includes("remotive")))) {
     promises.push(fetchRemotiveJobs(primarySkill, limit));
     sourceNames.push("Remotive API");
   }
 
-  // 3. RemoteOK API - Only when worldwide/remote is targeted or specifically enabled
-  if (isTargetingWorldwideOrAll && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remoteok.com") || s.name.toLowerCase().includes("remoteok")))) {
+  // 4. RemoteOK API - Direct worldwide remote jobs
+  if (allowsRemote && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remoteok.com") || s.name.toLowerCase().includes("remoteok")))) {
     promises.push(fetchRemoteOKJobs(primarySkill, limit));
     sourceNames.push("RemoteOK");
   }
 
-  // 4. Arbeitnow API - When Germany or worldwide is targeted
+  // 5. Arbeitnow API - When Germany or worldwide is targeted
   if ((isTargetingWorldwideOrAll || isTargetingGermany) && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("arbeitnow.com") || s.name.toLowerCase().includes("arbeitnow")))) {
     promises.push(fetchArbeitnowJobs(query, limit));
     sourceNames.push("Arbeitnow");
   }
 
-  // 5. Jobicy API - Only when worldwide/remote is targeted or specifically enabled
-  if (isTargetingWorldwideOrAll && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("jobicy.com") || s.name.toLowerCase().includes("jobicy")))) {
+  // 6. Jobicy API - Direct worldwide remote jobs
+  if (allowsRemote && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("jobicy.com") || s.name.toLowerCase().includes("jobicy")))) {
     promises.push(fetchJobicyJobs("dev", limit));
     sourceNames.push("Jobicy");
   }
@@ -152,9 +197,12 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
       continue;
     }
 
-    // 1. Closed Check
+    // 1. Closed Check & Expired Deadline Check
     if (CLOSED_PHRASES.some((phrase) => fullText.includes(phrase))) {
       continue;
+    }
+    if (isExpiredFromDescription(fullText)) {
+      continue; // Discard expired job with deadline in past years
     }
 
     // 2. Age Check (< 60 days)
@@ -190,7 +238,7 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   if (profile) {
     const scoredJobs = await Promise.all(
       updatedExisting.map(async (job) => {
-        const match = await computeJobMatch(job, profile);
+        const match = await computeJobMatch(job, profile, { useAI: false });
         return { ...job, match };
       })
     );

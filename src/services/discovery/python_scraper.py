@@ -60,7 +60,7 @@ def is_restricted_for_bd_candidate(text: str) -> bool:
     return any(p in text_lower for p in RESTRICTED_CLEARANCE_PATTERNS)
 
 def is_job_closed_or_expired(full_text: str) -> bool:
-    """Check if the job post is closed, expired, or no longer accepting applications."""
+    """Check if the job post is closed, expired, or has a deadline in the past."""
     text_lower = full_text.lower()
     closed_indicators = [
         "no longer accepting applications",
@@ -76,9 +76,68 @@ def is_job_closed_or_expired(full_text: str) -> bool:
         "vacancy closed",
         "circular expired",
         "deadline expired",
-        "deadline passed"
+        "deadline passed",
+        "deadline over",
+        "application deadline passed",
+        "applications are closed",
+        "closed-job",
+        "job-closed",
+        "this job was removed",
+        "job was removed",
+        "job has been removed",
+        "position has been removed",
+        "posting has been removed",
+        "no longer available"
     ]
-    return any(indicator in text_lower for indicator in closed_indicators)
+    if any(indicator in text_lower for indicator in closed_indicators):
+        return True
+
+    # 1. Match deadline patterns like "Deadline 30 Jun, 2023", "Deadline: 15 Jan 2024", "Deadline: 2024-05-10"
+    deadline_patterns = [
+        r'deadline\s*:?\s*(\d{1,2})\s+([a-z]+),?\s+(\d{4})',
+        r'deadline\s*:?\s*([a-z]+)\s+(\d{1,2}),?\s+(\d{4})',
+        r'deadline\s*:?\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})',
+        r'deadline\s*:?\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})',
+        r'last date\s*:?\s*(\d{1,2})\s+([a-z]+),?\s+(\d{4})',
+        r'apply before\s*:?\s*(\d{1,2})\s+([a-z]+),?\s+(\d{4})'
+    ]
+    for pattern in deadline_patterns:
+        m = re.search(pattern, text_lower)
+        if m:
+            groups = m.groups()
+            for g in groups:
+                if g in ["2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025"]:
+                    return True
+
+    # 2. Check if text mentions expired past years (2020-2025) without 2026
+    if any(yr in text_lower for yr in ["2020", "2021", "2022", "2023", "2024", "2025"]):
+        if "2026" not in text_lower:
+            return True
+
+    return False
+
+def is_homepage_or_directory_url(url: str) -> bool:
+    """Detect if URL is a domain root homepage or directory archive instead of an actual job posting."""
+    url_clean = url.split("?")[0].rstrip("/")
+    path = re.sub(r'^https?://[^/]+', '', url_clean).strip("/")
+    if not path or path == "":
+        return True  # root homepage e.g. https://wpdeveloper.com
+
+    segments = path.split("/")
+    GENERIC_SINGLE_SEGMENTS = {
+        "careers", "career", "jobs", "job", "job-search", "vacancies",
+        "work-with-us", "join-us", "about", "about-us", "services",
+        "javascript-jobs", "react-jobs", "developer-jobs", "freelance-jobs"
+    }
+    if len(segments) == 1 and segments[0].lower() in GENERIC_SINGLE_SEGMENTS:
+        return True
+
+    if len(segments) == 2 and segments[0].lower() in ["jobs", "careers", "category", "tag"] and segments[1].lower() in [
+        "react-developer", "javascript", "developer", "frontend", "backend", "full-stack", "all", "engineering"
+    ]:
+        return True
+
+    return False
 
 def extract_text_from_html(raw_html: str, max_chars: int = 2000) -> str:
     """Strip HTML tags, unescape entities, and return clean readable text."""
@@ -123,19 +182,9 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
             html_unescaped = html.unescape(html_content)
             html_lower = html_unescaped.lower()
             
-            # 1. Closed checks
-            closed_indicators = [
-                "closed-job",
-                "no longer accepting applications",
-                "not accepting applications",
-                "job is closed",
-                "position closed",
-                "position has been filled",
-                "this job is no longer available",
-                "job-closed"
-            ]
-            if any(ind in html_lower for ind in closed_indicators):
-                return {"is_valid": False, "reason": "Job is closed / no longer accepting applications"}
+            # 1. Closed & expired checks
+            if is_job_closed_or_expired(html_lower):
+                return {"is_valid": False, "reason": "Job is closed, expired, or deadline has passed"}
 
             # 2. Clearance / Ineligible check for Bangladesh / Global candidates
             if is_restricted_for_bd_candidate(html_lower):
@@ -463,9 +512,12 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
         "facebook.com/groups", "facebook.com/people", "facebook.com/profile",
         "react.dev", "reactjs.org", "w3schools.com", "geeksforgeeks.org",
         "freecodecamp.org", "stackoverflow.com", "developer.mozilla.org",
-        "tutorialspoint.com", "javatpoint.com", "npmjs.com", "github.com/topics"
+        "tutorialspoint.com", "javatpoint.com", "npmjs.com", "github.com", "gitlab.com"
     ]
     if any(b in url_lower for b in BAD_DOMAINS):
+        return None
+
+    if is_homepage_or_directory_url(url_lower):
         return None
 
     if "/interview/" in url_lower or "/interviews" in url_lower or "/reviews/" in url_lower or "/salaries/" in url_lower:

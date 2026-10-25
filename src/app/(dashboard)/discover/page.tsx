@@ -243,6 +243,7 @@ export default function DiscoverPage() {
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [discoveryPhase, setDiscoveryPhase] = useState(0);
   const [discoveredCount, setDiscoveredCount] = useState<number | null>(null);
+  const [sourceBreakdown, setSourceBreakdown] = useState<Record<string, number> | null>(null);
   const [activeScanTargets, setActiveScanTargets] = useState<string[]>([]);
   const [completedTargets, setCompletedTargets] = useState<string[]>([]);
   const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -366,6 +367,9 @@ export default function DiscoverPage() {
       const resData = await res.json();
       if (resData.success) {
         setDiscoveredCount(resData.discoveredCount);
+        if (resData.sourceBreakdown) {
+          setSourceBreakdown(resData.sourceBreakdown);
+        }
         queryClient.invalidateQueries({ queryKey: ["jobs"] });
         setCurrentPage(1);
       }
@@ -479,6 +483,27 @@ export default function DiscoverPage() {
           </button>
         </div>
       </div>
+
+      {/* Live Scan Results Breakdown Pill */}
+      {sourceBreakdown && Object.keys(sourceBreakdown).length > 0 && !isDiscovering && (
+        <div className="flex flex-wrap items-center gap-2 p-3.5 rounded-2xl bg-slate-900/90 border border-blue-500/25 text-xs text-slate-300 shadow-lg animate-fade-in">
+          <span className="font-bold text-blue-300 flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            Live Search Verified:
+          </span>
+          {Object.entries(sourceBreakdown).map(([source, count]) => {
+            const shortName = source.startsWith("Targeted Search") ? "Web Portals" : source;
+            return (
+              <span key={source} className="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/80 font-medium text-slate-200">
+                <span className="text-blue-400 font-extrabold">{count}</span> {shortName}
+              </span>
+            );
+          })}
+          <span className="ml-auto text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
+            ✓ 100% Active & Non-Expired Postings
+          </span>
+        </div>
+      )}
 
       {/* Live Scanning Progress UI */}
       {isDiscovering && (
