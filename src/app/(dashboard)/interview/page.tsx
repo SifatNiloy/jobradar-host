@@ -161,14 +161,19 @@ function InterviewPageContent() {
         const err = await res.json();
         throw new Error(err.error || "Failed to submit answer");
       }
-      return res.json() as Promise<{ session: InterviewSession; isFinished: boolean }>;
+      return res.json() as Promise<{
+        session: InterviewSession;
+        isFinished?: boolean;
+        isClarification?: boolean;
+        isWrapUpDialogue?: boolean;
+      }>;
     },
-    onSuccess: ({ session, isFinished }) => {
-      if (isFinished) {
+    onSuccess: (data) => {
+      if (data.isFinished) {
         // Run full evaluation
-        evaluateInterviewMutation.mutate(session.id);
+        evaluateInterviewMutation.mutate(data.session.id);
       } else {
-        setCurrentSession(session);
+        setCurrentSession(data.session);
       }
     },
   });
@@ -355,6 +360,7 @@ function InterviewPageContent() {
   if (currentSession?.status === "in_progress") {
     const activeExchange = currentSession.exchanges[currentSession.exchanges.length - 1];
     const currentQ = activeExchange?.question;
+    const isWrapUp = currentSession.currentQuestionIndex >= currentSession.totalQuestions || currentQ?.phase === "wrap_up";
 
     return (
       <div className="py-6 px-4 max-w-4xl mx-auto space-y-6">
@@ -386,6 +392,9 @@ function InterviewPageContent() {
             question={currentQ}
             currentIndex={currentSession.currentQuestionIndex}
             totalQuestions={currentSession.totalQuestions}
+            activeClarification={currentSession.activeClarification}
+            wrapUpDialogues={currentSession.wrapUpDialogues}
+            onFinishWrapUp={() => evaluateInterviewMutation.mutate(currentSession.id)}
           />
         )}
 
@@ -394,6 +403,8 @@ function InterviewPageContent() {
           onAnswerSubmitted={handleAnswerSubmit}
           isSubmitting={nextQuestionMutation.isPending || evaluateInterviewMutation.isPending}
           questionNumber={currentSession.currentQuestionIndex}
+          isWrapUpPhase={isWrapUp}
+          hasClarification={Boolean(currentSession.activeClarification)}
         />
       </div>
     );

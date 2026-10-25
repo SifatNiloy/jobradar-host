@@ -7,6 +7,8 @@ interface AudioRecorderProps {
   onAnswerSubmitted: (answer: string, durationSeconds: number) => void;
   isSubmitting?: boolean;
   questionNumber: number;
+  isWrapUpPhase?: boolean;
+  hasClarification?: boolean;
 }
 
 // Type definitions for Web Speech API
@@ -19,6 +21,8 @@ export function AudioRecorder({
   onAnswerSubmitted,
   isSubmitting = false,
   questionNumber,
+  isWrapUpPhase = false,
+  hasClarification = false,
 }: AudioRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [transcript, setTranscript] = useState("");
@@ -259,14 +263,34 @@ export function AudioRecorder({
     if (isRecording) {
       stopRecording();
     }
-    const finalAnswer = transcript.trim() || "(Candidate gave a concise answer)";
+    const finalAnswer = transcript.trim() || "(Candidate provided response)";
     onAnswerSubmitted(finalAnswer, duration);
+    setTranscript("");
   };
 
   const formatTimer = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+  };
+
+  const getPlaceholder = () => {
+    if (isRecording) {
+      return "Listening to you speak... Your words will appear here in real-time.";
+    }
+    if (isWrapUpPhase) {
+      return "Ask any questions you have about the company, engineering culture, tech stack, roadmap, or on-call rotation... (or say 'No questions, ready to finish' to conclude).";
+    }
+    if (hasClarification) {
+      return "The interviewer just answered your question above! Now speak or type your answer to the updated question...";
+    }
+    return "Click 'Start Speaking Answer' above to speak your response into your microphone, or type directly here... (Tip: You can ask for clarification or state assumptions anytime and the interviewer will answer!)";
+  };
+
+  const getSubmitLabel = () => {
+    if (isWrapUpPhase) return "Ask Question / Submit";
+    if (hasClarification) return "Submit Clarified Answer";
+    return "Submit Answer";
   };
 
   return (
@@ -290,7 +314,13 @@ export function AudioRecorder({
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-2 transition-all shadow-lg shadow-blue-500/25 hover:scale-[1.02] cursor-pointer disabled:opacity-50"
             >
               <Mic className="h-4 w-4 text-white" />
-              <span>{transcript ? "Speak More / Resume Mic" : "Start Speaking Answer"}</span>
+              <span>
+                {transcript
+                  ? "Speak More / Resume Mic"
+                  : isWrapUpPhase
+                  ? "Speak Your Question"
+                  : "Start Speaking Answer"}
+              </span>
             </button>
           )}
 
@@ -334,7 +364,7 @@ export function AudioRecorder({
           )}
 
           <span className="text-slate-400 font-mono text-[11px] hidden sm:inline">
-            {transcript ? `${transcript.split(/\s+/).filter(Boolean).length} words` : "Speak or type answer"}
+            {transcript ? `${transcript.split(/\s+/).filter(Boolean).length} words` : "Speak or type response"}
           </span>
         </div>
       </div>
@@ -344,29 +374,29 @@ export function AudioRecorder({
         <div className="p-3 bg-slate-900/50 border-b border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
           <span className="font-semibold text-slate-300 flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-blue-400" />
-            Your Answer (Live Speech-to-Text &amp; Editable)
+            {isWrapUpPhase ? "Your Question for the Interviewer" : "Your Answer (Live Speech-to-Text & Editable)"}
           </span>
           <span className="text-[11px] text-slate-500">
-            You can edit your answer before submitting
+            You can speak or edit your text before submitting
           </span>
         </div>
 
         <textarea
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
-          placeholder={
-            isRecording
-              ? "Listening to you speak... Your words will appear here in real-time."
-              : "Click 'Start Speaking Answer' above to speak your response into your microphone, or type directly here..."
-          }
-          rows={6}
+          placeholder={getPlaceholder()}
+          rows={5}
           className="w-full p-4 bg-transparent text-slate-100 placeholder:text-slate-500 text-sm sm:text-base leading-relaxed focus:outline-none resize-none font-sans"
         />
 
         {/* Bottom submit bar inside editor */}
         <div className="p-3 bg-slate-900/40 border-t border-slate-800/80 flex items-center justify-between gap-3">
           <span className="text-xs text-slate-400">
-            {isRecording ? "🔴 Microphone active — speak naturally" : "Ready to proceed to next question?"}
+            {isRecording
+              ? "🔴 Microphone active — speak naturally"
+              : isWrapUpPhase
+              ? "Ask a question about the team, or say 'all good'"
+              : "💡 Tip: Ask for clarification anytime before answering"}
           </span>
 
           <button
@@ -377,11 +407,11 @@ export function AudioRecorder({
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Evaluating Response...</span>
+                <span>Processing...</span>
               </>
             ) : (
               <>
-                <span>Submit Answer</span>
+                <span>{getSubmitLabel()}</span>
                 <Send className="h-4 w-4" />
               </>
             )}

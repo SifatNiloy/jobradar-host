@@ -234,6 +234,151 @@ Return ONLY a JSON object strictly matching this format, with no markdown code f
   };
 }
 
+export type CandidateInteractionResult =
+  | {
+      type: "clarification";
+      interviewerReply: string;
+      updatedQuestion: string;
+      speechText: string;
+    }
+  | {
+      type: "wrap_up_dialogue";
+      interviewerAnswer: string;
+      speechText: string;
+      hasMoreQuestionsPrompt: string;
+    }
+  | {
+      type: "answer";
+    };
+
+/**
+ * Handles conversational inquiries:
+ * - Detects if candidate asks a question during wrap-up (answers in character)
+ * - Detects if candidate asks for clarification on a question (clarifies and updates question)
+ * - Returns { type: "answer" } if candidate gave their actual technical/behavioral answer
+ */
+export async function handleCandidateInteractionAI(
+  session: InterviewSession,
+  candidateInput: string,
+  profile?: UserProfile | null,
+  memories?: string[]
+): Promise<CandidateInteractionResult> {
+  const currentExchange = session.exchanges[session.exchanges.length - 1];
+  const currentQ = currentExchange?.question;
+  const isWrapUp = session.currentQuestionIndex >= session.totalQuestions || currentQ?.phase === "wrap_up";
+  const persona = INTERVIEWER_PERSONAS[session.target.persona] || INTERVIEWER_PERSONAS.friendly_lead;
+  const target = session.target;
+
+  const cleanedInput = candidateInput.trim();
+  const lower = cleanedInput.toLowerCase();
+
+  // If candidate explicitly says no questions during wrap-up
+  if (isWrapUp && (
+    lower.startsWith("no") ||
+    lower.includes("no questions") ||
+    lower.includes("all good") ||
+    lower.includes("that is all") ||
+    lower.includes("that covers it") ||
+    lower.includes("nope") ||
+    lower.includes("nothing else")
+  )) {
+    return { type: "answer" };
+  }
+
+  const prompt = `You are ${persona.name}, ${persona.title} at ${target.company}.
+You are in the middle of conducting an interview for ${target.jobTitle}.
+Current Question #${session.currentQuestionIndex} (${currentQ?.phaseLabel}):
+"${currentQ?.questionText}"
+
+The candidate just spoken this input:
+"${cleanedInput}"
+
+YOUR TASK:
+Determine what the candidate is doing:
+1. "wrap_up_dialogue": The candidate is asking YOU (the interviewer) a question about ${target.company}, the team, the role, engineering culture, tech stack, on-call, or roadmap.
+2. "clarification": The candidate is asking for clarification, constraints, hints, or scope assumptions on the CURRENT question before providing their final answer (e.g., "Can I assume...", "Is this read-heavy or write-heavy?", "What do you mean by...", "Should I focus on...?").
+3. "answer": The candidate is directly providing their technical or behavioral answer to the question (even if they cite questions rhetorically).
+
+If "wrap_up_dialogue":
+Provide a rich, authentic, and compelling answer as ${persona.name} representing ${target.company}. Share realistic insights into how engineering works here (CI/CD, RFCs, team autonomy, architecture), and invite any final thoughts.
+
+If "clarification":
+Respond warmly and in-character to clarify their specific question, set clear realistic parameters or constraints, and provide a restructured/updated question so they can now give their answer.
+
+Return ONLY a JSON object matching this schema with NO markdown code fences:
+{
+  "intent": "wrap_up_dialogue" | "clarification" | "answer",
+  "interviewerReply": "If clarification: your helpful in-character explanation clarifying the context or constraints",
+  "updatedQuestion": "If clarification: the refreshed question clearly stated with the new constraints included",
+  "interviewerAnswer": "If wrap_up_dialogue: your detailed, authentic answer about ${target.company} and engineering practices",
+  "speechText": "The exact spoken words you say to the candidate out loud"
+}`;
+
+  const systemPrompt = getInterviewerSystemPrompt(target, profile, memories);
+
+  try {
+    const raw = await generateWithGemini({
+      prompt,
+      systemPrompt,
+      temperature: 0.6,
+      maxTokens: 500,
+      timeoutMs: 15000,
+    });
+
+    if (raw) {
+      const cleanJson = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+      const parsed = JSON.parse(cleanJson);
+
+      if (parsed.intent === "wrap_up_dialogue" && parsed.interviewerAnswer) {
+        return {
+          type: "wrap_up_dialogue",
+          interviewerAnswer: parsed.interviewerAnswer,
+          speechText: parsed.speechText || parsed.interviewerAnswer,
+          hasMoreQuestionsPrompt: "Do you have any other questions for me about our team or engineering practices before we wrap up?",
+        };
+      }
+
+      if (parsed.intent === "clarification" && parsed.interviewerReply) {
+        return {
+          type: "clarification",
+          interviewerReply: parsed.interviewerReply,
+          updatedQuestion: parsed.updatedQuestion || currentQ?.questionText || "How would you solve this given those constraints?",
+          speechText: parsed.speechText || `${parsed.interviewerReply} ${parsed.updatedQuestion}`,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("handleCandidateInteractionAI error:", err);
+  }
+
+  // Fallback heuristic if Gemini fails or is slow:
+  const hasQuestionMark = cleanedInput.includes("?");
+  const hasClarifyKeyword = /clarif|assume|mean by|focus on|read heavy|write heavy|scale/i.test(cleanedInput);
+
+  if (isWrapUp && (hasQuestionMark || cleanedInput.length > 20)) {
+    const fallbackAnswer = `At ${target.company}, our engineering teams operate with high ownership and autonomy. We focus heavily on clean architecture, comprehensive automated testing, and blameless postmortems. For this ${target.jobTitle} position, you'd collaborate closely with both product and infrastructure engineers on high-impact projects. Does that give you a good idea of our workflow, or is there anything else I can share?`;
+    return {
+      type: "wrap_up_dialogue",
+      interviewerAnswer: fallbackAnswer,
+      speechText: fallbackAnswer,
+      hasMoreQuestionsPrompt: "Do you have any other questions for me before we conclude?",
+    };
+  }
+
+  if (!isWrapUp && (hasClarifyKeyword || (hasQuestionMark && cleanedInput.length < 120))) {
+    const fallbackClarify = `Good question to ask! Assume we are designing for production scale with high availability across multiple zones.`;
+    const fallbackUpdated = `Given those high availability constraints, how would you approach the core architecture and implementation for this?`;
+    return {
+      type: "clarification",
+      interviewerReply: fallbackClarify,
+      updatedQuestion: fallbackUpdated,
+      speechText: `${fallbackClarify} ${fallbackUpdated}`,
+    };
+  }
+
+  return { type: "answer" };
+}
+
 /**
  * Full Session Evaluation: Analyzes all Q&A pairs, scores on scale of 100,
  * provides question-by-question breakdown, ideal answers, and preparation roadmap.

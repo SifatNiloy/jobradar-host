@@ -47,9 +47,23 @@ export interface QuestionEvaluation {
   idealAnswer: string;
 }
 
+export interface ExchangeClarification {
+  candidateQuery: string;
+  interviewerReply: string;
+  updatedQuestion?: string;
+  timestamp: string;
+}
+
+export interface WrapUpDialogue {
+  candidateQuestion: string;
+  interviewerAnswer: string;
+  timestamp: string;
+}
+
 export interface InterviewExchange {
   question: InterviewQuestion;
   candidateAnswer: string;
+  clarifications?: ExchangeClarification[];
   audioDurationSeconds?: number;
   timestamp: string;
   evaluation?: QuestionEvaluation;
@@ -79,6 +93,11 @@ export interface InterviewSession {
   currentQuestionIndex: number;
   totalQuestions: number;
   exchanges: InterviewExchange[];
+  wrapUpDialogues?: WrapUpDialogue[];
+  activeClarification?: {
+    interviewerReply: string;
+    updatedQuestion: string;
+  };
   overallScore?: number; // 0 to 100
   hiringVerdict?: "Strong Hire" | "Hire" | "Leaning Hire" | "Leaning No Hire" | "No Hire";
   executiveSummary?: string;

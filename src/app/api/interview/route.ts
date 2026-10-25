@@ -11,6 +11,7 @@ import {
   generateFirstQuestionAI,
   generateAdaptiveNextQuestionAI,
   evaluateInterviewSessionAI,
+  handleCandidateInteractionAI,
 } from "@/services/ai/interview";
 import { InterviewSession, InterviewTarget } from "@/types/interview";
 
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ========================================================================
-    // ACTION: SUBMIT ANSWER & GET NEXT QUESTION
+    // ACTION: SUBMIT ANSWER OR ASK QUESTION / CLARIFICATION
     // ========================================================================
     if (action === "next") {
       const { sessionId, candidateAnswer, audioDurationSeconds } = body;
@@ -113,12 +114,75 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Session not found" }, { status: 404 });
       }
 
-      // Record answer to current question
       const currentIdx = session.exchanges.length - 1;
+
+      // 1. Check if candidate is asking a clarification question or a wrap-up question
+      const interaction = await handleCandidateInteractionAI(
+        session,
+        candidateAnswer || "",
+        profile,
+        memories
+      );
+
+      // Handle Clarification on current question
+      if (interaction.type === "clarification") {
+        if (!session.exchanges[currentIdx].clarifications) {
+          session.exchanges[currentIdx].clarifications = [];
+        }
+        session.exchanges[currentIdx].clarifications.push({
+          candidateQuery: candidateAnswer,
+          interviewerReply: interaction.interviewerReply,
+          updatedQuestion: interaction.updatedQuestion,
+          timestamp: new Date().toISOString(),
+        });
+
+        // Update current question with the clarified text
+        session.exchanges[currentIdx].question.questionText = interaction.updatedQuestion;
+        session.activeClarification = {
+          interviewerReply: interaction.interviewerReply,
+          updatedQuestion: interaction.updatedQuestion,
+        };
+
+        await saveInterviewSession(session);
+        return NextResponse.json({
+          session,
+          isClarification: true,
+          interviewerReply: interaction.interviewerReply,
+          updatedQuestion: interaction.updatedQuestion,
+          speechText: interaction.speechText,
+        });
+      }
+
+      // Handle Candidate Asking Interviewer a Question during Wrap-up
+      if (interaction.type === "wrap_up_dialogue") {
+        if (!session.wrapUpDialogues) {
+          session.wrapUpDialogues = [];
+        }
+        session.wrapUpDialogues.push({
+          candidateQuestion: candidateAnswer,
+          interviewerAnswer: interaction.interviewerAnswer,
+          timestamp: new Date().toISOString(),
+        });
+
+        session.exchanges[currentIdx].candidateAnswer = candidateAnswer;
+        session.activeClarification = undefined;
+
+        await saveInterviewSession(session);
+        return NextResponse.json({
+          session,
+          isWrapUpDialogue: true,
+          interviewerAnswer: interaction.interviewerAnswer,
+          hasMoreQuestionsPrompt: interaction.hasMoreQuestionsPrompt,
+          speechText: interaction.speechText,
+        });
+      }
+
+      // 2. Normal Candidate Answer to the Question
       if (currentIdx >= 0) {
-        session.exchanges[currentIdx].candidateAnswer = candidateAnswer || "(Skipped or silent answer)";
+        session.exchanges[currentIdx].candidateAnswer = candidateAnswer || "(Candidate provided a concise reply)";
         session.exchanges[currentIdx].audioDurationSeconds = audioDurationSeconds;
       }
+      session.activeClarification = undefined;
 
       // Check if that was the last question
       if (session.currentQuestionIndex >= session.totalQuestions) {
