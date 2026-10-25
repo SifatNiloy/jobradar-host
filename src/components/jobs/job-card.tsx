@@ -163,10 +163,10 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
           <Link
             href={`/interview?jobId=${job.id}`}
             onClick={(e) => e.stopPropagation()}
-            className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 font-bold transition-all text-xs shadow-sm hover:scale-105"
+            className="px-2.5 py-1.5 rounded-lg bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 flex items-center gap-1.5 font-bold transition-all text-xs shadow-sm hover:scale-105"
             title="Practice Mock Interview for this Job"
           >
-            <Mic className="h-3.5 w-3.5 text-rose-400" />
+            <Mic className="h-3.5 w-3.5 text-teal-400" />
             <span className="hidden sm:inline">Mock Interview</span>
           </Link>
 

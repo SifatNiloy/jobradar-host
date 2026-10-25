@@ -64,7 +64,7 @@ const NAV_ITEMS = [
     href: "/interview",
     icon: Mic,
     badge: "Voice AI",
-    badgeColor: "bg-rose-500/20 text-rose-300 border-rose-500/30"
+    badgeColor: "bg-teal-500/20 text-teal-300 border-teal-500/30"
   }
 ];
 

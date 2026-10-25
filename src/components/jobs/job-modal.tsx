@@ -224,12 +224,25 @@ function JobModalContent({
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              href={`/interview?jobId=${job.id}`}
+              onClick={onClose}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 hover:from-teal-500 hover:via-emerald-500 hover:to-cyan-500 text-white text-xs font-bold transition-all flex items-center gap-2 shadow-md shadow-teal-950/40 hover:scale-105 cursor-pointer border border-emerald-400/25"
+              title="Practice Mock Interview for this Job"
+            >
+              <Mic className="h-4 w-4 text-emerald-200" />
+              <span className="hidden sm:inline">Take Mock Interview</span>
+              <span className="sm:hidden">Interview</span>
+            </Link>
+
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {/* Modal Split Body */}
@@ -318,35 +331,6 @@ function JobModalContent({
                 AI Match Analysis ({aiStatus?.providerName || "AI Engine"})
               </h3>
               <MatchBreakdown match={job.match} />
-            </div>
-
-            {/* Mock Interview Launch Card */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-950/40 via-purple-950/30 to-blue-950/40 border border-rose-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg shadow-rose-950/20">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="p-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                    <Mic className="h-4 w-4 text-rose-400 animate-pulse" />
-                  </span>
-                  <span className="text-xs font-bold text-white uppercase tracking-wider">
-                    AI Mock Interview Simulator
-                  </span>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                    Voice AI
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300">
-                  Practice 10–15 adaptive technical &amp; behavioral questions tailored specifically for this role at {decodeHtmlEntities(job.company)}.
-                </p>
-              </div>
-
-              <Link
-                href={`/interview?jobId=${job.id}`}
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-500 hover:to-indigo-500 text-white text-xs font-bold transition-all flex items-center gap-2 shrink-0 shadow-md shadow-rose-600/20 hover:scale-105"
-              >
-                <span>Practice Interview</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
             </div>
 
             {/* Direct Post Link Banner */}
@@ -465,6 +449,14 @@ function JobModalContent({
 
             {/* Quick Action Suggestion Chips */}
             <div className="p-2.5 px-4 bg-[#0e172e] border-b border-slate-800 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <Link
+                href={`/interview?jobId=${job.id}`}
+                onClick={onClose}
+                className="px-2.5 py-1 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 hover:text-white text-[11px] font-bold border border-teal-500/30 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Mic className="h-3 w-3 text-teal-300" />
+                <span>Take Mock Interview</span>
+              </Link>
               {QUICK_PROMPTS.map((qp, idx) => (
                 <button
                   key={idx}
@@ -572,13 +564,22 @@ function JobModalContent({
             <span>Source: <strong className="text-slate-200">{job.sourceName}</strong></span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap justify-end">
             <button
               onClick={onClose}
               className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors cursor-pointer"
             >
               Close
             </button>
+
+            <Link
+              href={`/interview?jobId=${job.id}`}
+              onClick={onClose}
+              className="flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 hover:from-teal-500 hover:via-emerald-500 hover:to-cyan-500 text-white text-xs sm:text-sm font-bold shadow-md shadow-teal-950/40 transition-all cursor-pointer hover:scale-105 border border-emerald-400/30"
+            >
+              <Mic className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-200" />
+              <span>Take Mock Interview for this Job</span>
+            </Link>
 
             <a
               href={job.sourceUrl}
