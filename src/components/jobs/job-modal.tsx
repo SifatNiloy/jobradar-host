@@ -6,10 +6,11 @@ import { Job, SavedStatus } from "@/types/job";
 import { MatchBreakdown } from "./match-breakdown";
 import { FormattedMessage } from "./formatted-message";
 import { formatSalary, formatRelativeTime, decodeHtmlEntities } from "@/lib/utils";
+import Link from "next/link";
 import { 
   X, Building2, MapPin, ExternalLink, Globe, 
   CheckCircle2, Link2, Bot, Send, Sparkles, Copy, Check,
-  RefreshCw, Clock
+  RefreshCw, Clock, Mic
 } from "lucide-react";
 
 interface JobModalProps {
@@ -317,6 +318,35 @@ function JobModalContent({
                 AI Match Analysis ({aiStatus?.providerName || "AI Engine"})
               </h3>
               <MatchBreakdown match={job.match} />
+            </div>
+
+            {/* Mock Interview Launch Card */}
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-950/40 via-purple-950/30 to-blue-950/40 border border-rose-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg shadow-rose-950/20">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="p-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                    <Mic className="h-4 w-4 text-rose-400 animate-pulse" />
+                  </span>
+                  <span className="text-xs font-bold text-white uppercase tracking-wider">
+                    AI Mock Interview Simulator
+                  </span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                    Voice AI
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300">
+                  Practice 10–15 adaptive technical &amp; behavioral questions tailored specifically for this role at {decodeHtmlEntities(job.company)}.
+                </p>
+              </div>
+
+              <Link
+                href={`/interview?jobId=${job.id}`}
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-500 hover:to-indigo-500 text-white text-xs font-bold transition-all flex items-center gap-2 shrink-0 shadow-md shadow-rose-600/20 hover:scale-105"
+              >
+                <span>Practice Interview</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
             </div>
 
             {/* Direct Post Link Banner */}

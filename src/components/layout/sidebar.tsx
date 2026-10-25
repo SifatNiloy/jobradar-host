@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Compass, Bookmark, User, Globe, Cpu, Sparkles, Zap, Bot, Brain } from "lucide-react";
+import { Compass, Bookmark, User, Globe, Cpu, Sparkles, Zap, Bot, Brain, Mic } from "lucide-react";
 import { ThemeSwitcher } from "./theme-switcher";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +58,13 @@ const NAV_ITEMS = [
     icon: Sparkles,
     badge: "AI Chat",
     badgeColor: "bg-gradient-to-r from-blue-500/20 to-purple-500/20 text-purple-300 border-purple-500/30"
+  },
+  {
+    label: "Mock Interview",
+    href: "/interview",
+    icon: Mic,
+    badge: "Voice AI",
+    badgeColor: "bg-rose-500/20 text-rose-300 border-rose-500/30"
   }
 ];
 

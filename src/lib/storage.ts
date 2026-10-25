@@ -4,6 +4,7 @@ import { Job, SavedStatus } from "@/types/job";
 import { UserProfile, DEFAULT_USER_PROFILE } from "@/types/profile";
 import { JobSourceConfig, DEFAULT_JOB_SOURCES } from "@/types/sources";
 import { MemoryItem, MemoryStore, DEFAULT_MEMORY_STORE, MemoryCategory } from "@/types/memory";
+import { InterviewSession } from "@/types/interview";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
@@ -11,6 +12,7 @@ const PROFILE_FILE = path.join(DATA_DIR, "profile.json");
 const SAVED_FILE = path.join(DATA_DIR, "saved.json");
 const SOURCES_FILE = path.join(DATA_DIR, "sources.json");
 const MEMORY_FILE = path.join(DATA_DIR, "memory.json");
+const INTERVIEWS_FILE = path.join(DATA_DIR, "interviews.json");
 
 function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -355,3 +357,50 @@ export async function syncMemoriesFromProfile(): Promise<MemoryStore> {
   await saveMemoryStore(store);
   return store;
 }
+
+// ============================================================================
+// Mock Interview Sessions Storage
+// ============================================================================
+
+export async function getStoredInterviews(): Promise<InterviewSession[]> {
+  ensureDataDir();
+  if (!fs.existsSync(INTERVIEWS_FILE)) {
+    fs.writeFileSync(INTERVIEWS_FILE, JSON.stringify([], null, 2), "utf8");
+    return [];
+  }
+  try {
+    const raw = fs.readFileSync(INTERVIEWS_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveInterviewSession(session: InterviewSession): Promise<InterviewSession> {
+  ensureDataDir();
+  const current = await getStoredInterviews();
+  const idx = current.findIndex((s) => s.id === session.id);
+  if (idx >= 0) {
+    current[idx] = session;
+  } else {
+    current.unshift(session);
+  }
+  fs.writeFileSync(INTERVIEWS_FILE, JSON.stringify(current, null, 2), "utf8");
+  return session;
+}
+
+export async function getInterviewSessionById(id: string): Promise<InterviewSession | null> {
+  const current = await getStoredInterviews();
+  return current.find((s) => s.id === id) || null;
+}
+
+export async function deleteInterviewSession(id: string): Promise<boolean> {
+  ensureDataDir();
+  const current = await getStoredInterviews();
+  const filtered = current.filter((s) => s.id !== id);
+  if (filtered.length === current.length) return false;
+  fs.writeFileSync(INTERVIEWS_FILE, JSON.stringify(filtered, null, 2), "utf8");
+  return true;
+}
+

@@ -1,0 +1,182 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  getStoredInterviews,
+  saveInterviewSession,
+  getInterviewSessionById,
+  deleteInterviewSession,
+  getStoredProfile,
+  getMemoriesForAIContext,
+} from "@/lib/storage";
+import {
+  generateFirstQuestionAI,
+  generateAdaptiveNextQuestionAI,
+  evaluateInterviewSessionAI,
+} from "@/services/ai/interview";
+import { InterviewSession, InterviewTarget } from "@/types/interview";
+
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+
+    if (id) {
+      const session = await getInterviewSessionById(id);
+      if (!session) {
+        return NextResponse.json({ error: "Session not found" }, { status: 404 });
+      }
+      return NextResponse.json({ session });
+    }
+
+    const sessions = await getStoredInterviews();
+    return NextResponse.json({ sessions });
+  } catch (error) {
+    console.error("GET /api/interview error:", error);
+    return NextResponse.json({ error: "Failed to fetch interviews" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json({ error: "Session ID required" }, { status: 400 });
+    }
+
+    const deleted = await deleteInterviewSession(id);
+    return NextResponse.json({ success: deleted });
+  } catch (error) {
+    console.error("DELETE /api/interview error:", error);
+    return NextResponse.json({ error: "Failed to delete interview" }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { action } = body;
+
+    const profile = await getStoredProfile();
+    const memoryContext = await getMemoriesForAIContext();
+    const memories = memoryContext
+      ? memoryContext.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.replace(/^- /, ""))
+      : [];
+
+    // ========================================================================
+    // ACTION: START NEW INTERVIEW
+    // ========================================================================
+    if (action === "start") {
+      const target: InterviewTarget = body.target;
+      if (!target || !target.jobTitle) {
+        return NextResponse.json({ error: "Invalid interview target" }, { status: 400 });
+      }
+
+      const totalQuestions = Math.min(15, Math.max(8, target.totalQuestions || 10));
+      target.totalQuestions = totalQuestions;
+
+      // Generate First Question
+      const firstQuestion = await generateFirstQuestionAI(target, profile, memories);
+
+      const sessionId = `int-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const newSession: InterviewSession = {
+        id: sessionId,
+        createdAt: new Date().toISOString(),
+        target,
+        status: "in_progress",
+        currentQuestionIndex: 1,
+        totalQuestions,
+        exchanges: [
+          {
+            question: firstQuestion,
+            candidateAnswer: "",
+            timestamp: new Date().toISOString(),
+          },
+        ],
+      };
+
+      await saveInterviewSession(newSession);
+      return NextResponse.json({ session: newSession });
+    }
+
+    // ========================================================================
+    // ACTION: SUBMIT ANSWER & GET NEXT QUESTION
+    // ========================================================================
+    if (action === "next") {
+      const { sessionId, candidateAnswer, audioDurationSeconds } = body;
+      if (!sessionId) {
+        return NextResponse.json({ error: "Session ID required" }, { status: 400 });
+      }
+
+      const session = await getInterviewSessionById(sessionId);
+      if (!session) {
+        return NextResponse.json({ error: "Session not found" }, { status: 404 });
+      }
+
+      // Record answer to current question
+      const currentIdx = session.exchanges.length - 1;
+      if (currentIdx >= 0) {
+        session.exchanges[currentIdx].candidateAnswer = candidateAnswer || "(Skipped or silent answer)";
+        session.exchanges[currentIdx].audioDurationSeconds = audioDurationSeconds;
+      }
+
+      // Check if that was the last question
+      if (session.currentQuestionIndex >= session.totalQuestions) {
+        session.status = "evaluating";
+        await saveInterviewSession(session);
+        return NextResponse.json({ session, isFinished: true });
+      }
+
+      // Generate next question adaptively
+      const nextQuestion = await generateAdaptiveNextQuestionAI(
+        session,
+        candidateAnswer || "",
+        profile,
+        memories
+      );
+
+      session.currentQuestionIndex += 1;
+      session.exchanges.push({
+        question: nextQuestion,
+        candidateAnswer: "",
+        timestamp: new Date().toISOString(),
+      });
+
+      await saveInterviewSession(session);
+      return NextResponse.json({ session, isFinished: false });
+    }
+
+    // ========================================================================
+    // ACTION: EVALUATE INTERVIEW SESSION
+    // ========================================================================
+    if (action === "evaluate") {
+      const { sessionId } = body;
+      if (!sessionId) {
+        return NextResponse.json({ error: "Session ID required" }, { status: 400 });
+      }
+
+      const session = await getInterviewSessionById(sessionId);
+      if (!session) {
+        return NextResponse.json({ error: "Session not found" }, { status: 404 });
+      }
+
+      // Run AI evaluation
+      const evaluatedData = await evaluateInterviewSessionAI(session, profile);
+
+      const completedSession: InterviewSession = {
+        ...session,
+        ...evaluatedData,
+        status: "completed",
+        completedAt: new Date().toISOString(),
+      };
+
+      await saveInterviewSession(completedSession);
+      return NextResponse.json({ session: completedSession });
+    }
+
+    return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+  } catch (error) {
+    console.error("POST /api/interview error:", error);
+    return NextResponse.json({ error: "Failed to process interview action" }, { status: 500 });
+  }
+}

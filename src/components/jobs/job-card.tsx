@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Job, SavedStatus } from "@/types/job";
 import { MatchBadge } from "./match-badge";
 import { formatSalary, formatRelativeTime, decodeHtmlEntities, getFreshnessBadge } from "@/lib/utils";
-import { Bookmark, MapPin, Building2, Globe, Check, ChevronRight, DollarSign, Sparkles, Clock } from "lucide-react";
+import { Bookmark, MapPin, Building2, Globe, Check, ChevronRight, DollarSign, Sparkles, Clock, Mic } from "lucide-react";
+import Link from "next/link";
 
 interface JobCardProps {
   job: Job;
@@ -159,6 +160,16 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          <Link
+            href={`/interview?jobId=${job.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 font-bold transition-all text-xs shadow-sm hover:scale-105"
+            title="Practice Mock Interview for this Job"
+          >
+            <Mic className="h-3.5 w-3.5 text-rose-400" />
+            <span className="hidden sm:inline">Mock Interview</span>
+          </Link>
+
           <button
             onClick={handleSaveClick}
             disabled={isSaving}
