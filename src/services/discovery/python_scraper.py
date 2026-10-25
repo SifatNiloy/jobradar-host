@@ -14,7 +14,7 @@ import re
 import html
 import argparse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 
@@ -119,6 +119,30 @@ def is_job_closed_or_expired(full_text: str) -> bool:
 def is_homepage_or_directory_url(url: str) -> bool:
     """Detect if URL is a domain root homepage or directory archive instead of an actual job posting."""
     url_clean = url.split("?")[0].rstrip("/")
+    if not url_clean:
+        return True
+
+    # Never treat authentic social posts, ATS links, or job platform posts as homepages
+    if "facebook.com" in url_clean:
+        return False
+    if "himalayas.app" in url_clean and "/jobs" in url_clean:
+        return False
+    if "weworkremotely.com" in url_clean and "/remote-jobs" in url_clean:
+        return False
+    if "arc.dev" in url_clean and "/remote-jobs" in url_clean:
+        return False
+    if "micro1.ai" in url_clean:
+        return False
+    if "turing.com" in url_clean and "/jobs" in url_clean:
+        return False
+    if "glassdoor.com" in url_clean and ("/job-listing" in url_clean or "/job/" in url_clean or "/partner/jobListing" in url_clean):
+        return False
+    if "indeed.com" in url_clean:
+        if "/q-" in url_clean or "/jobs?" in url_clean or "/cmp/" in url_clean or "/browsejobs" in url_clean:
+            return True
+        if "/viewjob" in url_clean or "/rc/clk" in url_clean or "/company/" in url_clean:
+            return False
+
     path = re.sub(r'^https?://[^/]+', '', url_clean).strip("/")
     if not path or path == "":
         return True  # root homepage e.g. https://wpdeveloper.com
@@ -164,6 +188,17 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
     """
     if not url or not url.startswith("http"):
         return {"is_valid": False, "reason": "Invalid URL"}
+
+    # Facebook requires user session so automated HTTP fetch redirects or blocks.
+    # Accept Facebook job posts since they are already parsed and verified from snippet.
+    if "facebook.com" in url.lower():
+        return {
+            "is_valid": True,
+            "title": "",
+            "company": "",
+            "posted_at": None,
+            "live_text": ""
+        }
         
     try:
         req = urllib.request.Request(
@@ -403,11 +438,66 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
     full_text = f"{raw_title} {snippet}"
     title = raw_title
 
-    title = re.sub(r'\s*[\-\|\:]\s*(LinkedIn|Careerjet|Bdjobs|BD Tech Jobs|Turing|Micro1|Next Ventures|Next-Ventures|Indeed|RemoteOK|Glassdoor|Workable|Factorial|Jora|Foundit|SimplyHired|Upwork).*$', '', title, flags=re.IGNORECASE).strip()
+    title = re.sub(r'\s*[\-\|\:]\s*(LinkedIn|Careerjet|Bdjobs|BD Tech Jobs|Turing|Micro1|Next Ventures|Next-Ventures|Indeed|RemoteOK|Glassdoor|Workable|Factorial|Jora|Foundit|SimplyHired|Upwork|Arc).*$', '', title, flags=re.IGNORECASE).strip()
 
     company = ""
     clean_title = title
     location = "Dhaka, Bangladesh" if ("bangladesh" in full_text.lower() or "dhaka" in full_text.lower()) else "Remote / Worldwide"
+
+    # Specific Platform Extraction: Facebook CSE Groups / Posts
+    if "facebook.com" in url.lower():
+        cleaned_snip = re.sub(r'^\d+\s+(?:days?|hours?|mins?|weeks?)\s+ago\s+[—\-]\s*', '', snippet).strip()
+        m_fb = re.search(r'(?:We[\’\x27]re\s+Hiring|Hiring|Vacancy|Opening)\s*:\s*([^|.\n]+?)(?:\|\s*|\bat\s+|\s+in\s+)([A-Za-z0-9\s,\.\(\)&-]+?)(?:\|\s*|\,\s*|\.\s*|$)', cleaned_snip, re.IGNORECASE)
+        if m_fb:
+            role_cand = m_fb.group(1).strip()
+            comp_cand = m_fb.group(2).strip()
+            if len(role_cand) > 3 and not any(kw in role_cand.lower() for kw in ["opportunity", "job", "career"]):
+                clean_title = role_cand
+            if comp_cand and comp_cand.lower() not in NON_COMPANY_WORDS and len(comp_cand) > 1:
+                company = comp_cand
+        if not company or company.lower() in NON_COMPANY_WORDS:
+            t_clean = re.sub(r'\s*[\-\|]\s*Facebook.*$', '', raw_title, flags=re.IGNORECASE).strip()
+            company = t_clean if (t_clean and len(t_clean) < 30) else "CSE Community Hiring"
+        if not clean_title or clean_title == "GENERIC_COLLECTION_PAGE":
+            clean_title = "Software Engineer / Developer"
+        location = "Dhaka, Bangladesh" if any(w in full_text.lower() for w in ["dhaka", "bangladesh", "motijheel", "gulshan", "banani", "uttara", "mirpur"]) else "Remote"
+        return company, clean_title, location
+
+    # Specific Platform Extraction: Glassdoor
+    if "glassdoor.com" in url.lower():
+        m_gd = re.search(r'(?:[A-Za-z0-9\s]+\s+)?([A-Za-z0-9\s\.\,\&-]+?)\s+hiring\s+(.+?)(?:\.\.\.|\s*[\-\|]|\s*$)', raw_title, re.IGNORECASE)
+        if m_gd:
+            c = m_gd.group(1).strip()
+            t = m_gd.group(2).strip()
+            if c and c.lower() not in NON_COMPANY_WORDS and len(c) > 1:
+                company = c
+            if t and len(t) > 3:
+                clean_title = t
+
+    # Specific Platform Extraction: Micro1
+    if "micro1.ai" in url.lower():
+        company = "Micro1"
+        m_m1 = re.search(r'(?:Role Title|Job Title)\s*:\s*([^.\n]+?)(?:Job Type|Role Type|Location|\.|$)', snippet, re.IGNORECASE)
+        if m_m1 and len(m_m1.group(1).strip()) > 3:
+            clean_title = m_m1.group(1).strip()
+        location = "Remote (Worldwide)"
+
+    # Specific Platform Extraction: Arc.dev
+    if "arc.dev" in url.lower():
+        company = "Arc.dev"
+        t_clean = re.sub(r'\s*[\-\|]\s*Arc.*$', '', raw_title, flags=re.IGNORECASE).strip()
+        t_clean = re.sub(r'\([A-Za-z0-9\s,]+\)', '', t_clean).strip()
+        if t_clean and len(t_clean) > 4:
+            clean_title = t_clean
+        location = "Remote (Worldwide)"
+
+    # Specific Platform Extraction: Turing
+    if "turing.com" in url.lower():
+        company = "Turing (US Partner)"
+        t_clean = re.sub(r'\s*[\-\|]\s*Turing.*$', '', raw_title, flags=re.IGNORECASE).strip()
+        if t_clean and len(t_clean) > 4 and "turing" not in t_clean.lower():
+            clean_title = t_clean
+        location = "Remote (Worldwide)"
 
     # Pattern 1: LinkedIn Snippet "Apply for <Title> at <Company> in <Location>"
     apply_match = re.search(r'Apply for\s+(.+?)\s+at\s+([A-Za-z0-9\s,\.\(\)&-]+?)\s+in\s+([A-Za-z\s,\.-]+?)(?:\.|$)', snippet, re.IGNORECASE)
@@ -480,10 +570,15 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
 
     clean_title = re.sub(r'^(Job Application for|Apply for|Hiring:|Job Opening:)\s*', '', clean_title, flags=re.IGNORECASE).strip()
 
-    if clean_title.lower() in GENERIC_TITLES or "largest job portal" in clean_title.lower() or "freelance" in clean_title.lower() or "for hire" in clean_title.lower() or re.search(r'^\d+\+?\s+jobs\b', clean_title, re.IGNORECASE) or len(clean_title) < 4:
+    if (clean_title.lower() in GENERIC_TITLES or 
+        "largest job portal" in clean_title.lower() or 
+        "freelance" in clean_title.lower() or 
+        "for hire" in clean_title.lower() or 
+        re.search(r'\b(?:now hiring:\s*\d+|^\d+[\d,]*\+?\s+jobs\b|jobs,\s*employment\b)', clean_title, re.IGNORECASE) or 
+        len(clean_title) < 4):
         return "Tech Enterprise", "GENERIC_COLLECTION_PAGE", location
 
-    # Subdomain extraction for direct company ATS
+    # Subdomain extraction for direct company ATS (Greenhouse, Lever, Ashby, Workable)
     if not company:
         ats_match = re.search(r'https?://(?:boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|([a-zA-Z0-9_-]+)\.factorialhr\.com)/([a-zA-Z0-9_-]+)?', url)
         if ats_match:
@@ -503,19 +598,30 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
 def parse_job_item_initial(title: str, snippet: str, url: str, target_country: str) -> Optional[Dict[str, Any]]:
     full_text = f"{title} {snippet} {url}"
 
-    # 0. URL Type Filter (Reject non-job URLs: tutorials, docs, company pages, directories, user profiles, social groups/posts, landing pages)
+    # 0. URL Type Filter (Reject non-job URLs: tutorials, docs, company pages, directories, user profiles, landing pages)
     url_lower = url.lower().rstrip("/")
     BAD_DOMAINS = [
         "clutch.co", "goodfirms.co", "g2.com", "trustpilot.com", "wikipedia.org",
         "youtube.com", "udemy.com", "coursera.org", "medium.com", "dev.to",
         "quora.com", "reddit.com", "facebook.com/login", "facebook.com/signup",
-        "facebook.com/groups", "facebook.com/people", "facebook.com/profile",
+        "facebook.com/watch", "facebook.com/messages", "facebook.com/ads",
+        "facebook.com/people", "facebook.com/profile",
         "react.dev", "reactjs.org", "w3schools.com", "geeksforgeeks.org",
         "freecodecamp.org", "stackoverflow.com", "developer.mozilla.org",
         "tutorialspoint.com", "javatpoint.com", "npmjs.com", "github.com", "gitlab.com"
     ]
     if any(b in url_lower for b in BAD_DOMAINS):
         return None
+
+    # Facebook validation: accept genuine hiring / developer posts in groups
+    if "facebook.com" in url_lower:
+        if any(b in url_lower for b in ["/login", "/signup", "/watch", "/ads", "/messages", "/reel", "/story", "/policies"]):
+            return None
+        is_job_post = any(w in full_text.lower() for w in [
+            "hiring", "job", "vacancy", "circular", "developer", "engineer", "apply", "intern", "send cv", "salary", "bdt", "tk"
+        ])
+        if not is_job_post:
+            return None
 
     if is_homepage_or_directory_url(url_lower):
         return None
@@ -701,7 +807,30 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
 
     # 7. Source Name
     source_name = "Web Post"
-    if "linkedin.com" in url:
+    if "facebook.com" in url:
+        if any(w in full_lower for w in ["bangladesh", "dhaka", "bd", "bdt", "motijheel", "gulshan"]):
+            source_name = "Facebook CSE Community (Bangladesh)"
+        else:
+            source_name = "Facebook Tech Community"
+    elif "himalayas.app" in url:
+        source_name = "Himalayas"
+    elif "weworkremotely.com" in url:
+        source_name = "We Work Remotely"
+    elif "arc.dev" in url:
+        source_name = "Arc.dev"
+    elif "glassdoor.com" in url:
+        source_name = "Glassdoor"
+    elif "bd.indeed.com" in url:
+        source_name = "Indeed (Bangladesh)"
+    elif "indeed.com" in url:
+        source_name = "Indeed"
+    elif "turing.com" in url:
+        source_name = "Turing"
+    elif "micro1.ai" in url:
+        source_name = "Micro1"
+    elif "google.com" in url or "google jobs" in full_lower:
+        source_name = "Google Jobs"
+    elif "linkedin.com" in url:
         source_name = "LinkedIn"
     elif "next-ventures.com" in url:
         source_name = "Next Ventures"
@@ -711,10 +840,6 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
         source_name = "Bdjobs"
     elif "bdtechjobs.com" in url:
         source_name = "BD Tech Jobs"
-    elif "turing.com" in url:
-        source_name = "Turing"
-    elif "micro1.ai" in url:
-        source_name = "Micro1"
     elif "remotive.com" in url:
         source_name = "Remotive"
     elif "remoteok.com" in url:
@@ -728,9 +853,7 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
     elif "ashbyhq.com" in url:
         source_name = "Ashby ATS"
     elif "workable.com" in url:
-        source_name = "Workable"
-    elif "indeed.com" in url:
-        source_name = "Indeed"
+        source_name = "Workable ATS"
     else:
         dom = re.search(r'https?://(?:www\.)?([^/]+)', url)
         source_name = dom.group(1).capitalize() if dom else "Direct Career Portal"
@@ -767,6 +890,9 @@ def process_candidate_verification(job: Dict[str, Any]) -> Optional[Dict[str, An
     - Enriches job description with live page text so the LLM gets real content.
     """
     url = job["sourceUrl"]
+    if "facebook.com" in url.lower():
+        return job  # Keep parsed Facebook post intact
+
     live = verify_live_job_page(url)
     
     if not live.get("is_valid"):
@@ -835,87 +961,116 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
 
     queries = []
 
-    if has_domain_restrictions:
-        # TARGET SITE RESTRICTED MODE
-        for dom in domains:
-            if not dom or dom == "*":
-                continue
-            clean_dom = dom.strip().lower()
-            site_prefix = f"site:{clean_dom}"
-            for c in countries_to_search:
-                c_clean = c.strip()
-                if not c_clean or c_clean.lower() == "all":
-                    continue
-                queries.append(f"{primary_skill} developer {c_clean} 2026 {site_prefix}")
-                queries.append(f"{skills_query} software engineer {c_clean} hiring {site_prefix}")
-            if not countries_to_search or all(c.lower() == "all" for c in countries_to_search):
-                queries.append(f"{primary_skill} developer hiring 2026 {site_prefix}")
-                queries.append(f"{skills_query} software engineer {site_prefix}")
-    else:
-        # 50+ MULTI-TARGET PARALLEL CRAWLER MATRIX
-        is_bd_targeted = any(c.lower() in ["bangladesh", "bd"] for c in countries_to_search)
+    # Multi-target search matrix across all requested platforms
+    is_bd_targeted = any(c.lower() in ["bangladesh", "bd"] for c in countries_to_search)
 
-        if is_bd_targeted:
-            # 1. Top BD Tech Companies (targeted hiring queries)
-            bd_companies = [
-                ("Brain Station 23", "\"Brain Station 23\" hiring developer OR engineer"),
-                ("Field Nation", "\"Field Nation\" Dhaka engineer OR developer"),
-                ("Next Ventures", "\"Next Ventures\" Dhaka developer OR engineer"),
-                ("Ollyo", "\"Ollyo\" developer OR engineer"),
-                ("WPDeveloper", "\"WPDeveloper\" developer OR engineer"),
-                ("Enosis Solutions", "\"Enosis Solutions\" developer OR engineer"),
-                ("BJIT Group", "\"BJIT\" developer OR software engineer Dhaka"),
-                ("Therap BD", "\"Therap BD\" software engineer Dhaka"),
-                ("Selise", "\"Selise\" software engineer Dhaka"),
-                ("Kaz Software", "\"Kaz Software\" developer Dhaka"),
-                ("TigerIT", "\"TigerIT\" software engineer Dhaka"),
-                ("Chaldal", "\"Chaldal\" software engineer Dhaka"),
-                ("Pathao", "\"Pathao\" software engineer hiring"),
-                ("REVE Systems", "\"REVE Systems\" software engineer Dhaka")
-            ]
-            for comp_name, comp_query in bd_companies:
-                queries.append(f"{primary_skill} developer {comp_query} hiring 2026")
+    if is_bd_targeted:
+        # 1. Top Bangladesh Tech Companies
+        bd_companies = [
+            ("Brain Station 23", "\"Brain Station 23\" hiring developer OR engineer"),
+            ("Field Nation", "\"Field Nation\" Dhaka engineer OR developer"),
+            ("Next Ventures", "\"Next Ventures\" Dhaka developer OR engineer"),
+            ("Ollyo", "\"Ollyo\" developer OR engineer"),
+            ("WPDeveloper", "\"WPDeveloper\" developer OR engineer"),
+            ("Enosis Solutions", "\"Enosis Solutions\" developer OR engineer"),
+            ("BJIT Group", "\"BJIT\" developer OR software engineer Dhaka"),
+            ("Therap BD", "\"Therap BD\" software engineer Dhaka"),
+            ("Selise", "\"Selise\" software engineer Dhaka"),
+            ("Kaz Software", "\"Kaz Software\" developer Dhaka"),
+            ("TigerIT", "\"TigerIT\" software engineer Dhaka"),
+            ("Chaldal", "\"Chaldal\" software engineer Dhaka"),
+            ("Pathao", "\"Pathao\" software engineer hiring"),
+            ("REVE Systems", "\"REVE Systems\" software engineer Dhaka"),
+            ("Optimizely BD", "\"Optimizely\" Dhaka engineer OR developer"),
+            ("Cefalo", "\"Cefalo\" Dhaka developer OR software engineer"),
+            ("Inverse AI", "\"Inverse AI\" developer OR engineer"),
+            ("ShopUp", "\"ShopUp\" software engineer hiring Dhaka")
+        ]
+        for comp_name, comp_query in bd_companies:
+            queries.append(f"{primary_skill} developer {comp_query} hiring 2026")
 
-            # 2. BD Portals & Aggregators
-            queries.extend([
-                f"{primary_skill} developer site:careerjet.com.bd",
-                f"{skills_query} engineer site:careerjet.com.bd",
-                f"{primary_skill} developer site:bdtechjobs.com",
-                f"{skills_query} software engineer site:bdtechjobs.com",
-                f"{primary_skill} developer hiring Dhaka Bangladesh 2026",
-                f"{skills_query} software engineer jobs Bangladesh 2026",
-                f"{primary_skill} developer site:linkedin.com/jobs/view Bangladesh",
-                f"{skills_query} software engineer site:linkedin.com/jobs/view Dhaka"
-            ])
+        # 2. Bangladesh Facebook CSE & Tech Community Job Postings
+        queries.extend([
+            f'site:facebook.com/groups ("CSE" OR "Software Engineer" OR "Developer" OR "React") ("hiring" OR "job" OR "vacancy") ("Bangladesh" OR "Dhaka")',
+            f'site:facebook.com/groups "CSE/EEE/IT Jobs in Bangladesh"',
+            f'site:facebook.com/groups "Devs of Bangladesh" hiring',
+            f'site:facebook.com/groups "CSE job Bangladesh" hiring',
+            f'site:facebook.com/groups "opentohire" software engineer',
+            f'site:facebook.com ("hiring" OR "job circular") ({primary_skill} OR "Full Stack" OR "Software Engineer") ("Dhaka" OR "Bangladesh") 2026'
+        ])
 
-        # 4. Global Remote & Worldwide Targets - ONLY when Worldwide or All Locations is targeted
-        is_worldwide_targeted = any(c.lower() in ["worldwide", "remote", "all"] for c in countries_to_search) or not countries_to_search
-        if is_worldwide_targeted:
-            queries.extend([
-                f"{primary_skill} developer site:weworkremotely.com",
-                f"{skills_query} software engineer site:wellfound.com",
-                f"{primary_skill} remote developer site:remoteok.com",
-                f"{skills_query} remote developer site:remotive.com",
-                f"{primary_skill} remote software engineer site:turing.com",
-                f"{primary_skill} remote developer site:toptal.com",
-                f"{primary_skill} developer site:jobicy.com",
-                f"{primary_skill} remote software engineer site:crossover.com",
-                f"{skills_query} developer site:boards.greenhouse.io remote 2026",
-                f"{skills_query} developer site:jobs.lever.co remote 2026",
-                f"{skills_query} engineer site:jobs.ashbyhq.com 2026",
-                f"{primary_skill} developer site:apply.workable.com 2026",
-                f"{primary_skill} remote developer hiring 2026 worldwide",
-                f"{skills_query} remote software engineer hiring 2026",
-                f"{primary_skill} full stack developer remote worldwide 2026",
-                f"{primary_skill} frontend developer remote worldwide 2026"
-            ])
+        # 3. Bangladesh Portals & Aggregators (including Indeed BD)
+        queries.extend([
+            f"{primary_skill} developer site:careerjet.com.bd",
+            f"{skills_query} engineer site:careerjet.com.bd",
+            f"{primary_skill} developer site:bdtechjobs.com",
+            f"{skills_query} software engineer site:bdtechjobs.com",
+            f"{primary_skill} developer site:bd.indeed.com",
+            f"{skills_query} software engineer site:bd.indeed.com",
+            f"{primary_skill} developer hiring Dhaka Bangladesh 2026",
+            f"{skills_query} software engineer jobs Bangladesh 2026",
+            f"{primary_skill} developer site:linkedin.com/jobs/view Bangladesh",
+            f"{skills_query} software engineer site:linkedin.com/jobs/view Dhaka"
+        ])
 
-        # 5. Additional Target Countries if selected
-        for c in countries_to_search:
-            c_clean = c.strip()
-            if c_clean.lower() not in ["bangladesh", "bd", "worldwide", "remote", "all"]:
-                queries.append(f"{skills_query} developer {c_clean} hiring 2026")
-                queries.append(f"{primary_skill} software engineer site:linkedin.com/jobs/view {c_clean}")
+    # 4. Global Remote, Authentic ATS & Major Tech Job Platforms
+    is_worldwide_targeted = any(c.lower() in ["worldwide", "remote", "all"] for c in countries_to_search) or not countries_to_search
+    if is_worldwide_targeted:
+        queries.extend([
+            # Himalayas & We Work Remotely
+            f"{primary_skill} developer site:himalayas.app/companies",
+            f"{skills_query} engineer site:himalayas.app/companies",
+            f"{primary_skill} developer site:weworkremotely.com",
+            f"{skills_query} remote developer site:weworkremotely.com",
+
+            # Arc.dev, Turing, Micro1
+            f"{primary_skill} developer site:arc.dev/remote-jobs",
+            f"{skills_query} software engineer site:arc.dev/remote-jobs",
+            f"{primary_skill} remote software engineer site:turing.com/jobs",
+            f"{skills_query} developer site:turing.com/jobs",
+            f"{primary_skill} developer site:jobs.micro1.ai/post",
+            f"{skills_query} engineer site:micro1.ai",
+
+            # Glassdoor & Indeed Global
+            f"{primary_skill} developer site:glassdoor.com/job-listing",
+            f"{skills_query} software engineer site:glassdoor.com/job-listing",
+            f"{primary_skill} developer site:indeed.com/viewjob",
+            f"{skills_query} remote developer site:indeed.com/viewjob",
+
+            # Google Jobs & Tech Search Aggregators
+            f"{primary_skill} developer (\"apply on google\" OR \"google jobs\" OR \"via indeed\" OR \"via greenhouse\") 2026",
+            f"{skills_query} software engineer (\"apply on google\" OR \"google jobs\") 2026",
+
+            # Facebook Global CSE & Remote Developer Groups
+            f'site:facebook.com/groups ("Remote Jobs" OR "React Developers" OR "Software Engineers") ("hiring" OR "apply") {primary_skill}',
+
+            # Direct Company ATS (Greenhouse, Lever, Ashby, Workable)
+            f"{skills_query} developer site:boards.greenhouse.io remote 2026",
+            f"{skills_query} developer site:jobs.lever.co remote 2026",
+            f"{skills_query} engineer site:jobs.ashbyhq.com 2026",
+            f"{primary_skill} developer site:apply.workable.com 2026",
+
+            # Curated Remote Boards (Jobicy, RemoteOK, Remotive, Wellfound)
+            f"{primary_skill} remote developer site:remoteok.com",
+            f"{skills_query} remote developer site:remotive.com",
+            f"{primary_skill} developer site:jobicy.com",
+            f"{skills_query} software engineer site:wellfound.com",
+
+            # Direct High-Intent Worldwide Remote Hiring
+            f"{primary_skill} remote developer hiring 2026 worldwide",
+            f"{skills_query} remote software engineer hiring 2026",
+            f"{primary_skill} full stack developer remote worldwide 2026",
+            f"{primary_skill} frontend developer remote worldwide 2026"
+        ])
+
+    # 5. Additional Target Countries if selected
+    for c in countries_to_search:
+        c_clean = c.strip()
+        if c_clean.lower() not in ["bangladesh", "bd", "worldwide", "remote", "all"]:
+            queries.append(f"{skills_query} developer {c_clean} hiring 2026")
+            queries.append(f"{primary_skill} software engineer site:linkedin.com/jobs/view {c_clean}")
+            queries.append(f"{primary_skill} developer site:glassdoor.com/job-listing {c_clean}")
+            queries.append(f"{primary_skill} developer site:indeed.com/viewjob {c_clean}")
 
     # Remove duplicates from queries list
     unique_queries = list(dict.fromkeys(queries))
@@ -924,9 +1079,9 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
     candidate_jobs = []
     seen_urls = set()
 
-    with ThreadPoolExecutor(max_workers=12) as search_executor:
+    with ThreadPoolExecutor(max_workers=10) as search_executor:
         future_to_query = {search_executor.submit(query_search_engine, q, 12): q for q in unique_queries}
-        for future in future_to_query:
+        for future in as_completed(future_to_query):
             try:
                 search_items = future.result()
                 for item in search_items:

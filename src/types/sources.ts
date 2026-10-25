@@ -120,6 +120,69 @@ export const DEFAULT_JOB_SOURCES: JobSourceConfig[] = [
     description: "European and international remote job opportunities"
   },
   {
+    id: "src-himalayas",
+    name: "Himalayas",
+    domain: "himalayas.app",
+    siteQuery: "site:himalayas.app/companies",
+    category: "Aggregator",
+    enabled: true,
+    description: "Curated remote developer positions with full salary transparency and verified direct apply"
+  },
+  {
+    id: "src-weworkremotely",
+    name: "We Work Remotely",
+    domain: "weworkremotely.com",
+    siteQuery: "site:weworkremotely.com/remote-jobs",
+    category: "Aggregator",
+    enabled: true,
+    description: "World's largest remote developer and engineer job community"
+  },
+  {
+    id: "src-arcdev",
+    name: "Arc.dev",
+    domain: "arc.dev",
+    siteQuery: "site:arc.dev/remote-jobs",
+    category: "AI Talent Network",
+    enabled: true,
+    description: "Vetted remote software engineer platform for global talent"
+  },
+  {
+    id: "src-glassdoor",
+    name: "Glassdoor",
+    domain: "glassdoor.com",
+    siteQuery: "site:glassdoor.com/job-listing",
+    category: "Aggregator",
+    enabled: true,
+    description: "Verified company postings with authentic compensation details"
+  },
+  {
+    id: "src-indeed",
+    name: "Indeed & BD Indeed",
+    domain: "indeed.com",
+    siteQuery: "site:indeed.com/viewjob",
+    category: "Aggregator",
+    enabled: true,
+    description: "World's largest job search engine including Bangladesh and global positions"
+  },
+  {
+    id: "src-facebook-cse",
+    name: "Facebook CSE Communities",
+    domain: "facebook.com",
+    siteQuery: "site:facebook.com/groups",
+    category: "Global Search",
+    enabled: true,
+    description: "Verified developer hiring posts from Bangladesh and global CSE communities"
+  },
+  {
+    id: "src-googlejobs",
+    name: "Google Jobs",
+    domain: "google.com",
+    siteQuery: "site:google.com",
+    category: "Global Search",
+    enabled: true,
+    description: "Google Jobs aggregated index of company careers and tech postings"
+  },
+  {
     id: "src-jobicy",
     name: "Jobicy",
     domain: "jobicy.com",

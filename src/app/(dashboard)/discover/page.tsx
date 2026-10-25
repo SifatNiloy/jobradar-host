@@ -16,6 +16,24 @@ import { UserProfile } from "@/types/profile";
 
 // The 150+ platforms being searched — shown live in the scanning UI
 const SEARCH_TARGETS = [
+  // === USER-PRIORITY AUTHENTIC PLATFORMS & PORTALS ===
+  { label: "Himalayas.app", icon: "🏔️" },
+  { label: "We Work Remotely", icon: "🌍" },
+  { label: "Jobicy", icon: "💼" },
+  { label: "Google Jobs", icon: "🔍" },
+  { label: "Glassdoor Jobs", icon: "🪟" },
+  { label: "Indeed & BD Indeed", icon: "🎯" },
+  { label: "Arc.dev Remote", icon: "🌈" },
+  { label: "Turing AI Talent", icon: "🤖" },
+  { label: "Micro1 AI Platform", icon: "🔬" },
+  { label: "Greenhouse ATS", icon: "🏢" },
+  { label: "Lever ATS", icon: "⚙️" },
+  { label: "Ashby ATS", icon: "🎨" },
+  { label: "Workable (SME Careers)", icon: "📋" },
+  { label: "Facebook CSE Job Groups (BD)", icon: "👥" },
+  { label: "Facebook Global CSE Communities", icon: "🌐" },
+  { label: "LinkedIn Jobs", icon: "🔵" },
+
   // === BANGLADESH TOP TECH COMPANIES ===
   { label: "Brain Station 23", icon: "🏢" },
   { label: "BJIT Group", icon: "🔧" },
@@ -454,9 +472,9 @@ export default function DiscoverPage() {
 
   const phaseLabels = [
     "",
-    "Querying 150+ Job Portals, BD Companies & Social Platforms...",
-    "Verifying Live Pages & Extracting Real Data...",
-    "AI Processing & Ranking by Match Score..."
+    "Deep Crawling Himalayas, We Work Remotely, Jobicy, Facebook CSE Groups, Arc.dev, Turing, Micro1, Glassdoor, Indeed & ATS...",
+    "Verifying Authentic Postings & Checking Live Page Status...",
+    "AI Skill Scoring & Profile Matching..."
   ];
 
   return (
@@ -484,7 +502,7 @@ export default function DiscoverPage() {
             Discover Matching Opportunities
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Searches 150+ sources: BD companies, LinkedIn, Facebook Groups, AI/ML boards, ATS platforms, freelance networks, global remote boards & more.
+            Deep search across authentic platforms: Himalayas, We Work Remotely, Jobicy, Google Jobs, Glassdoor, Indeed, Arc.dev, Turing, Micro1, Facebook CSE Groups (BD & Global), Greenhouse, Lever, Ashby, Workable, and top company careers.
           </p>
         </div>
 

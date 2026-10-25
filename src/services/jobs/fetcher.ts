@@ -7,6 +7,8 @@ import { fetchJobicyJobs } from "./sources/jobicy";
 import { fetchRemotiveJobs } from "./sources/remotive";
 import { fetchDDGJobs } from "./sources/ddg_search";
 import { fetchLinkedInJobs } from "./sources/linkedin";
+import { fetchHimalayasJobs } from "./sources/himalayas";
+import { fetchWeWorkRemotelyJobs } from "./sources/weworkremotely";
 import { normalizeDiscoveredJob } from "./normalizer";
 import { deduplicateJobs } from "./deduplicator";
 import { computeJobMatch } from "../ai/scorer";
@@ -107,64 +109,71 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
       skills: userSkills,
       countries,
       titles: profile?.preferredTitles,
-      limit: 30
+      limit: 35
     })
   );
   sourceNames.push("LinkedIn Jobs");
-
-  // 2. DuckDuckGo Search (Scoped to enabled domains or open global web)
-  const ddgDomains = isGlobalWebSearchEnabled ? ["*"] : enabledDomains.filter((d) => d !== "*");
-  if (isGlobalWebSearchEnabled || ddgDomains.length > 0) {
-    promises.push(
-      fetchDDGJobs({
-        skills: userSkills,
-        countries,
-        domains: ddgDomains,
-        limit: 60
-      })
-    );
-    sourceNames.push(isGlobalWebSearchEnabled ? "Open Web Search" : `Targeted Search (${ddgDomains.join(", ")})`);
-  }
 
   const isTargetingWorldwideOrAll = countries.length === 0 || countries.some((c) => ["all", "worldwide", "remote"].includes(c.toLowerCase()));
   const isTargetingGermany = countries.some((c) => c.toLowerCase() === "germany");
   const allowsRemote = isTargetingWorldwideOrAll || profile?.remotePreference !== "onsite" || isGlobalWebSearchEnabled;
 
-  // 3. Remotive API - Direct worldwide remote jobs
-  if (allowsRemote && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remotive.com") || s.name.toLowerCase().includes("remotive")))) {
+  // 2. Himalayas API - 100% authentic remote developer jobs with verified salary & tags
+  if (allowsRemote) {
+    promises.push(fetchHimalayasJobs({ skills: userSkills, limit: 40 }));
+    sourceNames.push("Himalayas");
+  }
+
+  // 3. We Work Remotely - Premier remote programming & developer job community
+  if (allowsRemote) {
+    promises.push(fetchWeWorkRemotelyJobs({ skills: userSkills, limit: 40 }));
+    sourceNames.push("We Work Remotely");
+  }
+
+  // 4. Jobicy API - Curated remote developer jobs matching user skills
+  if (allowsRemote) {
+    promises.push(fetchJobicyJobs({ skills: userSkills, limit: 30 }));
+    sourceNames.push("Jobicy");
+  }
+
+  // 5. Remotive API - Direct worldwide remote jobs
+  if (allowsRemote) {
     promises.push(fetchRemotiveJobs(primarySkill, limit));
     sourceNames.push("Remotive API");
   }
 
-  // 4. RemoteOK API - Direct worldwide remote jobs
-  if (allowsRemote && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("remoteok.com") || s.name.toLowerCase().includes("remoteok")))) {
+  // 6. RemoteOK API - Direct worldwide remote jobs
+  if (allowsRemote) {
     promises.push(fetchRemoteOKJobs(primarySkill, limit));
     sourceNames.push("RemoteOK");
   }
 
-  // 5. Arbeitnow API - When Germany or worldwide is targeted
-  if ((isTargetingWorldwideOrAll || isTargetingGermany) && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("arbeitnow.com") || s.name.toLowerCase().includes("arbeitnow")))) {
+  // 7. Arbeitnow API - When Germany or worldwide is targeted
+  if (isTargetingWorldwideOrAll || isTargetingGermany) {
     promises.push(fetchArbeitnowJobs(query, limit));
     sourceNames.push("Arbeitnow");
   }
 
-  // 6. Jobicy API - Direct worldwide remote jobs
-  if (allowsRemote && (isGlobalWebSearchEnabled || enabledSources.some((s) => s.domain.includes("jobicy.com") || s.name.toLowerCase().includes("jobicy")))) {
-    promises.push(fetchJobicyJobs("dev", limit));
-    sourceNames.push("Jobicy");
-  }
+  // 8. Deep Web & Platform Search Crawler (Facebook CSE Groups, Arc.dev, Turing, Micro1, Glassdoor, Indeed, BD Tech Companies, Company ATS)
+  promises.push(
+    fetchDDGJobs({
+      skills: userSkills,
+      countries,
+      domains: ["*"], // deep multi-platform search across all authentic channels
+      limit: 80
+    })
+  );
+  sourceNames.push("Deep Platform Search");
 
   const results = await Promise.allSettled(promises);
 
   const rawJobs: RawDiscoveredJob[] = [];
   const successfulSources: string[] = [];
-  const sourceBreakdown: Record<string, number> = {};
 
   results.forEach((res, index) => {
     if (res.status === "fulfilled" && res.value && res.value.length > 0) {
       rawJobs.push(...res.value);
       successfulSources.push(sourceNames[index]);
-      sourceBreakdown[sourceNames[index]] = res.value.length;
     }
   });
 
@@ -191,7 +200,8 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
       "checking your browser", "security check", "we work remotely |",
       "developers | toptal", "hire ", "interview questions", "interview: questions",
       "job description template", "openings)", "learning & development",
-      "help me choose", "talent pool", "resume of", "candidate profile"
+      "help me choose", "talent pool", "resume of", "candidate profile",
+      "now hiring:", "jobs, employment", ", employment in", "job openings in"
     ];
     if (JUNK_TITLES.some((b) => titleLower.includes(b))) {
       continue;
@@ -268,10 +278,19 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
     return new Date(b.postedAt || "1970-01-01").getTime() - new Date(a.postedAt || "1970-01-01").getTime();
   });
 
+  // Calculate accurate live breakdown across all verified platforms
+  const sourceBreakdown: Record<string, number> = {};
+  for (const job of finalJobs) {
+    const src = job.sourceName || "Other Verified Platform";
+    sourceBreakdown[src] = (sourceBreakdown[src] || 0) + 1;
+  }
+
+  const allActiveSources = Array.from(new Set([...successfulSources, ...Object.keys(sourceBreakdown)]));
+
   return {
     jobs: finalJobs,
     count: finalJobs.length,
-    sources: successfulSources,
+    sources: allActiveSources,
     sourceBreakdown
   };
 }

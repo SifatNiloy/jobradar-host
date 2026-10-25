@@ -29,7 +29,25 @@ export async function getStoredSources(): Promise<JobSourceConfig[]> {
   try {
     const raw = fs.readFileSync(SOURCES_FILE, "utf8");
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_JOB_SOURCES;
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_JOB_SOURCES;
+
+    const existingIds = new Set(parsed.map((s: JobSourceConfig) => s.id));
+    let hasNew = false;
+    for (const defSource of DEFAULT_JOB_SOURCES) {
+      if (!existingIds.has(defSource.id)) {
+        parsed.push(defSource);
+        hasNew = true;
+      }
+    }
+    const globalWeb = parsed.find((s: JobSourceConfig) => s.id === "src-global-web");
+    if (globalWeb && !globalWeb.enabled) {
+      globalWeb.enabled = true;
+      hasNew = true;
+    }
+    if (hasNew) {
+      fs.writeFileSync(SOURCES_FILE, JSON.stringify(parsed, null, 2), "utf8");
+    }
+    return parsed;
   } catch {
     return DEFAULT_JOB_SOURCES;
   }

@@ -59,13 +59,13 @@ export async function fetchDDGJobs(params: DDGSearchParams = {}): Promise<RawDis
         resolve([]);
       });
 
-      // 40 second timeout guard
+      // 120 second timeout guard for deep, exhaustive multi-platform search
       setTimeout(() => {
         try {
           pythonProcess.kill();
         } catch {}
         resolve([]);
-      }, 40000);
+      }, 120000);
 
     } catch (err) {
       console.error("Error executing DDG search worker:", err);

@@ -507,6 +507,7 @@ export function JobFilters({
               type="button"
               onClick={onSearchLiveJobs}
               disabled={isDiscovering}
+              title="Performs deep multi-platform search across Himalayas, We Work Remotely, Jobicy, Google Jobs, Glassdoor, Indeed, Arc.dev, Turing, Micro1, Facebook CSE Groups, and Company ATS portals"
               className="w-full sm:w-auto flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 text-white text-sm font-bold shadow-lg shadow-blue-500/25 transition-all duration-200 disabled:opacity-60 cursor-pointer border border-blue-400/30 hover:scale-[1.02] active:scale-[0.98]"
             >
               {isDiscovering ? (
@@ -514,7 +515,7 @@ export function JobFilters({
               ) : (
                 <Search className="h-4 w-4 text-blue-200" />
               )}
-              <span>{isDiscovering ? "Scanning 150+ Sources..." : "Search Live Jobs"}</span>
+              <span>{isDiscovering ? "Deep Searching 160+ Platforms..." : "Deep Search Live Jobs"}</span>
             </button>
           )}
         </div>
