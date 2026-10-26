@@ -128,9 +128,9 @@ export function LanguagesManager({ languages, onChange }: LanguagesManagerProps)
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-          {languages.map((item) => (
+          {languages.map((item, idx) => (
             <div
-              key={item.id}
+              key={item.id || `lang-${idx}`}
               className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 hover:border-slate-700 flex items-center justify-between gap-2 transition-all"
             >
               <div className="min-w-0">

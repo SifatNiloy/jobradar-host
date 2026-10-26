@@ -3,6 +3,9 @@ import { getStoredProfile, saveStoredProfile, getStoredJobs, saveStoredJobs } fr
 import { UserResume } from "@/types/profile";
 import { parseResumeToProfileAI, applyExtractedDataToProfile } from "@/services/ai/resume-parser";
 import { computeJobMatch } from "@/services/ai/scorer";
+import { parsePdfBuffer } from "@/lib/pdf-parser";
+
+export const runtime = "nodejs";
 
 const MAX_RESUMES = 5;
 
@@ -41,42 +44,9 @@ export async function POST(req: NextRequest) {
     const lowerName = fileName.toLowerCase();
 
     if (lowerName.endsWith(".pdf") || file.type === "application/pdf") {
-      try {
-        const pdfModule = await import("pdf-parse");
-        if (typeof (pdfModule as any).PDFParse === "function") {
-          const parser: any = new (pdfModule as any).PDFParse({ data: buffer });
-          if (typeof parser.load === "function") {
-            await parser.load();
-          }
-          const parsed = await parser.getText();
-          if (typeof parsed === "string") {
-            extractedText = parsed;
-          } else if (parsed && typeof parsed.text === "string") {
-            extractedText = parsed.text;
-          } else if (parsed && Array.isArray(parsed.pages)) {
-            extractedText = parsed.pages.map((p: any) => p.text || "").join("\n");
-            pageCount = parsed.pages.length;
-          }
-          if (typeof parser.destroy === "function") {
-            await parser.destroy();
-          }
-        } else if (typeof (pdfModule as any).default === "function") {
-          const data = await (pdfModule as any).default(buffer);
-          extractedText = data.text || "";
-          pageCount = data.numpages || 1;
-        } else if (typeof (pdfModule as any) === "function") {
-          const data = await (pdfModule as any)(buffer);
-          extractedText = data.text || "";
-          pageCount = data.numpages || 1;
-        } else {
-          extractedText = buffer.toString("utf8").replace(/[^\x20-\x7E\n\r\t]/g, " ");
-        }
-      } catch (pdfErr: any) {
-        console.warn("PDF parser fallback:", pdfErr?.message);
-        const rawStr = buffer.toString("binary");
-        const matches = rawStr.match(/[\x20-\x7E\r\n\t]{4,}/g) || [];
-        extractedText = matches.join(" ").slice(0, 50000);
-      }
+      const parsed = await parsePdfBuffer(buffer, fileName);
+      extractedText = parsed.text;
+      pageCount = parsed.pageCount;
     } else {
       extractedText = buffer.toString("utf8");
     }

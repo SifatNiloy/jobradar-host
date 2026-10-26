@@ -143,9 +143,9 @@ export function CertificationsManager({ qualifications, onChange }: Certificatio
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {qualifications.map((item) => (
+          {qualifications.map((item, idx) => (
             <div
-              key={item.id}
+              key={item.id || `qual-${idx}`}
               className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/80 hover:border-slate-700 flex items-start justify-between gap-3 transition-all group"
             >
               <div className="space-y-1 min-w-0">

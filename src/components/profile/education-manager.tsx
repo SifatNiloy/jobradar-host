@@ -187,9 +187,9 @@ export function EducationManager({ education, onChange }: EducationManagerProps)
         </div>
       ) : (
         <div className="space-y-3">
-          {education.map((item) => (
+          {education.map((item, idx) => (
             <div
-              key={item.id}
+              key={item.id || `edu-${idx}`}
               className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 hover:border-slate-700 flex items-start justify-between gap-4 transition-all group"
             >
               <div className="space-y-1 flex-1">

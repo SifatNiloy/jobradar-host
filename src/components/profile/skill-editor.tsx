@@ -40,13 +40,16 @@ export function SkillEditor({ skills, onChange }: SkillEditorProps) {
     setNewSkillName("");
   };
 
-  const handleRemoveSkill = (id: string) => {
-    onChange(skills.filter((s) => s.id !== id));
+  const handleRemoveSkill = (identifier: string, index: number) => {
+    onChange(skills.filter((s, idx) => (s.id ? s.id !== identifier : idx !== index)));
   };
 
-  const handleConfidenceChange = (id: string, confidence: number) => {
+  const handleConfidenceChange = (identifier: string, confidence: number, index: number) => {
     onChange(
-      skills.map((s) => (s.id === id ? { ...s, confidence } : s))
+      skills.map((s, idx) => {
+        const matches = s.id ? s.id === identifier : idx === index;
+        return matches ? { ...s, confidence } : s;
+      })
     );
   };
 
@@ -134,7 +137,8 @@ export function SkillEditor({ skills, onChange }: SkillEditorProps) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {skills.map((skill) => {
+          {skills.map((skill, idx) => {
+            const skillKey = skill.id || `sk-${skill.name || "item"}-${idx}`;
             const confColor =
               skill.confidence >= 8
                 ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
@@ -144,7 +148,7 @@ export function SkillEditor({ skills, onChange }: SkillEditorProps) {
 
             return (
               <div
-                key={skill.id}
+                key={skillKey}
                 className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-4 shadow-sm"
               >
                 <div className="flex-1">
@@ -160,13 +164,14 @@ export function SkillEditor({ skills, onChange }: SkillEditorProps) {
                     min="1"
                     max="10"
                     value={skill.confidence}
-                    onChange={(e) => handleConfidenceChange(skill.id, Number(e.target.value))}
+                    onChange={(e) => handleConfidenceChange(skill.id || skill.name, Number(e.target.value), idx)}
                     className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
                   />
                 </div>
 
                 <button
-                  onClick={() => handleRemoveSkill(skill.id)}
+                  type="button"
+                  onClick={() => handleRemoveSkill(skill.id || skill.name, idx)}
                   className="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                   title="Remove skill"
                 >

@@ -96,6 +96,14 @@ export async function getStoredProfile(): Promise<UserProfile> {
       parsed.resume = parsed.resumes[0];
     }
 
+    // Ensure all skills have guaranteed unique IDs
+    if (Array.isArray(parsed.skills)) {
+      parsed.skills = parsed.skills.map((s, idx) => ({
+        ...s,
+        id: s.id || `sk-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
+      }));
+    }
+
     return parsed;
   } catch {
     return DEFAULT_USER_PROFILE;

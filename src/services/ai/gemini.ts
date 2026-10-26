@@ -162,6 +162,69 @@ export async function generateWithGemini(options: GeminiGenerateOptions): Promis
   return result?.text || null;
 }
 
+export interface GeminiMultimodalPart {
+  inlineData?: {
+    mimeType: string;
+    data: string; // base64
+  };
+  text?: string;
+}
+
+export async function generateWithGeminiMultimodal(
+  parts: GeminiMultimodalPart[],
+  options?: { model?: string; maxTokens?: number; temperature?: number; timeoutMs?: number }
+): Promise<string | null> {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) return null;
+
+  const modelsToTry = options?.model
+    ? [options.model, ...CANDIDATE_GEMINI_MODELS.filter((m) => m !== options.model)]
+    : [lastWorkingGeminiModel, ...CANDIDATE_GEMINI_MODELS.filter((m) => m !== lastWorkingGeminiModel)];
+
+  const timeoutMs = options?.timeoutMs || 30000;
+  const contents = [{ parts }];
+
+  for (const model of modelsToTry) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents,
+          generationConfig: {
+            temperature: options?.temperature ?? 0.1,
+            maxOutputTokens: options?.maxTokens ?? 2048,
+          }
+        }),
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text && text.trim().length > 0) {
+          lastWorkingGeminiModel = model;
+          geminiHealthCache = { available: true, model, timestamp: Date.now() };
+          return text.trim();
+        }
+      } else if (res.status === 400) {
+        console.warn(`Gemini API key is invalid or malformed (HTTP 400).`);
+        break;
+      }
+    } catch {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  return null;
+}
+
 export async function generateJobAIAssessment(
   job: {
     title: string;
