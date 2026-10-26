@@ -30,6 +30,24 @@ export const DEFAULT_JOB_SOURCES: JobSourceConfig[] = [
     description: "Global professional network and job board"
   },
   {
+    id: "src-linkedin-posts",
+    name: "LinkedIn Social Feed Posts",
+    domain: "linkedin.com",
+    siteQuery: "site:linkedin.com/posts",
+    category: "Aggregator",
+    enabled: true,
+    description: "Real-time feed updates, hiring announcements, and recruiter circulars on LinkedIn"
+  },
+  {
+    id: "src-hackernews",
+    name: "Hacker News (YC Founders)",
+    domain: "news.ycombinator.com",
+    siteQuery: "site:news.ycombinator.com",
+    category: "Aggregator",
+    enabled: true,
+    description: "Direct startup founder hiring posts from monthly Ask HN: Who is hiring? threads"
+  },
+  {
     id: "src-nextventures",
     name: "Next Ventures",
     domain: "next-ventures.com",

@@ -380,11 +380,23 @@ export async function GET(req: NextRequest) {
             titleLower.includes("machine learning") ||
             titleLower.includes("artificial intelligence") ||
             titleLower.includes("ai ") ||
+            titleLower.includes("ai engineer") ||
+            titleLower.includes("prompt engineer") ||
+            titleLower.includes("prompt engineering") ||
+            titleLower.includes("forward deployed") ||
+            titleLower.includes("fde") ||
+            titleLower.includes("genai") ||
+            titleLower.includes("generative ai") ||
+            titleLower.includes("nlp") ||
+            titleLower.includes("computer vision") ||
             titleLower.includes("ml ") ||
             titleLower.includes("llm") ||
             titleLower.includes("data science") ||
             titleLower.includes("deep learning") ||
-            reqSkillsLower.some((s) => ["machine learning", "pytorch", "tensorflow", "llm", "ai", "deep learning"].includes(s))
+            reqSkillsLower.some((s) => [
+              "machine learning", "pytorch", "tensorflow", "llm", "ai",
+              "deep learning", "prompt engineering", "forward deployed", "nlp"
+            ].some((target) => s.includes(target)))
           );
         }
 
@@ -392,11 +404,16 @@ export async function GET(req: NextRequest) {
           return (
             titleLower.includes("software engineer") ||
             titleLower.includes("developer") ||
+            titleLower.includes("web developer") ||
             titleLower.includes("full stack") ||
+            titleLower.includes("fullstack") ||
             titleLower.includes("frontend") ||
             titleLower.includes("backend") ||
             titleLower.includes("programmer") ||
-            titleLower.includes("sde")
+            titleLower.includes("sde") ||
+            titleLower.includes("forward deployed") ||
+            titleLower.includes("fde") ||
+            titleLower.includes("solutions engineer")
           );
         }
 

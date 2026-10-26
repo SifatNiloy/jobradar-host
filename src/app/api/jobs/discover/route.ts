@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStoredProfile, saveStoredJobs } from "@/lib/storage";
+import { getStoredProfile, getStoredJobs, saveStoredJobs } from "@/lib/storage";
 import { runJobDiscovery } from "@/services/jobs/fetcher";
+
+// Allow exhaustive background scraping up to 300 seconds (5 minutes) without timeout
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,22 +13,21 @@ export async function POST(req: NextRequest) {
     const countries = Array.isArray(body.countries)
       ? body.countries
       : body.country ? [body.country] : undefined;
-    const limit = Math.max(body.limit || 60, 60); // minimum 60 for full pagination
+    const limit = Math.max(body.limit || 60, 60);
 
     const profile = await getStoredProfile();
-
-    // FRESH DISCOVERY: Clear previous jobs and start from scratch
-    await saveStoredJobs([]);
+    // PERMANENT LOCAL LAKE: Always preserve all previously found jobs; never wipe anything
+    const existingJobs = await getStoredJobs();
 
     const discovery = await runJobDiscovery({
       query,
       countries,
       limitPerSource: limit,
-      existingJobs: [], // Fresh real-time search from internet, no stale cache
+      existingJobs, // Merges and accumulates with airtight deduplication
       profile
     });
 
-    // Overwrite entire stored job list with fresh results
+    // Save the merged, accumulated, deduplicated job lake
     await saveStoredJobs(discovery.jobs);
 
     return NextResponse.json({

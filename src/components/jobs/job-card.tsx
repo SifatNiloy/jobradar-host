@@ -35,7 +35,7 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
   return (
     <div
       onClick={() => onSelectJob(job)}
-      className="group relative p-5 rounded-2xl border border-slate-800 [data-theme=light]:border-slate-200 bg-slate-900 [data-theme=light]:bg-white hover:border-slate-700 [data-theme=light]:hover:border-blue-400/60 transition-all duration-200 cursor-pointer shadow-lg shadow-black/10 [data-theme=light]:shadow-slate-200/50 hover:shadow-blue-500/5 flex flex-col justify-between"
+      className="group relative p-5 rounded-2xl border border-slate-800 [data-theme=light]:border-slate-200 bg-slate-900 [data-theme=light]:bg-white hover:border-slate-700 [data-theme=light]:hover:border-blue-400/60 transition-all duration-200 cursor-pointer shadow-lg shadow-black/10 [data-theme=light]:shadow-slate-200/50 hover:shadow-blue-500/5 flex flex-col justify-between overflow-hidden"
     >
       <div>
         {/* Card Header: Company, Location, Match Badge */}
@@ -146,61 +146,66 @@ export function JobCard({ job, onSelectJob, onToggleSave }: JobCardProps) {
       </div>
 
       {/* Card Footer */}
-      <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
-        <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1 text-slate-400">
+      <div className="pt-3 border-t border-slate-800/80 space-y-2 mt-auto">
+        {/* Row 1: Source & Posted Date Metadata */}
+        <div className="flex items-center justify-between text-[11px] text-slate-400 gap-2">
+          <span className="flex items-center gap-1 font-medium text-slate-300 truncate max-w-[60%]">
+            <Globe className="h-3 w-3 text-blue-400 shrink-0" />
+            <span className="truncate">{job.sourceName}</span>
+          </span>
+          <span className="flex items-center gap-1 text-slate-500 shrink-0">
             <Clock className="h-3 w-3 text-slate-500 shrink-0" />
             <span>{formatRelativeTime(job.postedAt)}</span>
           </span>
-          <span>•</span>
-          <span className="flex items-center gap-1 text-slate-400 font-medium">
-            <Globe className="h-3 w-3 text-blue-400 shrink-0" />
-            {job.sourceName}
-          </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          {job.sourceUrl && (
-            <a
-              href={job.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+        {/* Row 2: Action Buttons */}
+        <div className="flex items-center justify-between gap-1.5 pt-0.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {job.sourceUrl && (
+              <a
+                href={job.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1 shadow-sm shadow-blue-500/25 transition-all hover:scale-[1.03] cursor-pointer shrink-0"
+                title={`Apply directly on ${job.sourceName || "Company Portal"}`}
+              >
+                <span>Apply</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+
+            <Link
+              href={`/interview?jobId=${job.id}`}
               onClick={(e) => e.stopPropagation()}
-              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm shadow-blue-500/25 transition-all hover:scale-105 cursor-pointer"
-              title={`Apply directly on ${job.sourceName || "Company Portal"}`}
+              className="px-2.5 py-1.5 rounded-lg bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 flex items-center gap-1 font-semibold transition-all text-xs shadow-sm hover:scale-[1.03] truncate"
+              title="Practice Mock Interview for this Job"
             >
-              <span>Apply</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
+              <Mic className="h-3.5 w-3.5 text-teal-400 shrink-0" />
+              <span className="truncate hidden sm:inline">Mock Interview</span>
+            </Link>
+          </div>
 
-          <Link
-            href={`/interview?jobId=${job.id}`}
-            onClick={(e) => e.stopPropagation()}
-            className="px-2.5 py-1.5 rounded-lg bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 flex items-center gap-1.5 font-bold transition-all text-xs shadow-sm hover:scale-105"
-            title="Practice Mock Interview for this Job"
-          >
-            <Mic className="h-3.5 w-3.5 text-teal-400" />
-            <span className="hidden sm:inline">Mock Interview</span>
-          </Link>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={handleSaveClick}
+              disabled={isSaving}
+              className={`h-8 w-8 rounded-lg border transition-all cursor-pointer flex items-center justify-center shrink-0 ${
+                isSaved
+                  ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
+                  : "bg-slate-800/80 text-slate-400 border-slate-700 hover:text-slate-200"
+              }`}
+              title={isSaved ? "Saved" : "Save Job"}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-amber-400" : ""}`} />
+            </button>
 
-          <button
-            onClick={handleSaveClick}
-            disabled={isSaving}
-            className={`p-2 rounded-lg border transition-all cursor-pointer ${
-              isSaved
-                ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
-                : "bg-slate-800/80 text-slate-400 border-slate-700 hover:text-slate-200"
-            }`}
-            title={isSaved ? "Saved" : "Save Job"}
-          >
-            <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-amber-400" : ""}`} />
-          </button>
-
-          <span className="p-2 rounded-lg bg-blue-600/10 text-blue-400 hover:bg-blue-600/20 border border-blue-500/20 flex items-center gap-1 font-medium transition-colors">
-            Details
-            <ChevronRight className="h-3 w-3" />
-          </span>
+            <span className="px-2.5 py-1.5 rounded-lg bg-blue-600/10 text-blue-400 hover:bg-blue-600/20 border border-blue-500/20 flex items-center gap-1 text-xs font-semibold transition-colors shrink-0">
+              Details
+              <ChevronRight className="h-3 w-3" />
+            </span>
+          </div>
         </div>
       </div>
     </div>

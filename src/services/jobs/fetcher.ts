@@ -7,6 +7,9 @@ import { fetchJobicyJobs } from "./sources/jobicy";
 import { fetchRemotiveJobs } from "./sources/remotive";
 import { fetchDDGJobs } from "./sources/ddg_search";
 import { fetchLinkedInJobs } from "./sources/linkedin";
+import { fetchLinkedInPostsJobs } from "./sources/linkedin_posts";
+import { fetchDirectATSJobs } from "./sources/ats_direct";
+import { fetchHackerNewsJobs } from "./sources/hackernews";
 import { fetchHimalayasJobs } from "./sources/himalayas";
 import { fetchWeWorkRemotelyJobs } from "./sources/weworkremotely";
 import { normalizeDiscoveredJob } from "./normalizer";
@@ -111,47 +114,73 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   );
   sourceNames.push("LinkedIn Jobs");
 
+  // 2. LinkedIn Feed & Social Posts Scraper (Captures feed updates like ChakriHobe / Masty Tech, tech recruiters)
+  promises.push(
+    fetchLinkedInPostsJobs({
+      skills: userSkills,
+      countries,
+      titles: profile?.preferredTitles,
+      limit: 25
+    })
+  );
+  sourceNames.push("LinkedIn Social Feed Posts");
+
+  // 3. Direct Company ATS Endpoints (Greenhouse & Lever: Palantir FDE, Scale AI, Vercel, Supabase, ElevenLabs)
+  promises.push(
+    fetchDirectATSJobs({
+      skills: userSkills,
+      countries,
+      titles: profile?.preferredTitles,
+      limit: 35
+    })
+  );
+  sourceNames.push("Direct Company ATS (Greenhouse & Lever)");
+
+  // 4. Hacker News "Who is Hiring?" (YC Founders, AI startups, remote engineering leads)
+  promises.push(fetchHackerNewsJobs({ limit: 25 }));
+  sourceNames.push("Hacker News (YC Founders)");
+
   const isTargetingWorldwideOrAll = countries.length === 0 || countries.some((c) => ["all", "worldwide", "remote"].includes(c.toLowerCase()));
   const isTargetingGermany = countries.some((c) => c.toLowerCase() === "germany");
   const allowsRemote = isTargetingWorldwideOrAll || profile?.remotePreference !== "onsite" || isGlobalWebSearchEnabled;
 
-  // 2. Himalayas API - 100% authentic remote developer jobs with verified salary & tags
+  // 5. Himalayas API - 100% authentic remote developer jobs with verified salary & tags
   if (allowsRemote) {
     promises.push(fetchHimalayasJobs({ skills: userSkills, limit: 40 }));
     sourceNames.push("Himalayas");
   }
 
-  // 3. We Work Remotely - Premier remote programming & developer job community
+  // 6. We Work Remotely - Premier remote programming & developer job community
   if (allowsRemote) {
     promises.push(fetchWeWorkRemotelyJobs({ skills: userSkills, limit: 40 }));
     sourceNames.push("We Work Remotely");
   }
 
-  // 4. Jobicy API - Curated remote developer jobs matching user skills
+  // 7. Jobicy API - Curated remote developer jobs matching user skills
   if (allowsRemote) {
     promises.push(fetchJobicyJobs({ skills: userSkills, limit: 30 }));
     sourceNames.push("Jobicy");
   }
 
-  // 5. Remotive API - Direct worldwide remote jobs
+  // 8. Remotive API - Direct worldwide remote jobs
   if (allowsRemote) {
     promises.push(fetchRemotiveJobs(primarySkill, limit));
     sourceNames.push("Remotive API");
   }
 
-  // 6. RemoteOK API - Direct worldwide remote jobs
+  // 9. RemoteOK API - Direct worldwide remote jobs
   if (allowsRemote) {
     promises.push(fetchRemoteOKJobs(primarySkill, limit));
     sourceNames.push("RemoteOK");
   }
 
-  // 7. Arbeitnow API - When Germany or worldwide is targeted
+  // 10. Arbeitnow API - When Germany or worldwide is targeted
   if (isTargetingWorldwideOrAll || isTargetingGermany) {
     promises.push(fetchArbeitnowJobs(query, limit));
     sourceNames.push("Arbeitnow");
   }
 
-  // 8. Deep Web & Platform Search Crawler (Facebook CSE Groups, Arc.dev, Turing, Micro1, Glassdoor, Indeed, BD Tech Companies, Company ATS)
+  // 11. Deep Web & Platform Search Crawler (Facebook CSE Groups, Arc.dev, Turing, Micro1, Glassdoor, Indeed, BD Tech Companies, Company ATS)
   promises.push(
     fetchDDGJobs({
       skills: userSkills,

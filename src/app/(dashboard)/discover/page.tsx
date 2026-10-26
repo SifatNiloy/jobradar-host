@@ -9,7 +9,8 @@ import { JobFilters, GeographicMode, AVAILABLE_COUNTRIES } from "@/components/jo
 import { Pagination } from "@/components/jobs/pagination";
 import {
   Compass, Search, CheckCircle2, Globe, Radar, Target,
-  Loader2, ArrowRight, MapPin, Zap, Code2, FileText
+  Loader2, ArrowRight, MapPin, Zap, Code2, FileText,
+  ChevronLeft, ChevronRight
 } from "lucide-react";
 import Link from "next/link";
 import { UserProfile } from "@/types/profile";
@@ -17,6 +18,9 @@ import { UserProfile } from "@/types/profile";
 // The 150+ platforms being searched — shown live in the scanning UI
 const SEARCH_TARGETS = [
   // === USER-PRIORITY AUTHENTIC PLATFORMS & PORTALS ===
+  { label: "LinkedIn Social Feed Posts (ChakriHobe & Recruiter Updates)", icon: "💬" },
+  { label: "Palantir & Scale AI (FDE & AI Engineers)", icon: "⚡" },
+  { label: "Hacker News Who is Hiring (YC Founders)", icon: "🟧" },
   { label: "Himalayas.app", icon: "🏔️" },
   { label: "We Work Remotely", icon: "🌍" },
   { label: "Jobicy", icon: "💼" },
@@ -230,9 +234,9 @@ export default function DiscoverPage() {
   const queryClient = useQueryClient();
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
-  // Geographic Mode
-  const [geographicMode, setGeographicMode] = useState<GeographicMode>("countries");
-  const [selectedCountries, setSelectedCountries] = useState<string[]>(["bangladesh"]);
+  // Geographic Mode: Default to "all" so user immediately sees all discovered jobs in the lake
+  const [geographicMode, setGeographicMode] = useState<GeographicMode>("all");
+  const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
 
   // Role & Stack Category
   const [category, setCategory] = useState<RoleCategory>("all");
@@ -359,22 +363,33 @@ export default function DiscoverPage() {
     setActiveScanTargets([]);
   };
 
+  const handleResetFilters = () => {
+    setCategory("all");
+    setGeographicMode("all");
+    setSelectedCountries([]);
+    setSearchQuery("");
+    setRemoteType("all");
+    setSeniority("all");
+    setMinMatch(0);
+    setDateRange("all");
+    setSort("newest");
+    setCurrentPage(1);
+  };
+
   const triggerLiveDiscovery = async () => {
-    // A fresh scan replaces the result set and starts completely from scratch
+    // Preserve all existing jobs in view while discovery gathers new tech jobs
     setCurrentPage(1);
     setDateRange("all"); // Reset date range so fresh jobs aren't hidden by a 24h filter
     setDiscoveredCount(null);
     setSourceBreakdown(null);
 
-    // Immediately remove previous jobs from the React Query cache so the UI starts fresh
-    queryClient.setQueriesData({ queryKey: ["jobs"] }, { jobs: [], total: 0, allTotal: 0 });
-
+    // Keep existing jobs visible — do NOT wipe anything from view while scanning
     setIsDiscovering(true);
     setDiscoveryPhase(1);
     startScanAnimation();
 
     const t2 = setTimeout(() => setDiscoveryPhase(2), 5000);
-    const t3 = setTimeout(() => setDiscoveryPhase(3), 12000);
+    const t3 = setTimeout(() => setDiscoveryPhase(3), 15000);
 
     try {
       let targetCountries: string[] = ["Bangladesh"];
@@ -443,18 +458,6 @@ export default function DiscoverPage() {
     }
   };
 
-  const handleResetFilters = () => {
-    setCategory("all");
-    setGeographicMode("all");
-    setSelectedCountries([]);
-    setSearchQuery("");
-    setRemoteType("all");
-    setSeniority("all");
-    setMinMatch(0);
-    setDateRange("all");
-    setSort("newest");
-  };
-
   const currentScopeText =
     geographicMode === "all"
       ? "All Locations"
@@ -478,21 +481,19 @@ export default function DiscoverPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-slate-700/80">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
+          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
             <span className="px-3 py-1 rounded-full bg-blue-500/15 text-blue-400 [data-theme=light]:text-blue-700 border border-blue-400/30 text-xs font-bold flex items-center gap-1.5 shadow-xs">
               <Radar className="h-3.5 w-3.5 text-blue-400 animate-pulse" />
               Live Job Discovery Radar
             </span>
             <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-medium flex items-center gap-1">
               <MapPin className="h-3 w-3 text-emerald-400" />
-              {currentScopeText}
+              {currentScopeText} {total < allTotal ? `(${total} roles)` : ""}
             </span>
-            {discoveredCount !== null && (
-              <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-medium flex items-center gap-1">
-                <CheckCircle2 className="h-3 w-3 text-indigo-400" />
-                {discoveredCount} Fresh Roles Found
-              </span>
-            )}
+            <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-medium flex items-center gap-1">
+              <CheckCircle2 className="h-3 w-3 text-indigo-400" />
+              {discoveredCount ? `+${discoveredCount} Scanned (${allTotal} Total)` : `${allTotal} Active Roles in Database`}
+            </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Discover Matching Opportunities
@@ -532,16 +533,41 @@ export default function DiscoverPage() {
             </div>
           )}
 
-          {/* Stats Badge */}
+          {/* Header Stats Badge */}
           <button
             onClick={handleResetFilters}
-            title={total < allTotal ? "Click to view all discovered jobs without filters" : "Viewing all discovered jobs"}
-            className="px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 hover:border-blue-500/50 text-right shadow-sm transition-all cursor-pointer group"
+            title={total < allTotal ? "Click to view all discovered jobs without filters" : "Viewing all discovered tech jobs"}
+            className="px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 hover:border-blue-500/50 text-right shadow-md transition-all cursor-pointer group shrink-0"
           >
-            <div className="text-[11px] font-semibold text-slate-400 group-hover:text-blue-300 transition-colors">Showing</div>
-            <div className="text-base font-bold text-white leading-none mt-0.5">
-              {total} <span className="text-xs font-normal text-slate-400">/ {allTotal}</span>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-blue-300 transition-colors flex items-center justify-end gap-1.5">
+              {total < allTotal ? (
+                <>
+                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+                  <span>Filtered Matches</span>
+                </>
+              ) : (
+                <>
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  <span>Tech Database</span>
+                </>
+              )}
             </div>
+            <div className="text-lg font-black text-white leading-tight mt-0.5">
+              {total}{" "}
+              <span className="text-xs font-normal text-slate-400">
+                {total < allTotal ? `/ ${allTotal} active` : "verified roles"}
+              </span>
+            </div>
+            {total < allTotal ? (
+              <div className="text-[10px] text-blue-400 font-semibold group-hover:underline mt-0.5 flex items-center justify-end gap-1">
+                <span>View all {allTotal}</span>
+                <ArrowRight className="h-2.5 w-2.5" />
+              </div>
+            ) : (
+              <div className="text-[10px] text-emerald-400/90 font-medium mt-0.5">
+                ✓ Zero duplicates
+              </div>
+            )}
           </button>
         </div>
       </div>
@@ -751,7 +777,86 @@ export default function DiscoverPage() {
         </div>
       ) : !isDiscovering && allFilteredJobs.length > 0 ? (
         /* Jobs Grid + Pagination */
-        <div className="space-y-6 pt-2">
+        <div className="space-y-4 pt-2">
+          {/* Top Results & Page Controls Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 px-5 rounded-2xl bg-slate-900/90 border border-slate-700/80 shadow-md">
+            {/* Left: Visible slice count & page status */}
+            <div className="flex items-center flex-wrap gap-2 text-xs text-slate-300">
+              <span className="font-medium">
+                Showing <strong className="text-white font-bold">{total === 0 ? 0 : startIndex + 1}–{endIndex}</strong> of{" "}
+                <strong className="text-white font-bold">{total}</strong> {total < allTotal ? "matching roles" : "roles"}
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-slate-800 text-[11px] font-mono text-blue-300 border border-slate-700 font-semibold">
+                Page {safeCurrentPage} of {totalPages}
+              </span>
+              {total < allTotal && (
+                <button
+                  onClick={handleResetFilters}
+                  className="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/30 text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <span>Show all {allTotal}</span>
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            {/* Right: Quick Pagination Controls & Per-Page Selector */}
+            <div className="flex items-center gap-3 self-end sm:self-auto">
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => {
+                      setCurrentPage((p) => Math.max(1, p - 1));
+                      window.scrollTo({ top: 300, behavior: "smooth" });
+                    }}
+                    disabled={safeCurrentPage <= 1}
+                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-slate-800 text-slate-300 disabled:text-slate-600 border border-slate-700/60 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-all"
+                    title="Previous Page"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Prev</span>
+                  </button>
+                  <span className="text-xs font-bold text-slate-200 px-1.5 min-w-[3rem] text-center">
+                    {safeCurrentPage} / {totalPages}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setCurrentPage((p) => Math.min(totalPages, p + 1));
+                      window.scrollTo({ top: 300, behavior: "smooth" });
+                    }}
+                    disabled={safeCurrentPage >= totalPages}
+                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-slate-800 text-slate-300 disabled:text-slate-600 border border-slate-700/60 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-all"
+                    title="Next Page"
+                  >
+                    <span className="hidden sm:inline">Next</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* Per Page Selector */}
+              <div className="flex items-center gap-1.5 pl-2 border-l border-slate-800">
+                <span className="text-[11px] text-slate-400 font-medium hidden md:inline">Per page:</span>
+                <div className="flex gap-1">
+                  {[6, 9, 12, 24].map((size) => (
+                    <button
+                      key={size}
+                      onClick={() => { setPageSize(size); setCurrentPage(1); }}
+                      className={`px-2 py-0.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        pageSize === size
+                          ? "bg-blue-600 text-white shadow-sm"
+                          : "bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700/60"
+                      }`}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {paginatedJobs.map((job, jIdx) => (
               <JobCard
@@ -763,7 +868,7 @@ export default function DiscoverPage() {
             ))}
           </div>
 
-          {/* Pagination Controls */}
+          {/* Bottom Pagination Controls */}
           <div className="space-y-4 pt-2">
             {totalPages > 1 && (
               <Pagination
@@ -771,18 +876,20 @@ export default function DiscoverPage() {
                 totalPages={totalPages}
                 onPageChange={(p) => {
                   setCurrentPage(p);
-                  window.scrollTo({ top: 250, behavior: "smooth" });
+                  window.scrollTo({ top: 300, behavior: "smooth" });
                 }}
               />
             )}
 
-            {/* Info bar + page size */}
+            {/* Bottom Info bar + page size */}
             <div className="p-3 px-5 rounded-2xl bg-slate-900/60 border border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 max-w-3xl mx-auto">
               <div className="flex items-center flex-wrap gap-2">
                 <span>
-                  Showing <strong className="text-slate-200">{total === 0 ? 0 : startIndex + 1}</strong> to{" "}
-                  <strong className="text-slate-200">{endIndex}</strong> of{" "}
-                  <strong className="text-slate-200">{total}</strong> matching jobs
+                  Showing <strong className="text-slate-200">{total === 0 ? 0 : startIndex + 1}–{endIndex}</strong> of{" "}
+                  <strong className="text-slate-200">{total}</strong> {total < allTotal ? "matching roles" : "roles"}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-slate-800/80 text-[11px] font-mono text-slate-400 border border-slate-700/60">
+                  Page {safeCurrentPage} of {totalPages}
                 </span>
                 {total < allTotal && (
                   <button

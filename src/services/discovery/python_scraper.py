@@ -967,110 +967,96 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
     if is_bd_targeted:
         # 1. Top Bangladesh Tech Companies
         bd_companies = [
-            ("Brain Station 23", "\"Brain Station 23\" hiring developer OR engineer"),
-            ("Field Nation", "\"Field Nation\" Dhaka engineer OR developer"),
-            ("Next Ventures", "\"Next Ventures\" Dhaka developer OR engineer"),
-            ("Ollyo", "\"Ollyo\" developer OR engineer"),
-            ("WPDeveloper", "\"WPDeveloper\" developer OR engineer"),
-            ("Enosis Solutions", "\"Enosis Solutions\" developer OR engineer"),
-            ("BJIT Group", "\"BJIT\" developer OR software engineer Dhaka"),
-            ("Therap BD", "\"Therap BD\" software engineer Dhaka"),
-            ("Selise", "\"Selise\" software engineer Dhaka"),
-            ("Kaz Software", "\"Kaz Software\" developer Dhaka"),
-            ("TigerIT", "\"TigerIT\" software engineer Dhaka"),
-            ("Chaldal", "\"Chaldal\" software engineer Dhaka"),
-            ("Pathao", "\"Pathao\" software engineer hiring"),
-            ("REVE Systems", "\"REVE Systems\" software engineer Dhaka"),
-            ("Optimizely BD", "\"Optimizely\" Dhaka engineer OR developer"),
-            ("Cefalo", "\"Cefalo\" Dhaka developer OR software engineer"),
-            ("Inverse AI", "\"Inverse AI\" developer OR engineer"),
-            ("ShopUp", "\"ShopUp\" software engineer hiring Dhaka")
+            ("Brain Station 23", "Brain Station 23 hiring developer OR engineer"),
+            ("Field Nation", "Field Nation Dhaka engineer"),
+            ("Next Ventures", "Next Ventures Dhaka developer"),
+            ("Ollyo", "Ollyo developer OR engineer"),
+            ("WPDeveloper", "WPDeveloper developer"),
+            ("Enosis Solutions", "Enosis Solutions software engineer"),
+            ("BJIT Group", "BJIT software engineer Dhaka"),
+            ("Therap BD", "Therap BD software engineer Dhaka"),
+            ("Selise", "Selise software engineer Dhaka"),
+            ("Kaz Software", "Kaz Software developer Dhaka"),
+            ("TigerIT", "TigerIT software engineer Dhaka"),
+            ("Chaldal", "Chaldal software engineer Dhaka"),
+            ("Pathao", "Pathao software engineer Dhaka"),
+            ("REVE Systems", "REVE Systems software engineer Dhaka"),
+            ("Optimizely BD", "Optimizely Dhaka engineer"),
+            ("Cefalo", "Cefalo Dhaka software engineer"),
+            ("Inverse AI", "Inverse AI engineer"),
+            ("ShopUp", "ShopUp software engineer Dhaka")
         ]
         for comp_name, comp_query in bd_companies:
-            queries.append(f"{primary_skill} developer {comp_query} hiring 2026")
+            queries.append(f"{comp_query} 2026")
 
-        # 2. Bangladesh Facebook CSE & Tech Community Job Postings
+        # 2. Bangladesh Facebook CSE & Tech Community Job Postings (Clean, high-yield format)
         queries.extend([
-            f'site:facebook.com/groups ("CSE" OR "Software Engineer" OR "Developer" OR "React") ("hiring" OR "job" OR "vacancy") ("Bangladesh" OR "Dhaka")',
-            f'site:facebook.com/groups "CSE/EEE/IT Jobs in Bangladesh"',
-            f'site:facebook.com/groups "Devs of Bangladesh" hiring',
-            f'site:facebook.com/groups "CSE job Bangladesh" hiring',
-            f'site:facebook.com/groups "opentohire" software engineer',
-            f'site:facebook.com ("hiring" OR "job circular") ({primary_skill} OR "Full Stack" OR "Software Engineer") ("Dhaka" OR "Bangladesh") 2026'
+            'site:facebook.com "Devs of Bangladesh" hiring',
+            'site:facebook.com "CSE/EEE/IT Jobs in Bangladesh"',
+            'site:facebook.com "CSE job Bangladesh" hiring',
+            'site:facebook.com "Full Stack Developer" Dhaka hiring 2026',
+            'site:facebook.com "Software Engineer" Dhaka hiring 2026',
+            'site:facebook.com "AI Engineer" Bangladesh 2026',
+            'site:facebook.com "React" "Laravel" hiring Dhaka'
         ])
 
-        # 3. Bangladesh Portals & Aggregators (including Indeed BD)
+        # 3. Bangladesh Portals & Aggregators (including Indeed BD & Careerjet)
         queries.extend([
-            f"{primary_skill} developer site:careerjet.com.bd",
-            f"{skills_query} engineer site:careerjet.com.bd",
-            f"{primary_skill} developer site:bdtechjobs.com",
-            f"{skills_query} software engineer site:bdtechjobs.com",
-            f"{primary_skill} developer site:bd.indeed.com",
-            f"{skills_query} software engineer site:bd.indeed.com",
-            f"{primary_skill} developer hiring Dhaka Bangladesh 2026",
-            f"{skills_query} software engineer jobs Bangladesh 2026",
-            f"{primary_skill} developer site:linkedin.com/jobs/view Bangladesh",
-            f"{skills_query} software engineer site:linkedin.com/jobs/view Dhaka"
+            "Full Stack Developer site:careerjet.com.bd",
+            "Software Engineer site:careerjet.com.bd",
+            "Backend Developer site:careerjet.com.bd",
+            "Machine Learning site:careerjet.com.bd",
+            "AI Engineer site:careerjet.com.bd",
+            "developer site:bdtechjobs.com",
+            "software engineer site:bd.indeed.com",
+            "Full Stack Developer hiring Dhaka 2026",
+            "Software Engineer jobs Bangladesh 2026",
+            "Forward Deployed Engineer Bangladesh"
         ])
 
-    # 4. Global Remote, Authentic ATS & Major Tech Job Platforms
+    # 4. Global Remote, Authentic ATS & Major Tech Job Platforms across Full Tech Taxonomy
     is_worldwide_targeted = any(c.lower() in ["worldwide", "remote", "all"] for c in countries_to_search) or not countries_to_search
     if is_worldwide_targeted:
         queries.extend([
-            # Himalayas & We Work Remotely
-            f"{primary_skill} developer site:himalayas.app/companies",
-            f"{skills_query} engineer site:himalayas.app/companies",
-            f"{primary_skill} developer site:weworkremotely.com",
-            f"{skills_query} remote developer site:weworkremotely.com",
+            # Modern Next-Gen Roles: FDE, AI, Prompt Eng, ML
+            "Forward Deployed Engineer jobs remote 2026",
+            "AI Engineer remote hiring 2026",
+            "Prompt Engineer remote hiring 2026",
+            "Machine Learning Engineer remote 2026",
+            "site:jobs.lever.co Forward Deployed",
+            "site:jobs.lever.co Prompt Engineer",
+            "site:boards.greenhouse.io AI Engineer",
+            "site:boards.greenhouse.io Forward Deployed",
 
-            # Arc.dev, Turing, Micro1
-            f"{primary_skill} developer site:arc.dev/remote-jobs",
-            f"{skills_query} software engineer site:arc.dev/remote-jobs",
-            f"{primary_skill} remote software engineer site:turing.com/jobs",
-            f"{skills_query} developer site:turing.com/jobs",
-            f"{primary_skill} developer site:jobs.micro1.ai/post",
-            f"{skills_query} engineer site:micro1.ai",
+            # Full Stack & Web
+            "Full Stack Developer remote hiring 2026",
+            "Frontend Engineer remote hiring 2026",
+            "Backend Developer remote hiring 2026",
+            "Web Developer remote hiring 2026",
 
-            # Glassdoor & Indeed Global
-            f"{primary_skill} developer site:glassdoor.com/job-listing",
-            f"{skills_query} software engineer site:glassdoor.com/job-listing",
-            f"{primary_skill} developer site:indeed.com/viewjob",
-            f"{skills_query} remote developer site:indeed.com/viewjob",
+            # Top Remote Curated Portals
+            "Full Stack developer site:himalayas.app",
+            "AI Engineer site:himalayas.app",
+            "software engineer site:weworkremotely.com",
+            "remote developer site:weworkremotely.com",
+            "remote developer site:remoteok.com",
+            "remote developer site:remotive.com",
+            "developer site:jobicy.com",
+            "software engineer site:wellfound.com",
 
-            # Google Jobs & Tech Search Aggregators
-            f"{primary_skill} developer (\"apply on google\" OR \"google jobs\" OR \"via indeed\" OR \"via greenhouse\") 2026",
-            f"{skills_query} software engineer (\"apply on google\" OR \"google jobs\") 2026",
-
-            # Facebook Global CSE & Remote Developer Groups
-            f'site:facebook.com/groups ("Remote Jobs" OR "React Developers" OR "Software Engineers") ("hiring" OR "apply") {primary_skill}',
-
-            # Direct Company ATS (Greenhouse, Lever, Ashby, Workable)
-            f"{skills_query} developer site:boards.greenhouse.io remote 2026",
-            f"{skills_query} developer site:jobs.lever.co remote 2026",
-            f"{skills_query} engineer site:jobs.ashbyhq.com 2026",
-            f"{primary_skill} developer site:apply.workable.com 2026",
-
-            # Curated Remote Boards (Jobicy, RemoteOK, Remotive, Wellfound)
-            f"{primary_skill} remote developer site:remoteok.com",
-            f"{skills_query} remote developer site:remotive.com",
-            f"{primary_skill} developer site:jobicy.com",
-            f"{skills_query} software engineer site:wellfound.com",
-
-            # Direct High-Intent Worldwide Remote Hiring
-            f"{primary_skill} remote developer hiring 2026 worldwide",
-            f"{skills_query} remote software engineer hiring 2026",
-            f"{primary_skill} full stack developer remote worldwide 2026",
-            f"{primary_skill} frontend developer remote worldwide 2026"
+            # Company ATS
+            "site:boards.greenhouse.io software engineer remote",
+            "site:jobs.lever.co software engineer remote",
+            "site:jobs.ashbyhq.com engineer remote"
         ])
 
     # 5. Additional Target Countries if selected
     for c in countries_to_search:
         c_clean = c.strip()
         if c_clean.lower() not in ["bangladesh", "bd", "worldwide", "remote", "all"]:
-            queries.append(f"{skills_query} developer {c_clean} hiring 2026")
-            queries.append(f"{primary_skill} software engineer site:linkedin.com/jobs/view {c_clean}")
-            queries.append(f"{primary_skill} developer site:glassdoor.com/job-listing {c_clean}")
-            queries.append(f"{primary_skill} developer site:indeed.com/viewjob {c_clean}")
+            queries.append(f"Full Stack Developer {c_clean} hiring 2026")
+            queries.append(f"AI Engineer {c_clean} hiring 2026")
+            queries.append(f"Software Engineer {c_clean} hiring 2026")
 
     # Remove duplicates from queries list
     unique_queries = list(dict.fromkeys(queries))

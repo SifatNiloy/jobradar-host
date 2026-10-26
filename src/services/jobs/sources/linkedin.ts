@@ -17,47 +17,48 @@ export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Prom
   const titles = params.titles && params.titles.length > 0 ? params.titles : ["Software Engineer", "Full Stack Developer", "Frontend Developer"];
   const targetLimit = Math.max(params.limit || 30, 20);
 
-  // Build targeted search queries
+  // Build targeted search queries across full tech taxonomy
   const searchQueries: Array<{ keywords: string; location: string; remoteOnly?: boolean }> = [];
+
+  const CORE_TECH_ROLES = Array.from(
+    new Set([
+      ...titles.slice(0, 3),
+      "Full Stack Developer",
+      "Software Engineer",
+      "Backend Developer",
+      "AI Engineer",
+      "Forward Deployed Engineer",
+      "Machine Learning Engineer",
+      "Prompt Engineer",
+      `${skills[0] || "React"} Developer`
+    ])
+  );
 
   for (const country of countries) {
     const cLower = country.toLowerCase().trim();
-    if (cLower === "worldwide" || cLower === "remote" || cLower === "all") {
+    const isRemote = cLower === "worldwide" || cLower === "remote" || cLower === "all";
+    const loc = isRemote ? "" : country;
+
+    for (const role of CORE_TECH_ROLES) {
       searchQueries.push({
-        keywords: `${skills[0] || "React"} Developer`,
-        location: "",
-        remoteOnly: true
+        keywords: role,
+        location: loc,
+        remoteOnly: isRemote
       });
-      if (skills[1]) {
-        searchQueries.push({
-          keywords: `${skills[1]} Engineer`,
-          location: "",
-          remoteOnly: true
-        });
-      }
-    } else {
-      // Local country queries
-      searchQueries.push({
-        keywords: `${skills[0] || "React"} Developer`,
-        location: country
-      });
-      if (skills[1]) {
-        searchQueries.push({
-          keywords: `${skills[1]} Developer`,
-          location: country
-        });
-      }
-      if (titles[0]) {
-        searchQueries.push({
-          keywords: titles[0],
-          location: country
-        });
-      }
     }
   }
 
-  // Deduplicate query combos
-  const uniqueQueries = searchQueries.slice(0, 4);
+  // Deduplicate and take top 8 high-priority taxonomy queries
+  const seenQueryKey = new Set<string>();
+  const uniqueQueries: Array<{ keywords: string; location: string; remoteOnly?: boolean }> = [];
+  for (const q of searchQueries) {
+    const key = `${q.keywords}|${q.location}|${q.remoteOnly}`;
+    if (!seenQueryKey.has(key)) {
+      seenQueryKey.add(key);
+      uniqueQueries.push(q);
+      if (uniqueQueries.length >= 8) break;
+    }
+  }
 
   const fetchHeaders = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
