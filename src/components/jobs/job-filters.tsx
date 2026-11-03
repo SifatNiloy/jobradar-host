@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, ArrowUpDown, X, Globe, MapPin, Check, ChevronDown, Code2, Loader2 } from "lucide-react";
+import { Search, ArrowUpDown, X, Globe, MapPin, Check, ChevronDown, Code2, Loader2, Sparkles, Bot, Brain, Database, Cpu, Tag, UserCheck } from "lucide-react";
 import { RoleCategory } from "@/types/job";
 
 export type GeographicMode = "all" | "worldwide" | "countries";
@@ -128,15 +128,123 @@ export function JobFilters({
     dateRange !== "all" ||
     searchQuery.length > 0;
 
-  const ROLE_CATEGORIES: { id: RoleCategory; label: string; icon: string }[] = [
-    { id: "all", label: "All Roles", icon: "🌐" },
-    { id: "mern", label: "MERN Stack", icon: "⚛️" },
-    { id: "swe", label: "Software Engineer", icon: "💻" },
-    { id: "ml_ai", label: "Machine Learning / AI", icon: "🤖" },
-    { id: "python", label: "Python Developer", icon: "🐍" },
-    { id: "data_annotation", label: "Data Annotation & Entry", icon: "📝" },
-    { id: "internship", label: "Internships & Junior", icon: "🎓" }
+  const DISCOVERY_TRACKS: {
+    id: RoleCategory;
+    title: string;
+    subtitle: string;
+    badge: string;
+    icon: string;
+  }[] = [
+    {
+      id: "my_skills",
+      title: "1. My Skills Only",
+      subtitle: "Aligns with keywords in My Skills & Profile",
+      badge: "Profile Aligned",
+      icon: "🎯"
+    },
+    {
+      id: "software_engineering",
+      title: "2. All Software Engineering",
+      subtitle: "Python, JS, MERN, Go, Rust, Java, PHP, Laravel",
+      badge: "Full Stack & Langs",
+      icon: "💻"
+    },
+    {
+      id: "ai_engineering",
+      title: "3. AI Engineering Jobs",
+      subtitle: "Prompt Eng, LLMs, GenAI, AI Agents",
+      badge: "LLM & GenAI",
+      icon: "🤖"
+    },
+    {
+      id: "data_engineering",
+      title: "4. Data Engineering Jobs",
+      subtitle: "ETL, Pipelines, Spark, Snowflake, Databricks",
+      badge: "Big Data & ETL",
+      icon: "🗄️"
+    },
+    {
+      id: "machine_learning",
+      title: "5. Machine Learning Jobs",
+      subtitle: "Deep Learning, PyTorch, CV, NLP, MLOps",
+      badge: "Models & Research",
+      icon: "🧠"
+    },
+    {
+      id: "devops",
+      title: "6. DevOps Jobs",
+      subtitle: "Kubernetes, Docker, Terraform, CI/CD, SRE",
+      badge: "Infra & Cloud",
+      icon: "⚡"
+    },
+    {
+      id: "annotation",
+      title: "7. Annotation Jobs",
+      subtitle: "Photo, Video, Audio, DataAnnotation.tech, Outlier",
+      badge: "Annotation & Labeling",
+      icon: "🏷️"
+    },
+    {
+      id: "all",
+      title: "All Tech Opportunities",
+      subtitle: "Universal worldwide search across all fields",
+      badge: "All Categories",
+      icon: "🌐"
+    }
   ];
+
+  const getTrackDescription = () => {
+    switch (category) {
+      case "my_skills":
+        return "🎯 Profile Aligned Mode: Takes every keyword from your 'My Skills & Profile' section, finding and filtering jobs that align with your skills only.";
+      case "software_engineering":
+      case "swe":
+      case "mern":
+      case "python":
+        return "💻 All Software Engineering Mode: Discovers all software engineering related jobs (Python, JavaScript, MERN stack, Go, Rust, Java, PHP/Laravel, Backend, Frontend, Web) respecting all active filters.";
+      case "ai_engineering":
+      case "ml_ai":
+        return "🤖 AI Engineering Mode: Discovers all jobs related to AI engineering (LLM, Prompt Engineering, Generative AI, AI Agents, LangChain, RAG) regardless of specific phrasing.";
+      case "data_engineering":
+        return "🗄️ Data Engineering Mode: Discovers ETL, Data Pipeline, Apache Spark, Snowflake, Databricks, and Big Data engineering positions worldwide.";
+      case "machine_learning":
+        return "🧠 Machine Learning Mode: Discovers Machine Learning, Deep Learning, Computer Vision, NLP, PyTorch, TensorFlow, and MLOps engineering positions.";
+      case "devops":
+        return "⚡ DevOps Mode: Discovers DevOps, Site Reliability (SRE), Platform Engineering, Kubernetes, Docker, Terraform, and cloud infrastructure roles.";
+      case "annotation":
+      case "data_annotation":
+        return "🏷️ Annotation Mode: Discovers Photo, Video, Audio, and Text Annotation, Data Labeling, and AI Trainer opportunities (DataAnnotation.tech, Outlier, Mindrift, etc.).";
+      default:
+        return "🌐 All Tech Opportunities Mode: Crawls and displays all engineering disciplines and technical roles worldwide.";
+    }
+  };
+
+  const getActionLabel = () => {
+    if (isDiscovering) return "Discovering Live Jobs Worldwide...";
+    switch (category) {
+      case "my_skills":
+        return "Discover Jobs Matching My Skills";
+      case "software_engineering":
+      case "swe":
+      case "mern":
+      case "python":
+        return "Discover All Software Engineering Jobs";
+      case "ai_engineering":
+      case "ml_ai":
+        return "Discover AI Engineering Jobs";
+      case "data_engineering":
+        return "Discover Data Engineering Jobs";
+      case "machine_learning":
+        return "Discover Machine Learning Jobs";
+      case "devops":
+        return "Discover DevOps Jobs";
+      case "annotation":
+      case "data_annotation":
+        return "Discover Annotation Jobs";
+      default:
+        return "Discover Worldwide Tech Jobs";
+    }
+  };
 
   return (
     <div className="space-y-4 bg-slate-900/90 border border-slate-700/80 p-5 rounded-2xl shadow-xl backdrop-blur-md">
@@ -299,37 +407,70 @@ export function JobFilters({
         </div>
       </div>
 
-      {/* 2. Role & Stack Category Presets */}
-      <div className="space-y-2 pb-3.5 border-b border-slate-800">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
-            <Code2 className="h-3.5 w-3.5 text-indigo-400" />
-            2. Role & Tech Stack Categories
-          </span>
-          <span className="text-xs text-slate-400">
-            {category === "all" ? "Showing all categories" : `Filtered by: ${category.toUpperCase()}`}
+      {/* 2. Discovery Track & Target Role */}
+      <div className="space-y-3 pb-3.5 border-b border-slate-800">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-indigo-400" />
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
+              2. Discovery Track & Target Role
+            </span>
+          </div>
+          <span className="text-xs text-slate-400 font-medium">
+            Toggle your target track, then click Discover Jobs below
           </span>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {ROLE_CATEGORIES.map((cat) => {
-            const isSelected = category === cat.id;
+
+        {/* Tracks Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {DISCOVERY_TRACKS.map((track) => {
+            const isSelected =
+              category === track.id ||
+              (track.id === "software_engineering" && (category === "swe" || category === "mern" || category === "python")) ||
+              (track.id === "ai_engineering" && category === "ml_ai") ||
+              (track.id === "annotation" && category === "data_annotation");
+
             return (
               <button
-                key={cat.id}
+                key={track.id}
                 type="button"
-                onClick={() => onCategoryChange(cat.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                onClick={() => onCategoryChange(track.id)}
+                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 relative ${
                   isSelected
-                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-400 shadow-md shadow-blue-500/25 scale-[1.02]"
-                    : "bg-slate-800/90 text-slate-300 border-slate-700 hover:bg-slate-750 hover:text-white"
+                    ? "bg-gradient-to-br from-blue-900/50 via-indigo-900/40 to-purple-900/50 border-blue-400 text-white shadow-md shadow-blue-500/20 ring-1 ring-blue-400/80 scale-[1.01]"
+                    : "bg-slate-950/70 text-slate-300 border-slate-800 hover:bg-slate-800 hover:border-slate-700 hover:text-white"
                 }`}
               >
-                <span>{cat.icon}</span>
-                <span>{cat.label}</span>
-                {isSelected && <Check className="h-3 w-3" />}
+                <div className="flex items-start justify-between gap-1.5 w-full">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-base shrink-0">{track.icon}</span>
+                    <span className="text-xs font-bold truncate">{track.title}</span>
+                  </div>
+                  {isSelected ? (
+                    <div className="h-4 w-4 rounded-full bg-blue-500 flex items-center justify-center shrink-0">
+                      <Check className="h-2.5 w-2.5 text-white stroke-[3]" />
+                    </div>
+                  ) : (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0 font-medium">
+                      {track.badge}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-slate-400 line-clamp-1 leading-snug">
+                  {track.subtitle}
+                </p>
               </button>
             );
           })}
+        </div>
+
+        {/* Dynamic Mode Explainer Banner */}
+        <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-slate-300 flex items-center gap-2.5">
+          <div className="h-2 w-2 rounded-full bg-blue-400 shrink-0 animate-ping" />
+          <p className="leading-relaxed">
+            {getTrackDescription()}
+          </p>
         </div>
       </div>
 
@@ -486,7 +627,7 @@ export function JobFilters({
                     .join(", ")
                 : "All Locations"}
             </strong>
-            {category !== "all" && <span> • <strong className="text-indigo-300">{category.toUpperCase()}</strong></span>}
+            {category !== "all" && <span> • Track: <strong className="text-indigo-300 capitalize">{category.replace(/_/g, " ")}</strong></span>}
             {remoteType !== "all" && <span> • <strong className="text-blue-300 capitalize">{remoteType}</strong></span>}
           </span>
         </div>
@@ -507,7 +648,7 @@ export function JobFilters({
               type="button"
               onClick={onSearchLiveJobs}
               disabled={isDiscovering}
-              title="Performs deep multi-platform search across Himalayas, We Work Remotely, Jobicy, Google Jobs, Glassdoor, Indeed, Arc.dev, Turing, Micro1, Facebook CSE Groups, and Company ATS portals"
+              title="Performs targeted live search across 160+ verified platforms, AI talent networks, and company ATS portals"
               className="w-full sm:w-auto flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 text-white text-sm font-bold shadow-lg shadow-blue-500/25 transition-all duration-200 disabled:opacity-60 cursor-pointer border border-blue-400/30 hover:scale-[1.02] active:scale-[0.98]"
             >
               {isDiscovering ? (
@@ -515,7 +656,7 @@ export function JobFilters({
               ) : (
                 <Search className="h-4 w-4 text-blue-200" />
               )}
-              <span>{isDiscovering ? "Deep Searching 160+ Platforms..." : "Deep Search Live Jobs"}</span>
+              <span>{getActionLabel()}</span>
             </button>
           )}
         </div>

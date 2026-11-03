@@ -7,6 +7,7 @@ export interface DDGSearchParams {
   countries?: string[];
   domains?: string[];
   limit?: number;
+  track?: string;
 }
 
 export async function fetchDDGJobs(params: DDGSearchParams = {}): Promise<RawDiscoveredJob[]> {
@@ -17,13 +18,15 @@ export async function fetchDDGJobs(params: DDGSearchParams = {}): Promise<RawDis
       const countriesArg = (params.countries && params.countries.length > 0 ? params.countries : ["Bangladesh"]).join(",");
       const domainsArg = (params.domains || []).join(",");
       const limitArg = String(params.limit || 20);
+      const trackArg = params.track || "all";
 
       const pythonProcess = spawn("python", [
         scriptPath,
         "--skills", skillsArg,
         "--countries", countriesArg,
         "--domains", domainsArg,
-        "--limit", limitArg
+        "--limit", limitArg,
+        "--track", trackArg
       ]);
 
       let stdoutData = "";

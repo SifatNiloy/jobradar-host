@@ -238,8 +238,8 @@ export default function DiscoverPage() {
   const [geographicMode, setGeographicMode] = useState<GeographicMode>("all");
   const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
 
-  // Role & Stack Category
-  const [category, setCategory] = useState<RoleCategory>("all");
+  // Discovery Track & Target Role: default to "my_skills"
+  const [category, setCategory] = useState<RoleCategory>("my_skills");
 
   // Secondary Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -408,7 +408,9 @@ export default function DiscoverPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           countries: targetCountries,
-          query: searchQuery || (category !== "all" ? category : undefined),
+          category,
+          track: category,
+          query: searchQuery || (category !== "all" && category !== "my_skills" ? category : undefined),
           limit: 100
         })
       });

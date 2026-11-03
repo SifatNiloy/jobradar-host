@@ -6,6 +6,7 @@ export interface LinkedInSearchParams {
   countries?: string[];
   titles?: string[];
   limit?: number;
+  track?: string;
 }
 
 export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Promise<RawDiscoveredJob[]> {
@@ -14,41 +15,136 @@ export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Prom
 
   const skills = params.skills && params.skills.length > 0 ? params.skills : ["React", "Node.js"];
   const countries = params.countries && params.countries.length > 0 ? params.countries : ["Bangladesh"];
-  const titles = params.titles && params.titles.length > 0 ? params.titles : ["Software Engineer", "Full Stack Developer", "Frontend Developer"];
-  const targetLimit = Math.max(params.limit || 30, 20);
+  const titles = params.titles && params.titles.length > 0 ? params.titles : ["Software Engineer", "Full Stack Developer"];
+  const targetLimit = Math.max(params.limit || 80, 50);
+  const track = (params.track || "all").toLowerCase().trim();
+
+  // Dynamic track-specific taxonomy
+  let trackRoles: string[] = [];
+  if (track === "ai_engineering" || track === "ai" || track === "ml_ai") {
+    trackRoles = [
+      "AI Engineer",
+      "Generative AI",
+      "LLM Engineer",
+      "Prompt Engineer",
+      "Machine Learning Engineer",
+      "AI Developer",
+      "AI Specialist",
+      "LangChain Developer"
+    ];
+  } else if (track === "data_engineering" || track === "data") {
+    trackRoles = [
+      "Data Engineer",
+      "Big Data Engineer",
+      "ETL Developer",
+      "Snowflake Data Engineer",
+      "Databricks Engineer",
+      "Data Platform Engineer",
+      "Spark Developer",
+      "Data Warehouse Engineer"
+    ];
+  } else if (track === "machine_learning" || track === "ml") {
+    trackRoles = [
+      "Machine Learning Engineer",
+      "MLOps Engineer",
+      "Deep Learning Engineer",
+      "Computer Vision Engineer",
+      "NLP Engineer",
+      "Applied ML Scientist"
+    ];
+  } else if (track === "devops" || track === "sre" || track === "cloud") {
+    trackRoles = [
+      "DevOps Engineer",
+      "Site Reliability Engineer",
+      "Platform Engineer",
+      "Cloud Engineer",
+      "Kubernetes Engineer",
+      "AWS Solutions Architect",
+      "SRE"
+    ];
+  } else if (track === "annotation" || track === "data_annotation") {
+    trackRoles = [
+      "Data Annotator",
+      "AI Trainer",
+      "Data Labeler",
+      "Data Annotation Specialist",
+      "Model Evaluator",
+      "Annotation Specialist"
+    ];
+  } else if (track === "software_engineering" || track === "swe" || track === "mern" || track === "python") {
+    trackRoles = [
+      "Software Engineer",
+      "Full Stack Developer",
+      "Backend Developer",
+      "Frontend Developer",
+      "Python Developer",
+      "React Developer",
+      "Node.js Developer",
+      "Java Developer",
+      "Laravel Developer",
+      "Go Developer",
+      "MERN Stack Developer"
+    ];
+  } else if (track === "my_skills") {
+    trackRoles = [
+      ...titles,
+      `${skills[0] || "React"} Developer`,
+      `${skills[1] || "Full Stack"} Engineer`,
+      "Software Engineer"
+    ];
+  } else {
+    // All tracks
+    trackRoles = [
+      "Software Engineer",
+      "Full Stack Developer",
+      "Backend Developer",
+      "Frontend Developer",
+      "Python Developer",
+      "AI Engineer",
+      "Data Engineer",
+      "Machine Learning Engineer",
+      "DevOps Engineer",
+      "Data Annotator"
+    ];
+  }
 
   // Build targeted search queries across full tech taxonomy
   const searchQueries: Array<{ keywords: string; location: string; remoteOnly?: boolean }> = [];
 
-  const CORE_TECH_ROLES = Array.from(
-    new Set([
-      ...titles.slice(0, 3),
-      "Full Stack Developer",
-      "Software Engineer",
-      "Backend Developer",
-      "AI Engineer",
-      "Forward Deployed Engineer",
-      "Machine Learning Engineer",
-      "Prompt Engineer",
-      `${skills[0] || "React"} Developer`
-    ])
-  );
-
   for (const country of countries) {
     const cLower = country.toLowerCase().trim();
     const isRemote = cLower === "worldwide" || cLower === "remote" || cLower === "all";
-    const loc = isRemote ? "" : country;
 
-    for (const role of CORE_TECH_ROLES) {
-      searchQueries.push({
-        keywords: role,
-        location: loc,
-        remoteOnly: isRemote
-      });
+    if (isRemote) {
+      for (const role of trackRoles.slice(0, 5)) {
+        searchQueries.push({
+          keywords: role,
+          location: "",
+          remoteOnly: true
+        });
+      }
+    } else {
+      for (const role of trackRoles.slice(0, 6)) {
+        searchQueries.push({
+          keywords: role,
+          location: country,
+          remoteOnly: false
+        });
+      }
+      // If Bangladesh, add explicit Dhaka query
+      if (cLower === "bangladesh" || cLower === "bd") {
+        for (const role of trackRoles.slice(0, 4)) {
+          searchQueries.push({
+            keywords: role,
+            location: "Dhaka",
+            remoteOnly: false
+          });
+        }
+      }
     }
   }
 
-  // Deduplicate and take top 8 high-priority taxonomy queries
+  // Deduplicate queries
   const seenQueryKey = new Set<string>();
   const uniqueQueries: Array<{ keywords: string; location: string; remoteOnly?: boolean }> = [];
   for (const q of searchQueries) {
@@ -56,7 +152,7 @@ export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Prom
     if (!seenQueryKey.has(key)) {
       seenQueryKey.add(key);
       uniqueQueries.push(q);
-      if (uniqueQueries.length >= 8) break;
+      if (uniqueQueries.length >= 14) break;
     }
   }
 
@@ -69,8 +165,8 @@ export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Prom
   const results = await Promise.allSettled(
     uniqueQueries.map(async (query) => {
       const qJobs: RawDiscoveredJob[] = [];
-      // Fetch up to 2 pages (0 and 10) per query
-      for (const start of [0, 10]) {
+      // Multi-page pagination offsets: 0, 25, 50 (captures dozens of real listings)
+      for (const start of [0, 25, 50]) {
         try {
           const encodedKeywords = encodeURIComponent(query.keywords);
           const encodedLoc = encodeURIComponent(query.location);
@@ -83,7 +179,7 @@ export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Prom
           }
 
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 8000);
+          const timeoutId = setTimeout(() => controller.abort(), 7000);
 
           const res = await fetch(url, {
             headers: fetchHeaders,
@@ -157,7 +253,8 @@ export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Prom
             const KNOWN_SKILLS = [
               "React", "React.js", "Next.js", "TypeScript", "Node.js", "JavaScript",
               "Python", "Tailwind CSS", "MongoDB", "PostgreSQL", "AWS", "Docker",
-              "GraphQL", "Vue.js", "Angular", "Go", "Java", "REST APIs", "MERN", "Full Stack"
+              "GraphQL", "Vue.js", "Angular", "Go", "Java", "REST APIs", "MERN", "Full Stack",
+              "PyTorch", "TensorFlow", "Snowflake", "Databricks", "Kubernetes"
             ];
             for (const sk of KNOWN_SKILLS) {
               if (new RegExp(`\\b${sk.replace(".", "\\.")}\\b`, "i").test(cleanTitle)) {

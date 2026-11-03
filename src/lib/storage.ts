@@ -39,6 +39,13 @@ export async function getStoredSources(): Promise<JobSourceConfig[]> {
         hasNew = true;
       }
     }
+    // Ensure all default sources are active so maximum worldwide jobs are retrieved
+    for (const source of parsed) {
+      if (!source.isCustom && !source.enabled) {
+        source.enabled = true;
+        hasNew = true;
+      }
+    }
     const globalWeb = parsed.find((s: JobSourceConfig) => s.id === "src-global-web");
     if (globalWeb && !globalWeb.enabled) {
       globalWeb.enabled = true;

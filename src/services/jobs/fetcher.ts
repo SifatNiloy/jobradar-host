@@ -1,4 +1,4 @@
-import { Job, RawDiscoveredJob } from "@/types/job";
+import { Job, RawDiscoveredJob, RoleCategory } from "@/types/job";
 import { UserProfile } from "@/types/profile";
 import { getStoredSources } from "@/lib/storage";
 import { fetchRemoteOKJobs } from "./sources/remoteok";
@@ -72,6 +72,8 @@ const NON_COMPANY_WORDS = new Set([
 
 export interface DiscoveryOptions {
   query?: string;
+  category?: RoleCategory;
+  track?: RoleCategory;
   countries?: string[];
   limitPerSource?: number;
   existingJobs?: Job[];
@@ -86,57 +88,85 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
     : (profile?.preferredCountries && profile.preferredCountries.length > 0 ? profile.preferredCountries : ["Bangladesh"]);
   const limit = Math.max(options.limitPerSource || 60, 60);
   const existing = options.existingJobs || [];
+  const track = options.track || options.category || "all";
+
+  // Customize skills and titles based on chosen discovery track
+  let targetSkills = userSkills;
+  let targetTitles = profile?.preferredTitles || [];
+
+  if (track === "software_engineering") {
+    targetSkills = ["Software Engineer", "Full Stack", "Backend", "Frontend", "Python", "JavaScript", "React", "Node.js", "Go", "Rust", "Java", "PHP", "Laravel"];
+    targetTitles = ["Software Engineer", "Full Stack Developer", "Backend Developer", "Frontend Developer", "Web Developer"];
+  } else if (track === "ai_engineering") {
+    targetSkills = ["AI Engineer", "LLM", "Prompt Engineering", "Generative AI", "AI Agents", "LangChain", "PyTorch"];
+    targetTitles = ["AI Engineer", "Prompt Engineer", "LLM Engineer", "Generative AI Engineer", "AI Developer"];
+  } else if (track === "data_engineering") {
+    targetSkills = ["Data Engineer", "ETL", "Snowflake", "Databricks", "Spark", "SQL", "Airflow", "dbt", "Data Pipeline"];
+    targetTitles = ["Data Engineer", "Big Data Engineer", "ETL Developer", "Data Platform Engineer"];
+  } else if (track === "machine_learning") {
+    targetSkills = ["Machine Learning", "Deep Learning", "PyTorch", "TensorFlow", "Computer Vision", "NLP", "MLOps"];
+    targetTitles = ["Machine Learning Engineer", "ML Engineer", "Deep Learning Engineer", "NLP Engineer"];
+  } else if (track === "devops") {
+    targetSkills = ["DevOps", "Kubernetes", "Docker", "Terraform", "AWS", "CI/CD", "Linux", "GCP", "SRE"];
+    targetTitles = ["DevOps Engineer", "Site Reliability Engineer", "Platform Engineer", "Cloud Engineer"];
+  } else if (track === "annotation") {
+    targetSkills = ["Data Annotation", "Photo Annotation", "Video Annotation", "Audio Annotation", "AI Trainer", "Data Labeler"];
+    targetTitles = ["Data Annotator", "AI Trainer", "Data Labeler", "Content Annotator", "Model Evaluator"];
+  }
 
   const sourceConfigs = await getStoredSources();
   const enabledSources = sourceConfigs.filter((s) => s.enabled);
-  const isGlobalWebSearchEnabled = enabledSources.some((s) => s.domain === "*" || s.id === "src-global-web");
+  // Always active worldwide search to find as much related jobs as possible
+  const isGlobalWebSearchEnabled = true;
 
   const query = options.query || (
-    profile?.preferredTitles && profile.preferredTitles.length > 0
-      ? `${profile.preferredTitles[0]} ${userSkills.slice(0, 3).join(" ")}`
-      : userSkills.slice(0, 4).join(" ")
+    targetTitles.length > 0
+      ? `${targetTitles[0]} ${targetSkills.slice(0, 3).join(" ")}`
+      : targetSkills.slice(0, 4).join(" ")
   );
 
-  console.log(`[JobRadar Discovery] Configured sources: [${enabledSources.map((s) => s.name).join(", ")}]. Global Search: ${isGlobalWebSearchEnabled}`);
+  console.log(`[JobRadar Discovery] Track: ${track}. Configured sources: [${enabledSources.map((s) => s.name).join(", ")}].`);
 
   const promises: Promise<RawDiscoveredJob[]>[] = [];
   const sourceNames: string[] = [];
-  const primarySkill = userSkills[0] || "React";
+  const primarySkill = targetSkills[0] || "React";
 
   // 1. Direct LinkedIn Live Job Search (100% verified active postings for target countries)
   promises.push(
     fetchLinkedInJobs({
-      skills: userSkills,
+      skills: targetSkills,
       countries,
-      titles: profile?.preferredTitles,
-      limit: 35
+      titles: targetTitles,
+      limit: 75,
+      track
     })
   );
   sourceNames.push("LinkedIn Jobs");
 
-  // 2. LinkedIn Feed & Social Posts Scraper (Captures feed updates like ChakriHobe / Masty Tech, tech recruiters)
+  // 2. LinkedIn Feed & Social Posts Scraper (Human recruiters, tech leads, hiring announcements)
   promises.push(
     fetchLinkedInPostsJobs({
-      skills: userSkills,
+      skills: targetSkills,
       countries,
-      titles: profile?.preferredTitles,
-      limit: 25
+      titles: targetTitles,
+      limit: 45,
+      track
     })
   );
   sourceNames.push("LinkedIn Social Feed Posts");
 
-  // 3. Direct Company ATS Endpoints (Greenhouse & Lever: Palantir FDE, Scale AI, Vercel, Supabase, ElevenLabs)
+  // 3. Direct Company ATS Endpoints
   promises.push(
     fetchDirectATSJobs({
-      skills: userSkills,
+      skills: targetSkills,
       countries,
-      titles: profile?.preferredTitles,
+      titles: targetTitles,
       limit: 35
     })
   );
   sourceNames.push("Direct Company ATS (Greenhouse & Lever)");
 
-  // 4. Hacker News "Who is Hiring?" (YC Founders, AI startups, remote engineering leads)
+  // 4. Hacker News "Who is Hiring?"
   promises.push(fetchHackerNewsJobs({ limit: 25 }));
   sourceNames.push("Hacker News (YC Founders)");
 
@@ -144,52 +174,68 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   const isTargetingGermany = countries.some((c) => c.toLowerCase() === "germany");
   const allowsRemote = isTargetingWorldwideOrAll || profile?.remotePreference !== "onsite" || isGlobalWebSearchEnabled;
 
-  // 5. Himalayas API - 100% authentic remote developer jobs with verified salary & tags
+  // 5. Himalayas API
   if (allowsRemote) {
-    promises.push(fetchHimalayasJobs({ skills: userSkills, limit: 40 }));
+    promises.push(fetchHimalayasJobs({ skills: targetSkills, limit: 40 }));
     sourceNames.push("Himalayas");
   }
 
-  // 6. We Work Remotely - Premier remote programming & developer job community
+  // 6. We Work Remotely
   if (allowsRemote) {
-    promises.push(fetchWeWorkRemotelyJobs({ skills: userSkills, limit: 40 }));
+    promises.push(fetchWeWorkRemotelyJobs({ skills: targetSkills, limit: 40 }));
     sourceNames.push("We Work Remotely");
   }
 
-  // 7. Jobicy API - Curated remote developer jobs matching user skills
+  // 7. Jobicy API
   if (allowsRemote) {
-    promises.push(fetchJobicyJobs({ skills: userSkills, limit: 30 }));
+    promises.push(fetchJobicyJobs({ skills: targetSkills, limit: 30 }));
     sourceNames.push("Jobicy");
   }
 
-  // 8. Remotive API - Direct worldwide remote jobs
+  // 8. Remotive API
   if (allowsRemote) {
     promises.push(fetchRemotiveJobs(primarySkill, limit));
     sourceNames.push("Remotive API");
   }
 
-  // 9. RemoteOK API - Direct worldwide remote jobs
+  // 9. RemoteOK API
   if (allowsRemote) {
     promises.push(fetchRemoteOKJobs(primarySkill, limit));
     sourceNames.push("RemoteOK");
   }
 
-  // 10. Arbeitnow API - When Germany or worldwide is targeted
+  // 10. Arbeitnow API
   if (isTargetingWorldwideOrAll || isTargetingGermany) {
     promises.push(fetchArbeitnowJobs(query, limit));
     sourceNames.push("Arbeitnow");
   }
 
-  // 11. Deep Web & Platform Search Crawler (Facebook CSE Groups, Arc.dev, Turing, Micro1, Glassdoor, Indeed, BD Tech Companies, Company ATS)
+  // 11. Deep Web & Platform Search Crawler
   promises.push(
     fetchDDGJobs({
-      skills: userSkills,
+      skills: targetSkills,
       countries,
-      domains: ["*"], // deep multi-platform search across all authentic channels
-      limit: 80
+      domains: ["*"],
+      limit: 100,
+      track
     })
   );
   sourceNames.push("Deep Platform Search");
+
+  // 12. Custom Target Sites
+  const customDomains = sourceConfigs.filter((s) => s.isCustom && s.enabled).map((s) => s.domain);
+  if (customDomains.length > 0) {
+    promises.push(
+      fetchDDGJobs({
+        skills: targetSkills,
+        countries,
+        domains: customDomains,
+        limit: 30,
+        track
+      })
+    );
+    sourceNames.push("Custom Target Sites");
+  }
 
   const results = await Promise.allSettled(promises);
 
@@ -279,23 +325,12 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
       })
     );
 
-    // CRITICAL: Discard jobs with ZERO skill match — completely irrelevant to the user's profile
-    // A job with 0% skill score means NO overlap with user's tech stack (e.g. "Plant Fitter" for a React dev)
-    const skillRelevantJobs = scoredJobs;
-      /*
-      // Keep jobs where:
-      // - skillScore is at least 1 (some skill overlap exists), OR
-      // - skillScore was not computed (no profile scoring), treat as unknown
-      if (skillScore === -1) return true;  // score missing, keep
-      if (skillScore === 0) {
-        // Only discard if we actually evaluated some skills (not a job with empty skill list)
-        const hasEvaluatedSkills = (job.requiredSkills?.length || 0) + (job.preferredSkills?.length || 0) > 0;
-        return !hasEvaluatedSkills; // discard only if it had skills listed and matched 0
-      }
-      return true;
-    */
-
-    finalJobs = skillRelevantJobs;
+    // If track is "my_skills", strictly require matching skills with user's profile
+    if (track === "my_skills") {
+      finalJobs = scoredJobs.filter((j) => (j.match?.skillScore || 0) > 0 || (j.match?.overallScore || 0) >= 30);
+    } else {
+      finalJobs = scoredJobs;
+    }
   }
 
   // Keep the analyzed result set newest-first. The API applies the selected

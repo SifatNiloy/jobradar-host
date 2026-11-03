@@ -4,7 +4,21 @@ export type SeniorityLevel = "intern" | "junior" | "mid" | "senior" | "lead" | "
 export type JobFreshness = "NEW" | "ACTIVE" | "STALE" | "EXPIRED" | "CLOSED";
 export type SavedStatus = "SAVED" | "INTERESTED" | "APPLIED" | "INTERVIEW" | "OFFER" | "REJECTED";
 export type EligibilityStatus = "ELIGIBLE" | "STRETCH" | "GAP";
-export type RoleCategory = "all" | "mern" | "swe" | "ml_ai" | "python" | "data_annotation" | "internship";
+export type RoleCategory =
+  | "all"
+  | "my_skills"
+  | "software_engineering"
+  | "ai_engineering"
+  | "data_engineering"
+  | "machine_learning"
+  | "devops"
+  | "annotation"
+  | "mern"
+  | "swe"
+  | "ml_ai"
+  | "python"
+  | "data_annotation"
+  | "internship";
 
 export interface Job {
   id: string;

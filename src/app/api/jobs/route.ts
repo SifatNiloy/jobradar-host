@@ -45,7 +45,7 @@ function isBangladeshEligibleJob(job: {
   ].some((fc) => country === fc || location.includes(fc));
   if (isExplicitForeign) return false;
 
-  // 1. Explicit Bangladesh location / country / cities
+  // 1. Explicit Bangladesh location / country / cities / corporate zones
   const isBangladeshLocation =
     country.includes("bangladesh") ||
     country === "bd" ||
@@ -58,9 +58,24 @@ function isBangladeshEligibleJob(job: {
     location.includes("khulna") ||
     location.includes("gazipur") ||
     location.includes("barisal") ||
+    location.includes("barishal") ||
     location.includes("rangpur") ||
     location.includes("mymensingh") ||
-    location.includes("comilla");
+    location.includes("comilla") ||
+    location.includes("bogura") ||
+    location.includes("savar") ||
+    location.includes("narayanganj") ||
+    location.includes("gulshan") ||
+    location.includes("banani") ||
+    location.includes("mohakhali") ||
+    location.includes("tejgaon") ||
+    location.includes("motijheel") ||
+    location.includes("uttara") ||
+    location.includes("dhanmondi") ||
+    location.includes("mirpur") ||
+    location.includes("baridhara") ||
+    location.includes("kawran bazar") ||
+    location.includes("bhaluka");
 
   if (isBangladeshLocation) return true;
 
@@ -68,19 +83,73 @@ function isBangladeshEligibleJob(job: {
   const BD_DOMAINS = ["bdjobs.com", "careerjet.com.bd", "bdtechjobs.com", "chakri.com", ".bd/"];
   if (BD_DOMAINS.some((d) => sourceUrl.includes(d) || sourceName.toLowerCase().includes(d))) return true;
 
-  // 3. Description explicitly mentions office or hiring in Bangladesh / Dhaka
-  if (/\b(bangladesh|dhaka|chittagong|chattogram|sylhet)\b/i.test(description)) {
+  // 3. Description explicitly mentions office or hiring in Bangladesh / Dhaka / corporate hubs
+  if (/\b(bangladesh|dhaka|chittagong|chattogram|sylhet|gulshan|banani|mohakhali|tejgaon|motijheel|uttara|dhanmondi|mirpur)\b/i.test(description)) {
     return true;
   }
 
-  // 4. Verified Bangladesh tech companies & employers
+  // 4. Verified Bangladesh employers across Tech, Telecom, Pharma, FMCG, Energy, Banks, Conglomerates & MNCs
   const BD_COMPANIES = [
+    // Tech & Software
     "brain station 23", "bjit", "enosis", "kaz software", "tigerit", "reve systems",
     "selise", "therap bd", "therap", "wpdeveloper", "ollyo", "chaldal", "pathao", "shohoz",
-    "shopup", "10 minute school", "shajgoj", "priyo", "bikroy", "bkash", "nagad",
+    "shopup", "10 minute school", "shajgoj", "priyo", "bikroy", "bkash", "nagad", "upay",
     "robi axiata", "robi", "grameenphone", "datasoft", "nascenia", "optimizely bd", "cefalo",
-    "inverse ai", "bitflux", "coders trust", "sheba.xyz", "maya apa", "orjon",
-    "deligram", "next ventures", "nextventures"
+    "inverse ai", "bitflux", "coders trust", "coderstrust", "sheba.xyz", "maya apa", "orjon",
+    "deligram", "next ventures", "nextventures", "field nation", "samsung r&d", "srbd",
+    "dynamic solution", "dsi", "kona software", "leadsoft", "southtech", "orbitax", "relisource",
+    "braincraft", "vivasoft", "appscode", "shikho", "arogga", "amarstock", "sharetrip", "gozayaan",
+    "truck lagbe", "walton",
+    // FMCG & Consumer Goods
+    "unilever", "reckitt", "procter & gamble", "p&g", "marico", "hemas", "emami", "dabur",
+    "rspl health", "himalaya", "pidilite", "nestle", "nestlé", "perfetti van melle", "perfetti",
+    "akij", "pran", "rfl", "meghna group", "mgi", "city group", "square group", "transcom",
+    "aci limited", "aci", "bashundhara", "partex", "olympic industries",
+    // Pharmaceuticals & Healthcare
+    "square pharma", "square pharmaceuticals", "incepta", "beximco", "renata", "glaxosmithkline",
+    "gsk", "sanofi", "novartis", "nuvista", "nipro jmi", "sun pharma", "sun pharmaceutical",
+    "astrazeneca", "healthcare pharma", "healthcare pharmaceuticals", "eskayef", "sk+f",
+    "aristopharma", "acme laboratories", "opsonin", "beacon pharma", "popular pharma",
+    "evercare", "square hospital", "united hospital", "labaid", "roche", "bayer", "basf",
+    // Telecommunication & Network
+    "banglalink", "teletalk", "summit communications", "fiber@home", "amber it", "amberit",
+    "link3", "carnival", "dot internet",
+    // Energy, Oil & Power
+    "chevron", "shell", "british petroleum", "bp bangladesh", "exxonmobil", "totalenergies",
+    "petromax", "linde", "omera", "summit power",
+    // Electronics & IT Multinationals
+    "siemens", "ericsson", "huawei", "oppo", "xiaomi", "sony", "lg electronics",
+    "panasonic", "philips", "whirlpool", "mitsubishi electric", "daewoo", "microsoft",
+    "oracle", "ibm", "intel", "dell", "hp inc", "accenture",
+    // Banking & Financial Institutions
+    "brac bank", "city bank", "dutch-bangla", "dbbl", "eastern bank", "ebl",
+    "standard chartered", "scb", "hsbc", "mutual trust bank", "mtb", "prime bank",
+    "dhaka bank", "bank asia", "ucb", "islami bank", "idlc", "ipdc", "lankabangla",
+    // Cement, Steel & Heavy Industry
+    "lafargeholcim", "heidelberg", "cemex", "crown cement", "premier cement", "seven rings",
+    "bsrm", "ksrm", "gph ispat", "anwar group",
+    // Tobacco
+    "british american tobacco", "batb", "bat bangladesh", "japan tobacco", "jti", "philip morris",
+    // Logistics & Shipping
+    "msc", "maersk", "cma cgm", "cosco", "hapag-lloyd", "dhl", "fedex", "ups", "aramex",
+    "redx", "paperfly",
+    // Beverages & Food
+    "coca-cola", "pepsico", "arla food", "arla foods",
+    // Agriculture, Chemicals & Paints
+    "c.p. bangladesh", "syngenta", "a&e bangladesh", "berger paints", "asian paints",
+    "kansai nerolac", "nippon paint", "jotun paint",
+    // Engineering & Construction EPC
+    "sumitomo", "marubeni", "hyundai engineering", "hyundai e&c", "sinohydro", "power china",
+    "nippon koei", "smec", "samsung c&t", "posco e&c",
+    // Fashion, Retail & Apparel
+    "bata", "apex footwear", "l'oreal", "marks & spencer", "uniqlo", "fast retailing",
+    "h&m", "inditex", "zara", "decathlon", "youngone",
+    // Packaging & Textiles
+    "avery dennison", "sml bangladesh", "itl bangladesh", "amann", "r-pac", "jf&i packaging",
+    // Consulting & Auditing
+    "kpmg", "ernst & young", "ey bangladesh", "deloitte", "pwc",
+    // E-commerce & Marketplaces
+    "daraz", "rokomari", "pickaboo", "foodpanda"
   ];
   if (BD_COMPANIES.some((c) => company.includes(c))) {
     // Only match if the location isn't a foreign location or completely unspecified foreign remote
@@ -327,7 +396,10 @@ export async function GET(req: NextRequest) {
       filtered = filtered.filter((j) => {
         const titleLower = j.title.toLowerCase();
         const reqSkillsLower = (j.requiredSkills || []).map((s) => s.toLowerCase());
+        const prefSkillsLower = (j.preferredSkills || []).map((s) => s.toLowerCase());
+        const allJobSkills = [...reqSkillsLower, ...prefSkillsLower];
         const descLower = (j.description || "").toLowerCase();
+        const fullJobText = `${titleLower} ${descLower} ${allJobSkills.join(" ")}`;
 
         // Explicit non-tech exclusions
         const NON_TECH_TITLES = [
@@ -339,93 +411,153 @@ export async function GET(req: NextRequest) {
           return false;
         }
 
-        if (category === "mern") {
-          const hasMernInTitle =
-            titleLower.includes("mern") ||
-            titleLower.includes("react") ||
-            titleLower.includes("next.js") ||
-            titleLower.includes("nextjs") ||
-            titleLower.includes("node") ||
-            titleLower.includes("frontend") ||
-            titleLower.includes("full stack") ||
-            titleLower.includes("fullstack");
+        // 1. DISCOVER JOBS BASED ON MY SKILLS ONLY
+        if (category === "my_skills") {
+          const userSkills = (profile?.skills || []).map((s) => s.name.toLowerCase().trim()).filter(Boolean);
+          const preferredTitles = (profile?.preferredTitles || []).map((t) => t.toLowerCase().trim()).filter(Boolean);
 
-          const hasMernSkills = reqSkillsLower.some((s) =>
-            s.includes("react") || s.includes("next") || s.includes("node") ||
-            s.includes("mongo") || s.includes("express") || s.includes("mern")
-          );
+          if (userSkills.length === 0 && preferredTitles.length === 0) {
+            return true; // No profile skills set yet, allow all
+          }
 
-          // Disallow pure Python / Django jobs without MERN skills
-          const isPythonOnly = (titleLower.includes("python") || titleLower.includes("django")) && !hasMernSkills;
-          if (isPythonOnly) return false;
+          // Check for title overlap with preferred titles
+          const titleMatches = preferredTitles.some((prefTitle) => {
+            const words = prefTitle.split(/\s+/).filter((w) => w.length > 2);
+            return words.every((w) => titleLower.includes(w)) || titleLower.includes(prefTitle);
+          });
 
-          return (hasMernInTitle && hasMernSkills) ||
-            titleLower.includes("mern") ||
-            descLower.includes("mern stack") ||
-            (hasMernSkills && (titleLower.includes("engineer") || titleLower.includes("developer")));
+          // Check for skill overlaps in job required/preferred skills or description
+          const matchedSkills = userSkills.filter((skill) => {
+            const skillNorm = skill.replace(/[\.\-]/g, " ");
+            return (
+              allJobSkills.some((js) => js.includes(skill) || skill.includes(js)) ||
+              titleLower.includes(skill) ||
+              new RegExp(`\\b${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(fullJobText) ||
+              new RegExp(`\\b${skillNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(fullJobText)
+            );
+          });
+
+          // Also check AI match score if computed
+          const hasPositiveMatchScore = (j.match?.skillScore || 0) > 0 || (j.match?.overallScore || 0) >= 30;
+
+          return titleMatches || matchedSkills.length > 0 || hasPositiveMatchScore;
         }
 
-        if (category === "python") {
-          return (
-            titleLower.includes("python") ||
-            titleLower.includes("django") ||
-            titleLower.includes("fastapi") ||
-            titleLower.includes("flask") ||
-            reqSkillsLower.some((s) => ["python", "django", "fastapi", "flask"].includes(s))
-          );
+        // 2. ALL SOFTWARE ENGINEERING RELATED JOBS
+        if (category === "software_engineering" || category === "swe" || category === "mern" || category === "python") {
+          // Broad software engineering keywords (Python, JS, MERN, Go, Rust, PHP, Laravel, Java, C++, Web, Full Stack, Frontend, Backend)
+          const sweJobKeywords = [
+            "software engineer", "software developer", "developer", "full stack", "fullstack",
+            "frontend", "backend", "web developer", "programmer", "sde", "solutions engineer",
+            "python developer", "python engineer", "javascript", "typescript", "react", "next.js",
+            "nextjs", "node", "nodejs", "mern", "vue", "angular", "go developer", "golang",
+            "rust developer", "rust engineer", "php", "laravel", "symfony", "java developer",
+            "java engineer", "spring boot", "c#", ".net", "dotnet", "c++", "ruby", "rails",
+            "mobile developer", "ios developer", "android developer", "flutter", "react native",
+            "api developer", "applications developer", "embedded software", "systems software"
+          ];
+
+          return sweJobKeywords.some((kw) => titleLower.includes(kw) || allJobSkills.some((s) => s.includes(kw))) ||
+            (titleLower.includes("engineer") && !titleLower.includes("mechanical") && !titleLower.includes("civil") && !titleLower.includes("electrical"));
         }
 
-        if (category === "ml_ai") {
-          return (
-            titleLower.includes("machine learning") ||
-            titleLower.includes("artificial intelligence") ||
-            titleLower.includes("ai ") ||
-            titleLower.includes("ai engineer") ||
-            titleLower.includes("prompt engineer") ||
-            titleLower.includes("prompt engineering") ||
-            titleLower.includes("forward deployed") ||
-            titleLower.includes("fde") ||
-            titleLower.includes("genai") ||
-            titleLower.includes("generative ai") ||
-            titleLower.includes("nlp") ||
-            titleLower.includes("computer vision") ||
-            titleLower.includes("ml ") ||
-            titleLower.includes("llm") ||
-            titleLower.includes("data science") ||
-            titleLower.includes("deep learning") ||
-            reqSkillsLower.some((s) => [
-              "machine learning", "pytorch", "tensorflow", "llm", "ai",
-              "deep learning", "prompt engineering", "forward deployed", "nlp"
-            ].some((target) => s.includes(target)))
+        // 3. AI ENGINEERING JOBS
+        if (category === "ai_engineering" || category === "ml_ai") {
+          const aiKeywords = [
+            "ai engineer", "artificial intelligence engineer", "ai developer", "ai specialist",
+            "prompt engineer", "prompt engineering", "llm engineer", "llm developer", "genai",
+            "generative ai", "ai solutions", "ai agent", "ai research engineer", "applied ai",
+            "langchain", "llamaindex", "rag engineer", "forward deployed ai", "ai application",
+            "ai software", "ai product engineer", "ai workflow", "llmops", "cognitive"
+          ];
+
+          const hasAiInTitle = aiKeywords.some((kw) => titleLower.includes(kw));
+          const hasAiInSkills = allJobSkills.some((s) =>
+            ["ai", "llm", "prompt engineering", "generative ai", "langchain", "llamaindex", "rag", "agents", "openai"].includes(s)
           );
+          const hasAiInText = aiKeywords.some((kw) => descLower.includes(kw));
+
+          return hasAiInTitle || hasAiInSkills || hasAiInText;
         }
 
-        if (category === "swe") {
-          return (
-            titleLower.includes("software engineer") ||
-            titleLower.includes("developer") ||
-            titleLower.includes("web developer") ||
-            titleLower.includes("full stack") ||
-            titleLower.includes("fullstack") ||
-            titleLower.includes("frontend") ||
-            titleLower.includes("backend") ||
-            titleLower.includes("programmer") ||
-            titleLower.includes("sde") ||
-            titleLower.includes("forward deployed") ||
-            titleLower.includes("fde") ||
-            titleLower.includes("solutions engineer")
+        // 4. DATA ENGINEERING JOBS
+        if (category === "data_engineering") {
+          const dataEngKeywords = [
+            "data engineer", "data engineering", "data platform", "etl developer", "etl engineer",
+            "big data", "data pipeline", "database engineer", "data warehouse", "analytics engineer",
+            "bi engineer", "spark", "pyspark", "snowflake", "databricks", "airflow", "dbt",
+            "kafka", "hadoop", "data lake", "sql developer"
+          ];
+
+          const hasDataEngInTitle = dataEngKeywords.some((kw) => titleLower.includes(kw));
+          const hasDataEngInSkills = allJobSkills.some((s) =>
+            ["spark", "snowflake", "databricks", "airflow", "dbt", "kafka", "hadoop", "etl", "data engineering"].some((t) => s.includes(t))
           );
+
+          return hasDataEngInTitle || hasDataEngInSkills || descLower.includes("data pipeline") || descLower.includes("data warehouse");
         }
 
-        if (category === "data_annotation") {
-          return (
-            titleLower.includes("annotation") ||
-            titleLower.includes("data entry") ||
-            titleLower.includes("transcription") ||
-            titleLower.includes("content moderator") ||
-            titleLower.includes("rater") ||
-            reqSkillsLower.some((s) => s.includes("annotation") || s.includes("data entry"))
+        // 5. MACHINE LEARNING JOBS
+        if (category === "machine_learning") {
+          const mlKeywords = [
+            "machine learning", "ml engineer", "mlops", "deep learning", "computer vision",
+            "cv engineer", "nlp engineer", "natural language processing", "ml researcher",
+            "applied scientist", "research scientist", "pytorch", "tensorflow", "keras",
+            "hugging face", "scikit-learn", "model training", "reinforcement learning"
+          ];
+
+          const hasMlInTitle = mlKeywords.some((kw) => titleLower.includes(kw));
+          const hasMlInSkills = allJobSkills.some((s) =>
+            ["machine learning", "deep learning", "pytorch", "tensorflow", "computer vision", "nlp", "mlops"].some((t) => s.includes(t))
           );
+
+          return hasMlInTitle || hasMlInSkills || descLower.includes("machine learning model");
+        }
+
+        // 6. DEVOPS JOBS
+        if (category === "devops") {
+          const devopsKeywords = [
+            "devops", "sre", "site reliability", "platform engineer", "cloud engineer",
+            "infrastructure engineer", "systems engineer", "cloud architect", "devsecops",
+            "kubernetes", "docker", "terraform", "ansible", "ci/cd", "aws engineer", "gcp engineer",
+            "azure engineer", "linux administrator"
+          ];
+
+          const hasDevopsInTitle = devopsKeywords.some((kw) => titleLower.includes(kw));
+          const hasDevopsInSkills = allJobSkills.some((s) =>
+            ["devops", "kubernetes", "docker", "terraform", "ci/cd", "aws", "gcp", "azure"].some((t) => s.includes(t))
+          );
+
+          return hasDevopsInTitle || hasDevopsInSkills;
+        }
+
+        // 7. ANNOTATION JOBS (PHOTO, VIDEO, AUDIO, TEXT ANNOTATION)
+        if (category === "annotation" || category === "data_annotation") {
+          const annotKeywords = [
+            "annotation", "annotator", "data annotation", "data labeler", "data labeling",
+            "photo annotation", "image annotation", "video annotation", "audio annotation",
+            "speech annotation", "transcription", "transcriptionist", "ai trainer",
+            "model evaluation", "rlhf", "model evaluator", "content rater", "content moderator",
+            "quality rater", "evaluator", "data entry"
+          ];
+
+          const sourceLower = (j.sourceName || "").toLowerCase();
+          const urlLower = (j.sourceUrl || "").toLowerCase();
+          const isAnnotationSource =
+            sourceLower.includes("dataannotation") ||
+            sourceLower.includes("outlier") ||
+            sourceLower.includes("mindrift") ||
+            sourceLower.includes("alignerr") ||
+            urlLower.includes("dataannotation.tech") ||
+            urlLower.includes("outlier.ai") ||
+            urlLower.includes("mindrift.ai") ||
+            urlLower.includes("alignerr.com");
+
+          const hasAnnotInTitle = annotKeywords.some((kw) => titleLower.includes(kw));
+          const hasAnnotInSkills = allJobSkills.some((s) => annotKeywords.some((k) => s.includes(k)));
+          const hasAnnotInText = annotKeywords.some((kw) => descLower.includes(kw));
+
+          return hasAnnotInTitle || hasAnnotInSkills || isAnnotationSource || hasAnnotInText;
         }
 
         if (category === "internship") {

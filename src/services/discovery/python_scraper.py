@@ -2,10 +2,12 @@
 """
 Python Live Job Discovery Worker for JobRadar
 100% Real data scraper with Parallel Live Page Verification & Strict Freshness.
-- Directly inspects live job URLs to detect & reject closed/expired postings (e.g. "No longer accepting applications", "closed-job").
-- Directly verifies publication age from live page elements (rejects > 60 days / 5 years old).
-- Extracts 100% accurate company names and titles from live page HTML (never mistakes tech stack like Node.js for company).
-- Strict domain whitelisting (searches only enabled sites like LinkedIn, Next Ventures).
+- Directly inspects live job URLs to detect & reject closed/expired postings.
+- Directly verifies publication age from live page elements (rejects > 60 days / past years).
+- Extracts 100% accurate company names and titles from live page HTML.
+- Deep cross-industry coverage: Bangladesh Tech, Telecom, Pharma, FMCG, Banks, MNCs, Energy & Conglomerates.
+- Worldwide remote coverage: Top remote-first companies, ATS boards (Greenhouse, Lever, Ashby, Workable), and AI/Annotation hubs.
+- Track-Specific Search Matrices for all 7 discovery tracks.
 """
 
 import sys
@@ -34,7 +36,7 @@ NON_COMPANY_WORDS = {
     "node.js", "nodejs", "react", "react.js", "reactjs", "next.js", "nextjs",
     "typescript", "javascript", "python", "full stack", "fullstack", "frontend",
     "backend", "software engineer", "developer", "engineer", "aws", "docker",
-    "graphql", "java", "golang", "go", "php", "sql", "devops", "cloud"
+    "graphql", "java", "golang", "go", "php", "sql", "devops", "cloud", "remote"
 }
 
 RESTRICTED_CLEARANCE_PATTERNS = [
@@ -45,6 +47,511 @@ RESTRICTED_CLEARANCE_PATTERNS = [
     "eu passport only", "eu citizen only", "uk national only", "uk based only",
     "must reside in uk", "must reside in the uk", "must live in uk", "must be based in the uk"
 ]
+
+# Corporate zones, major districts, and tech hubs in Bangladesh
+BD_CITIES = [
+    "dhaka", "chittagong", "chattogram", "sylhet", "rajshahi", "khulna", "gazipur",
+    "savar", "narayanganj", "gulshan", "banani", "mohakhali", "tejgaon", "motijheel",
+    "uttara", "dhanmondi", "mirpur", "baridhara", "kawran bazar", "panthapath",
+    "bimanbandar", "bhaluka", "comilla", "mymensingh", "bogura", "barishal", "cox's bazar"
+]
+
+# Comprehensive Directory of Bangladesh Employers across Tech, Telecom, Pharma, FMCG, Banks, Conglomerates & MNCs
+BD_COMPANIES_MAP = {
+    # IT, Software & Startups
+    "brain station 23": "Brain Station 23",
+    "brain station": "Brain Station 23",
+    "bjit": "BJIT Group",
+    "enosis solutions": "Enosis Solutions",
+    "enosis": "Enosis Solutions",
+    "kaz software": "Kaz Software",
+    "tigerit": "TigerIT",
+    "reve systems": "REVE Systems",
+    "selise": "SELISE Digital Platforms",
+    "therap bd": "Therap BD",
+    "therap": "Therap BD",
+    "wpdeveloper": "WPDeveloper",
+    "ollyo": "Ollyo",
+    "chaldal": "Chaldal",
+    "pathao": "Pathao",
+    "shohoz": "Shohoz",
+    "shopup": "ShopUp",
+    "10 minute school": "10 Minute School",
+    "shajgoj": "Shajgoj",
+    "priyo": "Priyo",
+    "bikroy": "Bikroy",
+    "bkash": "bKash",
+    "nagad": "Nagad",
+    "upay": "Upay",
+    "datasoft": "DataSoft Systems",
+    "nascenia": "Nascenia",
+    "optimizely bd": "Optimizely BD",
+    "optimizely": "Optimizely BD",
+    "cefalo": "Cefalo Bangladesh",
+    "inverse ai": "Inverse AI",
+    "bitflux": "Bitflux",
+    "coderstrust": "CodersTrust Bangladesh",
+    "coders trust": "CodersTrust Bangladesh",
+    "sheba.xyz": "Sheba.xyz",
+    "maya apa": "Maya Apa",
+    "next ventures": "Next Ventures",
+    "nextventures": "Next Ventures",
+    "field nation": "Field Nation",
+    "samsung r&d institute bangladesh": "Samsung R&D Institute Bangladesh (SRBD)",
+    "samsung r&d": "Samsung R&D Institute Bangladesh (SRBD)",
+    "srbd": "Samsung R&D Institute Bangladesh (SRBD)",
+    "dynamic solution innovators": "Dynamic Solution Innovators (DSi)",
+    "dynamic solution": "Dynamic Solution Innovators (DSi)",
+    "dsi": "Dynamic Solution Innovators (DSi)",
+    "kona software lab": "Kona Software Lab",
+    "kona software": "Kona Software Lab",
+    "leadsoft bangladesh": "LeadSoft Bangladesh",
+    "leadsoft": "LeadSoft Bangladesh",
+    "southtech group": "Southtech Group",
+    "southtech": "Southtech Group",
+    "newscred": "NewsCred Bangladesh",
+    "portonics": "Portonics",
+    "bondstein": "Bondstein Technologies",
+    "orbitax bd": "Orbitax BD",
+    "orbitax": "Orbitax BD",
+    "relisource": "ReliSource Technologies",
+    "braincraft": "Braincraft",
+    "vivasoft": "Vivasoft Limited",
+    "appscode": "AppsCode",
+    "shikho": "Shikho",
+    "arogga": "Arogga",
+    "amarstock": "Amarstock",
+    "sharetrip": "ShareTrip",
+    "gozayaan": "GoZayaan",
+    "truck lagbe": "Truck Lagbe",
+    "walton hi-tech industries": "Walton Hi-Tech Industries",
+    "walton digi-tech": "Walton Digi-Tech",
+    "walton": "Walton",
+
+    # FMCG & Consumer Goods
+    "unilever bangladesh": "Unilever Bangladesh",
+    "unilever": "Unilever Bangladesh",
+    "reckitt benckiser bangladesh": "Reckitt Benckiser Bangladesh (RB)",
+    "reckitt benckiser": "Reckitt Benckiser Bangladesh (RB)",
+    "reckitt": "Reckitt Benckiser Bangladesh (RB)",
+    "rb bangladesh": "Reckitt Benckiser Bangladesh (RB)",
+    "procter & gamble": "Procter & Gamble (P&G) Bangladesh",
+    "p&g bangladesh": "Procter & Gamble (P&G) Bangladesh",
+    "p&g": "Procter & Gamble (P&G) Bangladesh",
+    "marico bangladesh": "Marico Bangladesh Limited",
+    "marico": "Marico Bangladesh Limited",
+    "hemas consumer products": "Hemas Consumer Products Bangladesh",
+    "hemas": "Hemas Consumer Products Bangladesh",
+    "emami bangladesh": "Emami Bangladesh Ltd",
+    "emami": "Emami Bangladesh Ltd",
+    "dabur bangladesh": "Dabur Bangladesh Ltd",
+    "dabur": "Dabur Bangladesh Ltd",
+    "rspl health bangladesh": "RSPL Health Bangladesh Ltd",
+    "rspl health": "RSPL Health Bangladesh Ltd",
+    "himalaya bangladesh": "Himalaya Bangladesh",
+    "himalaya": "Himalaya Bangladesh",
+    "pidilite industries": "Pidilite Industries Bangladesh",
+    "pidilite": "Pidilite Industries Bangladesh",
+    "nestle bangladesh": "Nestlé Bangladesh Ltd.",
+    "nestlé bangladesh": "Nestlé Bangladesh Ltd.",
+    "nestle": "Nestlé Bangladesh Ltd.",
+    "nestlé": "Nestlé Bangladesh Ltd.",
+    "perfetti van melle": "Perfetti Van Melle Bangladesh",
+    "perfetti": "Perfetti Van Melle Bangladesh",
+    "akij group": "Akij Group",
+    "akij": "Akij Group",
+    "pran-rfl group": "PRAN-RFL Group",
+    "pran-rfl": "PRAN-RFL Group",
+    "pran group": "PRAN-RFL Group",
+    "meghna group of industries": "Meghna Group of Industries (MGI)",
+    "meghna group": "Meghna Group of Industries (MGI)",
+    "mgi": "Meghna Group of Industries (MGI)",
+    "city group bangladesh": "City Group Bangladesh",
+    "city group": "City Group Bangladesh",
+    "square group": "Square Group",
+    "transcom group": "Transcom Group",
+    "transcom": "Transcom Group",
+    "aci limited": "ACI Limited",
+    "aci bangladesh": "ACI Limited",
+    "bashundhara group": "Bashundhara Group",
+    "bashundhara": "Bashundhara Group",
+    "partex group": "Partex Group",
+    "olympic industries": "Olympic Industries",
+
+    # Pharmaceuticals & Healthcare
+    "square pharmaceuticals": "Square Pharmaceuticals Limited",
+    "square pharma": "Square Pharmaceuticals Limited",
+    "incepta pharmaceuticals": "Incepta Pharmaceuticals",
+    "incepta pharma": "Incepta Pharmaceuticals",
+    "incepta": "Incepta Pharmaceuticals",
+    "beximco pharmaceuticals": "Beximco Pharmaceuticals",
+    "beximco pharma": "Beximco Pharmaceuticals",
+    "beximco group": "Beximco Group",
+    "renata limited": "Renata Limited",
+    "renata pharma": "Renata Limited",
+    "renata": "Renata Limited",
+    "glaxosmithkline bangladesh": "GlaxoSmithKline (GSK) Bangladesh",
+    "glaxosmithkline": "GlaxoSmithKline (GSK) Bangladesh",
+    "gsk bangladesh": "GlaxoSmithKline (GSK) Bangladesh",
+    "gsk": "GlaxoSmithKline (GSK) Bangladesh",
+    "sanofi pharmaceutical": "Sanofi Bangladesh",
+    "sanofi bangladesh": "Sanofi Bangladesh",
+    "sanofi": "Sanofi Bangladesh",
+    "novartis bangladesh": "Novartis (Bangladesh) Limited",
+    "novartis": "Novartis (Bangladesh) Limited",
+    "nuvista pharma": "Nuvista Pharma Limited",
+    "nuvista": "Nuvista Pharma Limited",
+    "nipro jmi pharma": "NIPRO JMI Pharma Ltd",
+    "nipro jmi": "NIPRO JMI Pharma Ltd",
+    "sun pharmaceutical industries": "Sun Pharmaceutical Bangladesh",
+    "sun pharmaceutical": "Sun Pharmaceutical Bangladesh",
+    "sun pharma": "Sun Pharmaceutical Bangladesh",
+    "astrazeneca": "AstraZeneca Bangladesh",
+    "healthcare pharmaceuticals": "Healthcare Pharmaceuticals",
+    "healthcare pharma": "Healthcare Pharmaceuticals",
+    "eskayef pharmaceuticals": "Eskayef Pharmaceuticals (SK+F)",
+    "eskayef": "Eskayef Pharmaceuticals (SK+F)",
+    "sk+f": "Eskayef Pharmaceuticals (SK+F)",
+    "aristopharma": "Aristopharma Limited",
+    "acme laboratories": "The ACME Laboratories Ltd.",
+    "acme pharma": "The ACME Laboratories Ltd.",
+    "opsonin pharma": "Opsonin Pharma Limited",
+    "opsonin": "Opsonin Pharma Limited",
+    "beacon pharmaceuticals": "Beacon Pharmaceuticals",
+    "beacon pharma": "Beacon Pharmaceuticals",
+    "popular pharmaceuticals": "Popular Pharmaceuticals",
+    "popular pharma": "Popular Pharmaceuticals",
+    "evercare hospital": "Evercare Hospital Dhaka",
+    "square hospital": "Square Hospital",
+    "united hospital": "United Hospital Dhaka",
+    "labaid group": "Labaid Group",
+    "labaid hospital": "Labaid Hospital",
+    "roche bangladesh": "Roche Bangladesh",
+    "roche": "Roche Bangladesh",
+    "bayer bangladesh": "Bayer Bangladesh",
+    "bayer": "Bayer Bangladesh",
+    "basf bangladesh": "BASF Bangladesh",
+    "basf": "BASF Bangladesh",
+
+    # Telecommunications & Networks
+    "grameenphone": "Grameenphone (Telenor)",
+    "robi axiata": "Robi Axiata Limited",
+    "robi": "Robi Axiata Limited",
+    "banglalink digital communications": "Banglalink (VEON)",
+    "banglalink": "Banglalink (VEON)",
+    "teletalk bangladesh": "Teletalk Bangladesh Limited",
+    "teletalk": "Teletalk Bangladesh Limited",
+    "summit communications": "Summit Communications",
+    "fiber@home": "Fiber@Home",
+    "amber it": "Amber IT",
+    "amberit": "Amber IT",
+    "link3 technologies": "Link3 Technologies",
+    "link3": "Link3 Technologies",
+    "carnival internet": "Carnival Internet",
+    "dot internet": "Dot Internet",
+
+    # Energy, Oil & Power
+    "chevron bangladesh": "Chevron Bangladesh",
+    "chevron": "Chevron Bangladesh",
+    "shell bangladesh": "Shell Bangladesh",
+    "shell": "Shell Bangladesh",
+    "british petroleum": "BP Bangladesh",
+    "bp bangladesh": "BP Bangladesh",
+    "exxonmobil": "ExxonMobil Bangladesh",
+    "totalenergies": "TotalEnergies Bangladesh",
+    "petromax lpg": "Petromax LPG",
+    "petromax": "Petromax LPG",
+    "linde bangladesh": "Linde Bangladesh Limited",
+    "linde": "Linde Bangladesh Limited",
+    "omera petroleum": "Omera Petroleum Limited",
+    "omera": "Omera Petroleum Limited",
+    "summit power": "Summit Power Limited",
+    "orion group": "Orion Group Bangladesh",
+
+    # Electronics & Tech Multinationals
+    "siemens bangladesh": "Siemens Bangladesh Limited",
+    "siemens": "Siemens Bangladesh Limited",
+    "ericsson bangladesh": "Ericsson Bangladesh",
+    "ericsson": "Ericsson Bangladesh",
+    "huawei technologies bangladesh": "Huawei Technologies Bangladesh",
+    "huawei bangladesh": "Huawei Technologies Bangladesh",
+    "huawei": "Huawei Technologies Bangladesh",
+    "samsung electronics bangladesh": "Samsung Electronics Bangladesh",
+    "samsung electronics": "Samsung Electronics Bangladesh",
+    "samsung bangladesh": "Samsung Electronics Bangladesh",
+    "oppo bangladesh": "Oppo Bangladesh",
+    "oppo": "Oppo Bangladesh",
+    "xiaomi bangladesh": "Xiaomi Bangladesh",
+    "xiaomi": "Xiaomi Bangladesh",
+    "sony bangladesh": "Sony Bangladesh",
+    "lg electronics bangladesh": "LG Electronics Bangladesh",
+    "lg electronics": "LG Electronics Bangladesh",
+    "panasonic bangladesh": "Panasonic Bangladesh",
+    "philips bangladesh": "Philips Bangladesh",
+    "whirlpool bangladesh": "Whirlpool Bangladesh Ltd",
+    "whirlpool": "Whirlpool Bangladesh Ltd",
+    "mitsubishi electric": "Mitsubishi Electric",
+    "daewoo": "Daewoo Bangladesh",
+    "microsoft bangladesh": "Microsoft Bangladesh",
+    "oracle bangladesh": "Oracle Bangladesh",
+    "ibm bangladesh": "IBM Bangladesh",
+    "intel corporation": "Intel Bangladesh",
+    "dell technologies": "Dell Technologies",
+    "dell bangladesh": "Dell Technologies",
+    "hp inc.": "HP Inc. Bangladesh",
+    "hp inc": "HP Inc. Bangladesh",
+    "accenture bangladesh": "Accenture",
+
+    # Banking & Financial Institutions
+    "brac bank": "BRAC Bank Limited",
+    "city bank bangladesh": "The City Bank Limited",
+    "the city bank": "The City Bank Limited",
+    "dutch-bangla bank": "Dutch-Bangla Bank (DBBL)",
+    "dbbl": "Dutch-Bangla Bank (DBBL)",
+    "eastern bank limited": "Eastern Bank (EBL)",
+    "eastern bank": "Eastern Bank (EBL)",
+    "ebl": "Eastern Bank (EBL)",
+    "standard chartered bangladesh": "Standard Chartered Bangladesh (SCB)",
+    "standard chartered bank": "Standard Chartered Bangladesh (SCB)",
+    "standard chartered": "Standard Chartered Bangladesh (SCB)",
+    "scb bangladesh": "Standard Chartered Bangladesh (SCB)",
+    "hsbc bangladesh": "HSBC Bangladesh",
+    "mutual trust bank": "Mutual Trust Bank (MTB)",
+    "prime bank limited": "Prime Bank Limited",
+    "prime bank": "Prime Bank Limited",
+    "dhaka bank": "Dhaka Bank Limited",
+    "bank asia": "Bank Asia Limited",
+    "united commercial bank": "United Commercial Bank (UCB)",
+    "ucb": "United Commercial Bank (UCB)",
+    "islami bank bangladesh": "Islami Bank Bangladesh",
+    "idlc finance": "IDLC Finance Limited",
+    "idlc": "IDLC Finance Limited",
+    "ipdc finance": "IPDC Finance",
+    "ipdc": "IPDC Finance",
+    "lankabangla finance": "LankaBangla Finance",
+
+    # Cement, Steel & Heavy Industry
+    "lafargeholcim cement": "LafargeHolcim Bangladesh",
+    "lafargeholcim": "LafargeHolcim Bangladesh",
+    "heidelberg cement": "Heidelberg Cement Bangladesh",
+    "heidelberg": "Heidelberg Cement Bangladesh",
+    "cemex cement": "Cemex Cement Bangladesh",
+    "cemex": "Cemex Cement Bangladesh",
+    "crown cement": "Crown Cement",
+    "premier cement": "Premier Cement",
+    "seven rings cement": "Seven Rings Cement",
+    "bsrm group": "BSRM Group",
+    "bsrm": "BSRM Group",
+    "ksrm": "KSRM",
+    "gph ispat": "GPH Ispat",
+    "anwar group of industries": "Anwar Group of Industries",
+    "anwar group": "Anwar Group of Industries",
+
+    # Tobacco & Conglomerates
+    "british american tobacco bangladesh": "British American Tobacco Bangladesh (BATB)",
+    "british american tobacco": "British American Tobacco (BATB)",
+    "bat bangladesh": "British American Tobacco Bangladesh (BATB)",
+    "batb": "British American Tobacco Bangladesh (BATB)",
+    "japan tobacco international": "Japan Tobacco International (JTI)",
+    "japan tobacco": "Japan Tobacco International (JTI)",
+    "jti bangladesh": "Japan Tobacco International (JTI)",
+    "jti": "Japan Tobacco International (JTI)",
+    "philip morris international": "Philip Morris International",
+    "philip morris": "Philip Morris International",
+
+    # Logistics & Shipping
+    "mediterranean shipping company": "Mediterranean Shipping Company (MSC)",
+    "msc bangladesh": "Mediterranean Shipping Company (MSC)",
+    "maersk bangladesh": "Maersk Bangladesh",
+    "maersk line": "Maersk Bangladesh",
+    "cma cgm bangladesh": "CMA CGM Bangladesh",
+    "cma cgm": "CMA CGM Bangladesh",
+    "cosco shipping lines": "COSCO Shipping Lines",
+    "cosco": "COSCO Shipping Lines",
+    "hapag-lloyd ag": "Hapag-Lloyd AG Bangladesh",
+    "hapag-lloyd": "Hapag-Lloyd AG Bangladesh",
+    "dhl express bangladesh": "DHL Express Bangladesh",
+    "dhl express": "DHL Express Bangladesh",
+    "dhl bangladesh": "DHL Express Bangladesh",
+    "fedex corporation": "FedEx Bangladesh",
+    "fedex bangladesh": "FedEx Bangladesh",
+    "ups bangladesh": "UPS Bangladesh",
+    "aramex bangladesh": "Aramex Bangladesh",
+    "redx logistics": "RedX Logistics",
+    "redx": "RedX Logistics",
+    "paperfly": "Paperfly",
+
+    # Beverages & Food
+    "coca-cola bangladesh": "Coca-Cola Bangladesh",
+    "coca cola bangladesh": "Coca-Cola Bangladesh",
+    "pepsico bangladesh": "PepsiCo Bangladesh",
+    "arla food bangladesh": "Arla Foods Bangladesh",
+    "arla food": "Arla Foods Bangladesh",
+    "arla foods": "Arla Foods Bangladesh",
+
+    # Agriculture, Chemicals & Paints
+    "c.p. bangladesh": "C.P. Bangladesh Co, Ltd.",
+    "syngenta bangladesh": "Syngenta Bangladesh",
+    "syngenta": "Syngenta Bangladesh",
+    "a&e bangladesh": "A&E Bangladesh",
+    "berger paints bangladesh": "Berger Paints Bangladesh Limited",
+    "berger paints": "Berger Paints Bangladesh Limited",
+    "asian paints bangladesh": "Asian Paints Bangladesh Ltd.",
+    "asian paints": "Asian Paints Bangladesh Ltd.",
+    "kansai nerolac paints": "Kansai Nerolac Paints (Bangladesh) Ltd.",
+    "kansai nerolac": "Kansai Nerolac Paints (Bangladesh) Ltd.",
+    "nippon paint india": "Nippon Paint Bangladesh",
+    "nippon paint": "Nippon Paint Bangladesh",
+    "jotun paint": "Jotun Paints Bangladesh",
+    "jotun": "Jotun Paints Bangladesh",
+
+    # Engineering & Construction EPC
+    "sumitomo corporation": "Sumitomo Corporation Bangladesh",
+    "sumitomo": "Sumitomo Corporation Bangladesh",
+    "marubeni corporation": "Marubeni Corporation",
+    "marubeni": "Marubeni Corporation",
+    "hyundai engineering & construction": "Hyundai Engineering & Construction",
+    "hyundai e&c": "Hyundai Engineering & Construction",
+    "sinohydro": "Sinohydro Corporation",
+    "power china": "Power China Bangladesh",
+    "powerchina": "Power China Bangladesh",
+    "nippon koei": "Nippon Koei",
+    "smec international": "SMEC International",
+    "smec": "SMEC International",
+    "samsung c&t corporation": "Samsung C&T Corporation",
+    "samsung c&t": "Samsung C&T Corporation",
+    "posco e&c": "POSCO E&C Bangladesh",
+
+    # Fashion & Retail
+    "bata shoe company": "Bata Shoe Company (Bangladesh) Ltd.",
+    "bata bangladesh": "Bata Shoe Company (Bangladesh) Ltd.",
+    "apex footwear": "Apex Footwear Limited",
+    "l'oreal bangladesh": "L'Oréal Bangladesh",
+    "l'oreal": "L'Oréal Bangladesh",
+    "marks & spencer": "Marks & Spencer Bangladesh",
+    "uniqlo": "UNIQLO / Fast Retailing",
+    "fast retailing": "Fast Retailing",
+    "h&m bangladesh": "H&M Bangladesh",
+    "inditex bangladesh": "Inditex / Zara Bangladesh",
+    "zara bangladesh": "Zara Bangladesh",
+    "decathlon bangladesh": "Decathlon Bangladesh",
+    "youngone corporation": "Youngone Corporation Bangladesh",
+    "youngone": "Youngone Corporation Bangladesh",
+
+    # Packaging & Textiles
+    "avery dennison bangladesh": "Avery Dennison Bangladesh",
+    "avery dennison": "Avery Dennison Bangladesh",
+    "sml bangladesh": "SML Bangladesh",
+    "itl bangladesh": "ITL Bangladesh Pvt. Ltd.",
+    "amann bangladesh": "AMANN Bangladesh",
+    "r-pac bangladesh": "r-pac Bangladesh",
+    "jf&i packaging": "JF&I Packaging (BD) LTD",
+
+    # Consulting & Auditing
+    "kpmg bangladesh": "KPMG Bangladesh (Rahman Rahman Huq)",
+    "kpmg": "KPMG Bangladesh (Rahman Rahman Huq)",
+    "ernst & young bangladesh": "Ernst & Young (EY) Bangladesh",
+    "ernst & young": "Ernst & Young (EY) Bangladesh",
+    "ey bangladesh": "Ernst & Young (EY) Bangladesh",
+    "deloitte bangladesh": "Deloitte Bangladesh",
+    "deloitte": "Deloitte Bangladesh",
+    "pwc bangladesh": "PwC Bangladesh",
+    "pwc": "PwC Bangladesh",
+
+    # E-commerce & Marketplaces
+    "daraz bangladesh": "Daraz Bangladesh (Alibaba Group)",
+    "daraz": "Daraz Bangladesh (Alibaba Group)",
+    "rokomari": "Rokomari.com",
+    "pickaboo": "Pickaboo",
+    "foodpanda bangladesh": "Foodpanda Bangladesh",
+    "foodpanda": "Foodpanda Bangladesh"
+}
+
+# Pre-sort keys by length descending for greedy substring matching
+BD_COMPANIES_SORTED = sorted(BD_COMPANIES_MAP.keys(), key=len, reverse=True)
+
+# Comprehensive Directory of Worldwide Remote-First Companies & Platforms
+GLOBAL_REMOTE_COMPANIES_MAP = {
+    "gitlab": "GitLab",
+    "automattic": "Automattic (WordPress)",
+    "zapier": "Zapier",
+    "buffer": "Buffer",
+    "basecamp": "37signals / Basecamp",
+    "37signals": "37signals",
+    "doist": "Doist",
+    "duckduckgo": "DuckDuckGo",
+    "canonical": "Canonical (Ubuntu)",
+    "elastic": "Elastic",
+    "github": "GitHub",
+    "stripe": "Stripe",
+    "shopify": "Shopify",
+    "vercel": "Vercel",
+    "supabase": "Supabase",
+    "cloudflare": "Cloudflare",
+    "linear": "Linear",
+    "retool": "Retool",
+    "openai": "OpenAI",
+    "anthropic": "Anthropic",
+    "scale ai": "Scale AI",
+    "scale.ai": "Scale AI",
+    "palantir technologies": "Palantir Technologies",
+    "palantir": "Palantir Technologies",
+    "databricks": "Databricks",
+    "snowflake": "Snowflake",
+    "cohere": "Cohere",
+    "mistral ai": "Mistral AI",
+    "mistral": "Mistral AI",
+    "perplexity ai": "Perplexity AI",
+    "perplexity": "Perplexity AI",
+    "cursor": "Cursor (Anysphere)",
+    "anysphere": "Anysphere",
+    "turing": "Turing",
+    "micro1": "Micro1",
+    "dataannotation.tech": "DataAnnotation.tech",
+    "dataannotation": "DataAnnotation.tech",
+    "freehire.me": "Freehire.me",
+    "freehire": "Freehire.me",
+    "outlier.ai": "Outlier AI",
+    "outlier ai": "Outlier AI",
+    "outlier": "Outlier AI",
+    "mindrift.ai": "Mindrift",
+    "mindrift": "Mindrift",
+    "alignerr.com": "Alignerr",
+    "alignerr": "Alignerr",
+    "remotasks": "Remotasks (Scale AI)",
+    "toptal": "Toptal",
+    "braintrust": "Braintrust",
+    "andela": "Andela",
+    "crossover": "Crossover",
+    "bitovi": "Bitovi",
+    "clevertech": "Clevertech",
+    "1password": "1Password",
+    "mozilla": "Mozilla",
+    "wikimedia foundation": "Wikimedia Foundation",
+    "sourcegraph": "Sourcegraph",
+    "hashicorp": "HashiCorp",
+    "docker": "Docker",
+    "postman": "Postman",
+    "mongodb": "MongoDB",
+    "redis": "Redis",
+    "digitalocean": "DigitalOcean",
+    "grafana labs": "Grafana Labs",
+    "grafana": "Grafana Labs",
+    "temporal technologies": "Temporal Technologies",
+    "temporal": "Temporal Technologies",
+    "hugging face": "Hugging Face",
+    "weights & biases": "Weights & Biases",
+    "modal labs": "Modal Labs",
+    "together ai": "Together AI",
+    "groq": "Groq",
+    "runway ai": "Runway AI",
+    "runway": "Runway AI",
+    "replit": "Replit",
+    "midjourney": "Midjourney",
+    "elevenlabs": "ElevenLabs"
+}
+
+GLOBAL_REMOTE_COMPANIES_SORTED = sorted(GLOBAL_REMOTE_COMPANIES_MAP.keys(), key=len, reverse=True)
 
 def clean_text(text: str) -> str:
     if not text:
@@ -92,7 +599,7 @@ def is_job_closed_or_expired(full_text: str) -> bool:
     if any(indicator in text_lower for indicator in closed_indicators):
         return True
 
-    # 1. Match deadline patterns like "Deadline 30 Jun, 2023", "Deadline: 15 Jan 2024", "Deadline: 2024-05-10"
+    # Match deadline patterns like "Deadline 30 Jun, 2023", "Deadline: 15 Jan 2024", "Deadline: 2024-05-10"
     deadline_patterns = [
         r'deadline\s*:?\s*(\d{1,2})\s+([a-z]+),?\s+(\d{4})',
         r'deadline\s*:?\s*([a-z]+)\s+(\d{1,2}),?\s+(\d{4})',
@@ -109,7 +616,7 @@ def is_job_closed_or_expired(full_text: str) -> bool:
                 if g in ["2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025"]:
                     return True
 
-    # 2. Check if text mentions expired past years (2020-2025) without 2026
+    # Check if text mentions expired past years (2020-2025) without 2026
     if any(yr in text_lower for yr in ["2020", "2021", "2022", "2023", "2024", "2025"]):
         if "2026" not in text_lower:
             return True
@@ -135,8 +642,31 @@ def is_homepage_or_directory_url(url: str) -> bool:
         return False
     if "turing.com" in url_clean and "/jobs" in url_clean:
         return False
+    if "dataannotation.tech" in url_clean:
+        return False
+    if "freehire.me" in url_clean:
+        return False
+    if "outlier.ai" in url_clean:
+        return False
+    if "mindrift.ai" in url_clean:
+        return False
+    if "alignerr.com" in url_clean:
+        return False
+    if "remotasks.com" in url_clean:
+        return False
+    if "scale.com" in url_clean and ("/careers" in url_clean or "/jobs" in url_clean):
+        return False
+    if "levels.fyi" in url_clean and "/jobs" in url_clean:
+        return False
+    if "wellfound.com" in url_clean and "/jobs" in url_clean:
+        return False
+    if "workatastartup.com" in url_clean:
+        return False
     if "glassdoor.com" in url_clean and ("/job-listing" in url_clean or "/job/" in url_clean or "/partner/jobListing" in url_clean):
         return False
+    if "linkedin.com" in url_clean:
+        if any(ok in url_clean for ok in ["/jobs/view/", "/posts/", "/feed/update/", "/pulse/", "/company/"]):
+            return False
     if "indeed.com" in url_clean:
         if "/q-" in url_clean or "/jobs?" in url_clean or "/cmp/" in url_clean or "/browsejobs" in url_clean:
             return True
@@ -145,7 +675,7 @@ def is_homepage_or_directory_url(url: str) -> bool:
 
     path = re.sub(r'^https?://[^/]+', '', url_clean).strip("/")
     if not path or path == "":
-        return True  # root homepage e.g. https://wpdeveloper.com
+        return True
 
     segments = path.split("/")
     GENERIC_SINGLE_SEGMENTS = {
@@ -166,15 +696,12 @@ def is_homepage_or_directory_url(url: str) -> bool:
 def extract_text_from_html(raw_html: str, max_chars: int = 2000) -> str:
     """Strip HTML tags, unescape entities, and return clean readable text."""
     raw_html = html.unescape(raw_html)
-    # Remove scripts, styles, navigations
     raw_html = re.sub(r'<script[^>]*>.*?</script>', ' ', raw_html, flags=re.DOTALL | re.IGNORECASE)
     raw_html = re.sub(r'<style[^>]*>.*?</style>', ' ', raw_html, flags=re.DOTALL | re.IGNORECASE)
     raw_html = re.sub(r'<nav[^>]*>.*?</nav>', ' ', raw_html, flags=re.DOTALL | re.IGNORECASE)
     raw_html = re.sub(r'<header[^>]*>.*?</header>', ' ', raw_html, flags=re.DOTALL | re.IGNORECASE)
     raw_html = re.sub(r'<footer[^>]*>.*?</footer>', ' ', raw_html, flags=re.DOTALL | re.IGNORECASE)
-    # Strip remaining tags
     text = re.sub(r'<[^>]+>', ' ', raw_html)
-    # Collapse whitespace
     text = re.sub(r'\s+', ' ', text).strip()
     return text[:max_chars]
 
@@ -182,15 +709,13 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
     """
     Directly fetches and verifies the live web page of the job.
     - Detects and rejects closed/expired jobs.
-    - Rejects restricted clearance jobs (e.g. DV Clearance, UK only).
-    - Extracts the REAL company name from Open Graph tags, structured HTML selectors.
-    - Extracts live page text content for LLM enrichment.
+    - Rejects restricted clearance jobs.
+    - Extracts the real company name from Open Graph tags and JSON-LD.
+    - Extracts live page text content for AI scoring.
     """
     if not url or not url.startswith("http"):
         return {"is_valid": False, "reason": "Invalid URL"}
 
-    # Facebook requires user session so automated HTTP fetch redirects or blocks.
-    # Accept Facebook job posts since they are already parsed and verified from snippet.
     if "facebook.com" in url.lower():
         return {
             "is_valid": True,
@@ -208,7 +733,7 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
                 "Accept-Language": "en-US,en;q=0.9"
             }
         )
-        with urllib.request.urlopen(req, timeout=3.0) as response:
+        with urllib.request.urlopen(req, timeout=3.5) as response:
             if response.status >= 400:
                 return {"is_valid": False, "reason": f"HTTP status {response.status}"}
                 
@@ -221,11 +746,11 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
             if is_job_closed_or_expired(html_lower):
                 return {"is_valid": False, "reason": "Job is closed, expired, or deadline has passed"}
 
-            # 2. Clearance / Ineligible check for Bangladesh / Global candidates
+            # 2. Clearance / Ineligible check
             if is_restricted_for_bd_candidate(html_lower):
-                return {"is_valid": False, "reason": "Requires localized clearance / restricted citizenship (e.g. DV/SC Clearance or UK/US only)"}
+                return {"is_valid": False, "reason": "Requires localized clearance / restricted citizenship"}
                 
-            # 3. Check for old age indicators in HTML (years ago, months ago > 2)
+            # 3. Check for old age indicators in HTML
             if re.search(r'(\d+)\s+years?\s+ago', html_content, re.IGNORECASE):
                 return {"is_valid": False, "reason": "Job is > 1 year old"}
             if re.search(r'([0-9\u09e6-\u09ef]+)\s+(?:\u09ac\u099b\u09b0|\u09ac\u099b\u09b0 \u0986\u0997\u09c7)', html_content):
@@ -235,12 +760,12 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
             if month_match and int(month_match.group(1)) > 2:
                 return {"is_valid": False, "reason": f"Job is {month_match.group(1)} months old (> 60 days)"}
 
-            # 3. Extract real company, title & date from live page HTML
+            # 4. Extract real company, title & date from live page HTML
             page_title = ""
             page_company = ""
             page_date = None
 
-            # --- Strategy A: JSON-LD structured data (most job boards) ---
+            # --- Strategy A: JSON-LD structured data ---
             jsonld_match = re.search(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.+?)</script>', html_content, re.DOTALL | re.IGNORECASE)
             if jsonld_match:
                 try:
@@ -291,6 +816,18 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
                 c_match = re.search(r'class="[^"]*topcard__flavor--black-link[^"]*"[^>]*>\s*([^<]+)', html_content)
                 if c_match:
                     page_company = c_match.group(1).strip()
+                # Strategy C2: LinkedIn Posts, Feeds & Pulse Articles
+                if "/posts/" in url or "/feed/update/" in url or "/pulse/" in url:
+                    p_match = re.search(r'<p[^>]*class="[^"]*attributed-text-segment-list__content[^"]*"[^>]*>([\s\S]*?)</p>', html_content, re.IGNORECASE)
+                    if p_match:
+                        live_text = clean_text(p_match.group(1))
+                    elif og_title:
+                        live_text = og_title.group(1).strip()
+                    # Look for poster name in title: "... | Author Name"
+                    if not page_company:
+                        author_split = re.split(r'\s*\|\s*', page_title or (og_title.group(1) if og_title else ""))
+                        if len(author_split) > 1 and len(author_split[-1].strip()) < 40:
+                            page_company = author_split[-1].strip()
 
             # --- Strategy D: Next Ventures BD specific ---
             if "nextventures.io" in url:
@@ -305,7 +842,7 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
                 if html_title_match:
                     page_title = html_title_match.group(1).strip()
 
-            # Extract live page text for LLM enrichment
+            # Extract live page text for AI scoring
             live_text = extract_text_from_html(html_content, max_chars=1800)
                     
             return {
@@ -330,7 +867,7 @@ def parse_and_validate_date(text: str, offset_seed: int = 0) -> tuple[Optional[s
 
     text_lower = text.lower()
 
-    # 1. Check for old relative indicators: "5 years ago", "1 year ago", "4 months ago", "3 months ago"
+    # 1. Check for old relative indicators: "5 years ago", "1 year ago", "4 months ago"
     old_rel = re.search(r'(\d+)\s+(year|month)s?\s+ago', text_lower)
     if old_rel:
         qty = int(old_rel.group(1))
@@ -338,7 +875,7 @@ def parse_and_validate_date(text: str, offset_seed: int = 0) -> tuple[Optional[s
         if unit.startswith("year") or (unit.startswith("month") and qty > 2):
             return None, False
 
-    # 2. Match fresh relative dates: "3 days ago", "1 week ago", "2 hours ago", "1 month ago", "yesterday", "today"
+    # 2. Match fresh relative dates
     if "today" in text_lower or "just now" in text_lower:
         return CURRENT_DATE.isoformat() + "Z", True
     if "yesterday" in text_lower:
@@ -368,7 +905,7 @@ def parse_and_validate_date(text: str, offset_seed: int = 0) -> tuple[Optional[s
             dt = CURRENT_DATE
         return dt.isoformat() + "Z", True
 
-    # 3. Match explicit dates like "Jul 15, 2026", "Aug 20, 2026", "September 1, 2026"
+    # 3. Match explicit dates like "Jul 15, 2026", "September 1, 2026"
     months = r'(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)'
     abs_match = re.search(rf'({months})\s+(\d{{1,2}}),?\s+(\d{{4}})', text_lower)
     if abs_match:
@@ -393,7 +930,6 @@ def parse_and_validate_date(text: str, offset_seed: int = 0) -> tuple[Optional[s
         if "2026" not in text:
             return None, False
 
-    # No date found in text: do not fabricate timestamps. Return None so UI shows 'Date not found'
     return None, True
 
 def parse_real_salary(text: str) -> tuple[Optional[int], Optional[int], Optional[str], Optional[str]]:
@@ -434,17 +970,18 @@ def parse_real_salary(text: str) -> tuple[Optional[int], Optional[int], Optional
     return None, None, None, None
 
 def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -> tuple[str, str, str]:
-    """Extract accurate company, clean title, and location."""
+    """Extract accurate company, clean title, and location with deep company lookup."""
     full_text = f"{raw_title} {snippet}"
+    full_text_lower = full_text.lower()
     title = raw_title
 
-    title = re.sub(r'\s*[\-\|\:]\s*(LinkedIn|Careerjet|Bdjobs|BD Tech Jobs|Turing|Micro1|Next Ventures|Next-Ventures|Indeed|RemoteOK|Glassdoor|Workable|Factorial|Jora|Foundit|SimplyHired|Upwork|Arc).*$', '', title, flags=re.IGNORECASE).strip()
+    title = re.sub(r'\s*[\-\|\:]\s*(LinkedIn|Careerjet|Bdjobs|BD Tech Jobs|Turing|Micro1|Next Ventures|Next-Ventures|Indeed|RemoteOK|Glassdoor|Workable|Factorial|Jora|Foundit|SimplyHired|Upwork|Arc|Outlier|Mindrift|DataAnnotation).*$', '', title, flags=re.IGNORECASE).strip()
 
     company = ""
     clean_title = title
-    location = "Dhaka, Bangladesh" if ("bangladesh" in full_text.lower() or "dhaka" in full_text.lower()) else "Remote / Worldwide"
+    location = "Dhaka, Bangladesh" if ("bangladesh" in full_text_lower or any(c in full_text_lower for c in BD_CITIES)) else "Remote / Worldwide"
 
-    # Specific Platform Extraction: Facebook CSE Groups / Posts
+    # Specific Platform: Facebook CSE Groups / Posts
     if "facebook.com" in url.lower():
         cleaned_snip = re.sub(r'^\d+\s+(?:days?|hours?|mins?|weeks?)\s+ago\s+[—\-]\s*', '', snippet).strip()
         m_fb = re.search(r'(?:We[\’\x27]re\s+Hiring|Hiring|Vacancy|Opening)\s*:\s*([^|.\n]+?)(?:\|\s*|\bat\s+|\s+in\s+)([A-Za-z0-9\s,\.\(\)&-]+?)(?:\|\s*|\,\s*|\.\s*|$)', cleaned_snip, re.IGNORECASE)
@@ -460,10 +997,10 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
             company = t_clean if (t_clean and len(t_clean) < 30) else "CSE Community Hiring"
         if not clean_title or clean_title == "GENERIC_COLLECTION_PAGE":
             clean_title = "Software Engineer / Developer"
-        location = "Dhaka, Bangladesh" if any(w in full_text.lower() for w in ["dhaka", "bangladesh", "motijheel", "gulshan", "banani", "uttara", "mirpur"]) else "Remote"
+        location = "Dhaka, Bangladesh" if any(w in full_text_lower for w in BD_CITIES + ["bangladesh"]) else "Remote"
         return company, clean_title, location
 
-    # Specific Platform Extraction: Glassdoor
+    # Specific Platform: Glassdoor
     if "glassdoor.com" in url.lower():
         m_gd = re.search(r'(?:[A-Za-z0-9\s]+\s+)?([A-Za-z0-9\s\.\,\&-]+?)\s+hiring\s+(.+?)(?:\.\.\.|\s*[\-\|]|\s*$)', raw_title, re.IGNORECASE)
         if m_gd:
@@ -474,7 +1011,7 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
             if t and len(t) > 3:
                 clean_title = t
 
-    # Specific Platform Extraction: Micro1
+    # Specific Platform: Micro1
     if "micro1.ai" in url.lower():
         company = "Micro1"
         m_m1 = re.search(r'(?:Role Title|Job Title)\s*:\s*([^.\n]+?)(?:Job Type|Role Type|Location|\.|$)', snippet, re.IGNORECASE)
@@ -482,7 +1019,7 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
             clean_title = m_m1.group(1).strip()
         location = "Remote (Worldwide)"
 
-    # Specific Platform Extraction: Arc.dev
+    # Specific Platform: Arc.dev
     if "arc.dev" in url.lower():
         company = "Arc.dev"
         t_clean = re.sub(r'\s*[\-\|]\s*Arc.*$', '', raw_title, flags=re.IGNORECASE).strip()
@@ -491,13 +1028,136 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
             clean_title = t_clean
         location = "Remote (Worldwide)"
 
-    # Specific Platform Extraction: Turing
+    # Specific Platform: Turing
     if "turing.com" in url.lower():
         company = "Turing (US Partner)"
         t_clean = re.sub(r'\s*[\-\|]\s*Turing.*$', '', raw_title, flags=re.IGNORECASE).strip()
         if t_clean and len(t_clean) > 4 and "turing" not in t_clean.lower():
             clean_title = t_clean
         location = "Remote (Worldwide)"
+
+    # Specific Platform: DataAnnotation.tech
+    if "dataannotation.tech" in url.lower():
+        company = "DataAnnotation"
+        clean_title = re.sub(r'\s*[\-\|]\s*(DataAnnotation|Data Annotation).*$', '', raw_title, flags=re.IGNORECASE).strip()
+        if not clean_title or any(w in clean_title.lower() for w in ["home", "login", "signup", "workers", "projects"]):
+            clean_title = "Software Developer - AI Evaluator / Trainer"
+        location = "Remote (Worldwide)"
+
+    # Specific Platform: Freehire.me
+    if "freehire.me" in url.lower():
+        clean_title = re.sub(r'\s*[\-\|]\s*(Freehire|Freehire\.me).*$', '', raw_title, flags=re.IGNORECASE).strip()
+        company = "Freehire Partner"
+        m_fh = re.search(r'at\s+([A-Za-z0-9\s,\.\(\)&-]+?)(?:\s+in|\.|\,|$)', snippet, re.IGNORECASE)
+        if m_fh and m_fh.group(1).strip().lower() not in NON_COMPANY_WORDS:
+            company = m_fh.group(1).strip()
+        if not clean_title or clean_title.lower() in ["jobs", "careers", "home"]:
+            clean_title = "Remote Software Engineer"
+        location = "Remote (Worldwide)"
+
+    # Specific Platform: Outlier AI
+    if "outlier.ai" in url.lower():
+        company = "Outlier AI"
+        clean_title = re.sub(r'\s*[\-\|]\s*(Outlier|Outlier AI).*$', '', raw_title, flags=re.IGNORECASE).strip()
+        if not clean_title or any(w in clean_title.lower() for w in ["home", "experts", "jobs"]):
+            clean_title = "AI Code Trainer / Software Specialist"
+        location = "Remote (Worldwide)"
+
+    # Specific Platform: Mindrift
+    if "mindrift.ai" in url.lower():
+        company = "Mindrift"
+        clean_title = re.sub(r'\s*[\-\|]\s*(Mindrift).*$', '', raw_title, flags=re.IGNORECASE).strip()
+        if not clean_title or any(w in clean_title.lower() for w in ["home", "experts", "jobs"]):
+            clean_title = "AI Tutor / Code Specialist"
+        location = "Remote (Worldwide)"
+
+    # Specific Platform: Alignerr
+    if "alignerr.com" in url.lower():
+        company = "Alignerr"
+        clean_title = re.sub(r'\s*[\-\|]\s*(Alignerr).*$', '', raw_title, flags=re.IGNORECASE).strip()
+        if not clean_title or any(w in clean_title.lower() for w in ["home", "experts", "jobs", "apply"]):
+            clean_title = "AI Evaluator / Technical Specialist"
+        location = "Remote (Worldwide)"
+
+    # Specific Platform: Remotasks
+    if "remotasks.com" in url.lower():
+        company = "Remotasks (Scale AI)"
+        clean_title = "AI Trainer & Data Annotator"
+        location = "Remote (Worldwide)"
+
+    # Specific Platform: Wellfound
+    if "wellfound.com" in url.lower():
+        m_wf = re.search(r'([A-Za-z0-9\s\.\,\&-]+?)\s+is\s+hiring\s+a\s+(.+?)(?:\s+in|\.|\,|$)', snippet, re.IGNORECASE)
+        if m_wf:
+            company = m_wf.group(1).strip()
+            clean_title = m_wf.group(2).strip()
+        else:
+            clean_title = re.sub(r'\s*[\-\|]\s*Wellfound.*$', '', raw_title, flags=re.IGNORECASE).strip()
+            company = "Wellfound Startup"
+        location = "Remote (Worldwide)"
+
+    # Specific Platform: LinkedIn Feed Posts, Personal Hiring Announcements & Pulse
+    if "linkedin.com" in url.lower() and "/jobs/view/" not in url.lower():
+        clean_text_snip = f"{raw_title} {snippet}"
+        poster_name = ""
+        post_headline = raw_title
+        if " | " in raw_title:
+            parts = raw_title.split(" | ")
+            poster_cand = parts[-1].strip()
+            if len(poster_cand) < 40 and not any(kw in poster_cand.lower() for kw in ["hiring", "developer", "engineer", "job"]):
+                poster_name = poster_cand
+            post_headline = " | ".join(parts[:-1]).strip()
+        elif " on LinkedIn:" in raw_title:
+            author_m = re.search(r'^([^|:\n]+?)\s+on\s+LinkedIn\s*:\s*(.+)$', raw_title, re.IGNORECASE)
+            if author_m:
+                poster_name = author_m.group(1).strip()
+                post_headline = author_m.group(2).strip()
+        else:
+            t_split = re.split(r'\s*[\-\|]\s*LinkedIn', raw_title, flags=re.IGNORECASE)
+            post_headline = t_split[0].strip()
+
+        # Extract role candidate from post headline or snippet
+        role_cand = ""
+        m_role = re.search(r'(?:We\s+are\s+hiring|We[\’\x27]?re\s+hiring|hiring\s*:\s*|hiring\s+a\s+|looking\s+for\s+(?:a\s+|an\s+)?|vacancy\s*:\s*|opening\s*:\s*|role\s*:\s*)[\s\'"]*([A-Za-z0-9\s,\.\(\)&/\+#-]+?)[\'"|\s]*(?:Location|Corporate|at\s+|\s+in\s+|\s+for\s+|\.|\;|\n|\||\,|$)', clean_text_snip, re.IGNORECASE)
+        if m_role and len(m_role.group(1).strip()) > 3:
+            role_cand = m_role.group(1).strip().strip('"\'')
+
+        if not role_cand or len(role_cand) < 4:
+            ht_match = re.search(r'#(?:hiring)?([A-Za-z0-9]+(?:developer|engineer|programmer|specialist|annotator|architect|analyst))', clean_text_snip, re.IGNORECASE)
+            if ht_match:
+                role_cand = re.sub(r'([a-z])([A-Z])', r'\1 \2', ht_match.group(1)).capitalize()
+
+        if role_cand and len(role_cand) > 3 and not any(bad in role_cand.lower() for bad in ["someone", "anyone", "team", "people"]):
+            clean_title = role_cand.strip()
+        elif post_headline and len(post_headline) > 4 and len(post_headline) < 80:
+            clean_title = re.sub(r'^(We are hiring|We\'re hiring|Hiring|Vacancy)\s*[:"-]*\s*', '', post_headline, flags=re.IGNORECASE).strip()
+
+        # Extract company from post text
+        comp_cand = ""
+        m_at = re.search(r'(?:at|joining|team at|for)\s+([A-Za-z0-9\s,\.\(\)&-]+?)(?:\s+in\s+|\s+Dhaka|\s+Bangladesh|\.|\;|\,|\n|$)', clean_text_snip, re.IGNORECASE)
+        if m_at and m_at.group(1).strip().lower() not in NON_COMPANY_WORDS and len(m_at.group(1).strip()) > 1:
+            comp_cand = m_at.group(1).strip()
+
+        for k in BD_COMPANIES_SORTED:
+            if k in clean_text_snip.lower():
+                comp_cand = BD_COMPANIES_MAP[k]
+                break
+
+        if not comp_cand:
+            for k in GLOBAL_REMOTE_COMPANIES_SORTED:
+                if k in clean_text_snip.lower():
+                    comp_cand = GLOBAL_REMOTE_COMPANIES_MAP[k]
+                    break
+
+        if not comp_cand and poster_name:
+            if not any(term in poster_name.lower() for term in ["profile", "member", "recruiter", "talent", "hr"]):
+                comp_cand = poster_name
+            else:
+                comp_cand = f"{poster_name} (Hiring Lead)"
+
+        company = comp_cand if comp_cand else "LinkedIn Talent Network"
+        location = "Dhaka, Bangladesh" if any(w in clean_text_snip.lower() for w in BD_CITIES + ["bangladesh", "dhaka"]) else "Remote / Worldwide"
+        return company, clean_title, location
 
     # Pattern 1: LinkedIn Snippet "Apply for <Title> at <Company> in <Location>"
     apply_match = re.search(r'Apply for\s+(.+?)\s+at\s+([A-Za-z0-9\s,\.\(\)&-]+?)\s+in\s+([A-Za-z\s,\.-]+?)(?:\.|$)', snippet, re.IGNORECASE)
@@ -537,7 +1197,7 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
             parts = [p.strip() for p in title.split(" - ") if p.strip()]
             if len(parts) >= 2:
                 p0, p1 = parts[0], parts[1].split(" | ")[0].strip()
-                job_keywords = ["engineer", "developer", "architect", "lead", "designer", "specialist", "officer", "manager", "programmer", "analyst", "devops", "qa", "full stack", "frontend", "backend", "intern", "associate"]
+                job_keywords = ["engineer", "developer", "architect", "lead", "designer", "specialist", "officer", "manager", "programmer", "analyst", "devops", "qa", "full stack", "frontend", "backend", "intern", "associate", "annotator", "trainer"]
                 if any(kw in p1.lower() for kw in job_keywords):
                     clean_title = p1
                     if p0.lower() not in NON_COMPANY_WORDS and len(p0) > 1:
@@ -586,6 +1246,19 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
             if comp_part and len(comp_part) > 2 and comp_part.lower() not in ["jobs", "view", "apply"]:
                 company = comp_part.replace("-", " ").capitalize()
 
+    # High-precision scan against comprehensive directories (BD & Global)
+    if not company or company == "Tech Enterprise" or company.lower() in NON_COMPANY_WORDS:
+        for k in BD_COMPANIES_SORTED:
+            if k in full_text_lower:
+                company = BD_COMPANIES_MAP[k]
+                break
+
+    if not company or company == "Tech Enterprise" or company.lower() in NON_COMPANY_WORDS:
+        for k in GLOBAL_REMOTE_COMPANIES_SORTED:
+            if k in full_text_lower:
+                company = GLOBAL_REMOTE_COMPANIES_MAP[k]
+                break
+
     if not company or company.lower() in NON_COMPANY_WORDS:
         dom_match = re.search(r'https?://(?:www\.)?([a-zA-Z0-9-]+)\.', url)
         if dom_match and dom_match.group(1).lower() not in ["bd", "jobs", "careers", "apply", "careerjet", "linkedin", "indeed", "nodejs", "react", "bdjobs", "facebook"]:
@@ -597,8 +1270,9 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
 
 def parse_job_item_initial(title: str, snippet: str, url: str, target_country: str) -> Optional[Dict[str, Any]]:
     full_text = f"{title} {snippet} {url}"
+    full_lower = full_text.lower()
 
-    # 0. URL Type Filter (Reject non-job URLs: tutorials, docs, company pages, directories, user profiles, landing pages)
+    # 0. URL Type Filter (Reject non-job URLs)
     url_lower = url.lower().rstrip("/")
     BAD_DOMAINS = [
         "clutch.co", "goodfirms.co", "g2.com", "trustpilot.com", "wikipedia.org",
@@ -613,12 +1287,12 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
     if any(b in url_lower for b in BAD_DOMAINS):
         return None
 
-    # Facebook validation: accept genuine hiring / developer posts in groups
+    # Facebook validation: accept genuine hiring posts in groups/feeds
     if "facebook.com" in url_lower:
         if any(b in url_lower for b in ["/login", "/signup", "/watch", "/ads", "/messages", "/reel", "/story", "/policies"]):
             return None
-        is_job_post = any(w in full_text.lower() for w in [
-            "hiring", "job", "vacancy", "circular", "developer", "engineer", "apply", "intern", "send cv", "salary", "bdt", "tk"
+        is_job_post = any(w in full_lower for w in [
+            "hiring", "job", "vacancy", "circular", "developer", "engineer", "apply", "intern", "send cv", "salary", "bdt", "tk", "analyst", "specialist"
         ])
         if not is_job_post:
             return None
@@ -633,9 +1307,28 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
         return None
 
     if "linkedin.com" in url_lower:
-        # Only allow direct individual job listing pages (/jobs/view/...)
-        if "/jobs/view/" not in url_lower:
+        # Filter out auth, account, policy, and learning noise
+        if any(bad in url_lower for bad in ["/login", "/signup", "/authwall", "/checkpoint", "/legal", "/help", "/learning", "/feed?"]):
             return None
+        # Allow individual jobs, personal & company posts, activity updates, and pulse articles
+        is_valid_li = (
+            "/jobs/view/" in url_lower or
+            "/posts/" in url_lower or
+            "/feed/update/" in url_lower or
+            "/pulse/" in url_lower or
+            "/company/" in url_lower
+        )
+        if not is_valid_li:
+            return None
+        # If it is a feed post, activity share, or company update, require hiring intent keywords in text
+        if "/jobs/view/" not in url_lower:
+            is_li_hiring = any(w in full_lower for w in [
+                "hiring", "job", "vacancy", "opening", "opportunity", "looking for", "join our team",
+                "join us", "send cv", "send resume", "apply at", "apply here", "drop your cv", "drop your resume",
+                "we are hiring", "we're hiring", "now hiring", "#hiring", "#job", "send cv to", "apply through"
+            ])
+            if not is_li_hiring:
+                return None
 
     if "bdjobs.com" in url_lower:
         if "jobdetails" not in url_lower and "/job/" not in url_lower and "details" not in url_lower:
@@ -658,23 +1351,18 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
             return None
 
     if "nextventures.io" in url_lower:
-        if url_lower in ["https://nextventures.io", "http://nextventures.io", "https://nextventures.io/careers", "https://career.nextventures.io"]:
-            return None
-
-    # Exclude candidate profiles, resumes, and freelance profile listings
-    if any(sub in url_lower for sub in ["toptal.com/developers/", "toptal.com/resume/", "/candidates/", "/freelancers/", "/profiles/"]):
-        return None
-
-    # For nextventures.io, only allow career pages, never consumer landing pages (e.g. FundedNext account chooser, prelaunch)
-    if "nextventures.io" in url_lower:
         if not any(ok in url_lower for ok in ["career.nextventures.io", "/careers"]):
             return None
+
+    # Exclude candidate profiles and resumes
+    if any(sub in url_lower for sub in ["toptal.com/developers/", "toptal.com/resume/", "/candidates/", "/freelancers/", "/profiles/"]):
+        return None
 
     # 1. Closed / Inactive Filter from search snippet
     if is_job_closed_or_expired(full_text):
         return None
 
-    # 1b. Restricted clearance / residency check on snippet
+    # 1b. Restricted clearance check
     if is_restricted_for_bd_candidate(full_text):
         return None
 
@@ -690,24 +1378,31 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
 
     clean_lower = clean_title.lower()
 
-    # Reject non-tech titles (e.g. HR, operations, sales)
+    # Reject non-tech titles (e.g. HR, legal, sales, finance)
     if any(bad in clean_lower for bad in [
         "learning & development", "human resources", "hr ", "recruiter", "talent acquisition",
         "accountant", "accounting", "sales executive", "marketing specialist", "office assistant",
-        "administrative assistant", "customer service"
+        "administrative assistant", "customer service", "receptionist", "legal counsel"
     ]):
         return None
 
-    # Must contain at least one valid tech job role keyword
+    # Broad, comprehensive tech & engineering keywords covering all 7 tracks and corporate tech roles
     JOB_ROLE_KEYWORDS = [
         "engineer", "developer", "architect", "lead", "programmer", "intern", "trainee",
         "qa", "devops", "fullstack", "full stack", "frontend", "backend", "coder", "sde",
-        "data scientist", "data engineer", "machine learning", "ai specialist", "technical lead", "cto"
+        "data scientist", "data engineer", "machine learning", "ai specialist", "technical lead", "cto",
+        "prompt", "annotator", "annotation", "labeler", "labeling", "specialist", "analyst", "etl",
+        "infrastructure", "administrator", "trainer", "evaluator", "rlhf", "sre", "cloud",
+        "artificial intelligence", "deep learning", "nlp", "computer vision", "sysadmin",
+        "scrum", "software", "tech lead", "data platform", "analytics engineer", "researcher",
+        "bioinformatics", "it officer", "it executive", "solution architect", "consultant",
+        "data warehouse", "bi developer", "database", "web developer", "mobile developer",
+        "ios", "android", "flutter", "react", "node", "python", "golang", "rust"
     ]
     if not any(kw in clean_lower for kw in JOB_ROLE_KEYWORDS):
         return None
 
-    # Filter out tutorial, community, directory, category, or promotional titles
+    # Filter out tutorial, directory, category, or promotional titles
     if any(bad in clean_lower for bad in [
         "tutorial", "quick start", "oauth", "one moment", "just a moment",
         "community", "learner", "group", "discussion", "career guide", "career path",
@@ -725,22 +1420,12 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
     location = parsed_location
     remote_type = "remote"
 
-    full_lower = full_text.lower()
-    BD_CITIES = ["dhaka", "chittagong", "chattogram", "sylhet", "rajshahi", "khulna", "gazipur"]
-    BD_COMPANIES = [
-        "brain station 23", "bjit", "enosis", "kaz software", "tigerit", "reve systems",
-        "selise", "therap", "wpdeveloper", "ollyo", "chaldal", "pathao", "shohoz",
-        "shopup", "10 minute school", "shajgoj", "priyo", "bikroy", "bkash", "nagad",
-        "robi", "grameenphone", "datasoft", "nascenia", "optimizely bd", "cefalo",
-        "inverse ai", "bitflux", "coders trust", "sheba.xyz", "maya apa", "next ventures", "field nation"
-    ]
     BD_DOMAINS = ["careerjet.com.bd", "bdjobs.com", "bdtechjobs.com", "chakri.com", ".bd/"]
-
     is_bd = (
         "bangladesh" in full_lower or
         any(city in full_lower for city in BD_CITIES) or
         any(src in full_lower for src in BD_DOMAINS) or
-        any(comp in full_lower for comp in BD_COMPANIES)
+        any(comp in full_lower for comp in BD_COMPANIES_SORTED)
     )
 
     is_german = (
@@ -751,7 +1436,7 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
 
     if is_bd and not is_german:
         country = "Bangladesh"
-        location = "Dhaka, Bangladesh" if any(c in full_lower for c in ["dhaka", "onsite"]) else "Bangladesh (Remote / Hybrid)"
+        location = "Dhaka, Bangladesh" if any(c in full_lower for c in ["dhaka", "onsite", "gulshan", "banani", "mohakhali", "tejgaon", "motijheel", "uttara", "mirpur", "dhanmondi"]) else "Bangladesh (Hybrid / Remote)"
         remote_type = "remote" if "remote" in full_lower else ("hybrid" if "hybrid" in full_lower else "onsite")
     elif is_german:
         country = "Germany"
@@ -795,7 +1480,8 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
         "React.js", "React", "Next.js", "TypeScript", "JavaScript", "Node.js", "Python",
         "Tailwind CSS", "Tailwind", "PostgreSQL", "MongoDB", "AWS", "Docker", "GraphQL",
         "Vue.js", "Angular", "Go", "Rust", "Java", "Kubernetes", "Redis",
-        "React Native", "Flutter", "GCP", "Azure", "CI/CD", "REST API", "SQL", "Express"
+        "React Native", "Flutter", "GCP", "Azure", "CI/CD", "REST API", "SQL", "Express",
+        "PyTorch", "TensorFlow", "Snowflake", "Databricks", "Airflow", "LangChain", "LLM"
     ]
     detected = []
     for tech in tech_keywords:
@@ -808,7 +1494,7 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
     # 7. Source Name
     source_name = "Web Post"
     if "facebook.com" in url:
-        if any(w in full_lower for w in ["bangladesh", "dhaka", "bd", "bdt", "motijheel", "gulshan"]):
+        if any(w in full_lower for w in BD_CITIES + ["bangladesh", "bd", "bdt"]):
             source_name = "Facebook CSE Community (Bangladesh)"
         else:
             source_name = "Facebook Tech Community"
@@ -828,10 +1514,45 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
         source_name = "Turing"
     elif "micro1.ai" in url:
         source_name = "Micro1"
+    elif "dataannotation.tech" in url:
+        source_name = "DataAnnotation.tech"
+    elif "freehire.me" in url:
+        source_name = "Freehire.me"
+    elif "outlier.ai" in url:
+        source_name = "Outlier AI"
+    elif "mindrift.ai" in url:
+        source_name = "Mindrift"
+    elif "alignerr.com" in url:
+        source_name = "Alignerr"
+    elif "remotasks.com" in url:
+        source_name = "Remotasks (Scale AI)"
+    elif "scale.com" in url:
+        source_name = "Scale AI"
+    elif "workatastartup.com" in url:
+        source_name = "YC Work at a Startup"
+    elif "levels.fyi" in url:
+        source_name = "Levels.fyi"
+    elif "dice.com" in url:
+        source_name = "Dice"
+    elif "builtin.com" in url:
+        source_name = "Built In"
+    elif "remote.co" in url:
+        source_name = "Remote.co"
+    elif "workingnomads.com" in url:
+        source_name = "Working Nomads"
+    elif "smartrecruiters.com" in url:
+        source_name = "SmartRecruiters ATS"
     elif "google.com" in url or "google jobs" in full_lower:
         source_name = "Google Jobs"
     elif "linkedin.com" in url:
-        source_name = "LinkedIn"
+        if "/jobs/view/" in url:
+            source_name = "LinkedIn"
+        elif "/posts/" in url or "/feed/update/" in url:
+            source_name = "LinkedIn Social Post"
+        elif "/pulse/" in url:
+            source_name = "LinkedIn Article"
+        else:
+            source_name = "LinkedIn Network"
     elif "next-ventures.com" in url:
         source_name = "Next Ventures"
     elif "careerjet.com.bd" in url:
@@ -884,21 +1605,15 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
     }
 
 def process_candidate_verification(job: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Verify candidate job against live HTTP web page in parallel.
-    - Applies live verification to ALL URLs (not just LinkedIn job views).
-    - Extracts the REAL company name from the live page.
-    - Enriches job description with live page text so the LLM gets real content.
-    """
+    """Verify candidate job against live HTTP web page in parallel."""
     url = job["sourceUrl"]
     if "facebook.com" in url.lower():
-        return job  # Keep parsed Facebook post intact
+        return job
 
     live = verify_live_job_page(url)
-    
     if not live.get("is_valid"):
         return None
 
-    # Override company name with the real one extracted from live page
     live_company = (live.get("company") or "").strip()
     live_title = (live.get("title") or "").strip()
     live_text = (live.get("live_text") or "").strip()
@@ -918,36 +1633,39 @@ def process_candidate_verification(job: Dict[str, Any]) -> Optional[Dict[str, An
         if clean_live_title and len(clean_live_title) > 4 and clean_live_title.lower() not in GENERIC_TITLES:
             job["title"] = clean_live_title
 
-    # Update real live page date if found
     if live.get("posted_at"):
         job["postedAt"] = live["posted_at"]
 
-    # Enrich description with live page content for accurate LLM scoring
     if live_text and len(live_text) > 60:
         job["description"] = live_text[:1500]
 
     return job
 
 def query_search_engine(q: str, max_results: int = 15) -> List[Dict[str, str]]:
-    """Execute a single query against DuckDuckGo with safety and retry."""
+    """Execute a single query against DuckDuckGo with safety, retry and polite rate-handling."""
     if not DDGS:
         return []
-    try:
-        with DDGS() as ddgs:
-            results = list(ddgs.text(q, max_results=max_results))
-            clean_results = []
-            for item in results:
-                url = item.get("href") or item.get("link") or ""
-                title = clean_text(item.get("title", ""))
-                snippet = clean_text(item.get("body", "") or item.get("snippet", ""))
-                if url and title:
-                    clean_results.append({"url": url, "title": title, "snippet": snippet})
-            return clean_results
-    except Exception as e:
-        sys.stderr.write(f"Query notice for '{q[:40]}...': {e}\n")
-        return []
+    import time
+    for attempt in range(2):
+        try:
+            with DDGS() as ddgs:
+                results = list(ddgs.text(q, max_results=max_results))
+                clean_results = []
+                for item in results:
+                    url = item.get("href") or item.get("link") or ""
+                    title = clean_text(item.get("title", ""))
+                    snippet = clean_text(item.get("body", "") or item.get("snippet", ""))
+                    if url and title:
+                        clean_results.append({"url": url, "title": title, "snippet": snippet})
+                return clean_results
+        except Exception as e:
+            if attempt == 0:
+                time.sleep(0.5)
+            else:
+                pass
+    return []
 
-def discover_jobs(skills: List[str], countries: List[str], domains: List[str], limit: int = 60) -> List[Dict[str, Any]]:
+def discover_jobs(skills: List[str], countries: List[str], domains: List[str], limit: int = 60, track: str = "all") -> List[Dict[str, Any]]:
     if not DDGS:
         return []
 
@@ -958,99 +1676,282 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
     countries_to_search = countries if countries and len(countries) > 0 else ["Bangladesh", "Worldwide"]
     has_domain_restrictions = bool(domains and "*" not in domains)
     target_c = countries_to_search[0] if countries_to_search else "Worldwide"
+    track_lower = (track or "all").lower().strip()
 
     queries = []
-
-    # Multi-target search matrix across all requested platforms
     is_bd_targeted = any(c.lower() in ["bangladesh", "bd"] for c in countries_to_search)
-
-    if is_bd_targeted:
-        # 1. Top Bangladesh Tech Companies
-        bd_companies = [
-            ("Brain Station 23", "Brain Station 23 hiring developer OR engineer"),
-            ("Field Nation", "Field Nation Dhaka engineer"),
-            ("Next Ventures", "Next Ventures Dhaka developer"),
-            ("Ollyo", "Ollyo developer OR engineer"),
-            ("WPDeveloper", "WPDeveloper developer"),
-            ("Enosis Solutions", "Enosis Solutions software engineer"),
-            ("BJIT Group", "BJIT software engineer Dhaka"),
-            ("Therap BD", "Therap BD software engineer Dhaka"),
-            ("Selise", "Selise software engineer Dhaka"),
-            ("Kaz Software", "Kaz Software developer Dhaka"),
-            ("TigerIT", "TigerIT software engineer Dhaka"),
-            ("Chaldal", "Chaldal software engineer Dhaka"),
-            ("Pathao", "Pathao software engineer Dhaka"),
-            ("REVE Systems", "REVE Systems software engineer Dhaka"),
-            ("Optimizely BD", "Optimizely Dhaka engineer"),
-            ("Cefalo", "Cefalo Dhaka software engineer"),
-            ("Inverse AI", "Inverse AI engineer"),
-            ("ShopUp", "ShopUp software engineer Dhaka")
-        ]
-        for comp_name, comp_query in bd_companies:
-            queries.append(f"{comp_query} 2026")
-
-        # 2. Bangladesh Facebook CSE & Tech Community Job Postings (Clean, high-yield format)
-        queries.extend([
-            'site:facebook.com "Devs of Bangladesh" hiring',
-            'site:facebook.com "CSE/EEE/IT Jobs in Bangladesh"',
-            'site:facebook.com "CSE job Bangladesh" hiring',
-            'site:facebook.com "Full Stack Developer" Dhaka hiring 2026',
-            'site:facebook.com "Software Engineer" Dhaka hiring 2026',
-            'site:facebook.com "AI Engineer" Bangladesh 2026',
-            'site:facebook.com "React" "Laravel" hiring Dhaka'
-        ])
-
-        # 3. Bangladesh Portals & Aggregators (including Indeed BD & Careerjet)
-        queries.extend([
-            "Full Stack Developer site:careerjet.com.bd",
-            "Software Engineer site:careerjet.com.bd",
-            "Backend Developer site:careerjet.com.bd",
-            "Machine Learning site:careerjet.com.bd",
-            "AI Engineer site:careerjet.com.bd",
-            "developer site:bdtechjobs.com",
-            "software engineer site:bd.indeed.com",
-            "Full Stack Developer hiring Dhaka 2026",
-            "Software Engineer jobs Bangladesh 2026",
-            "Forward Deployed Engineer Bangladesh"
-        ])
-
-    # 4. Global Remote, Authentic ATS & Major Tech Job Platforms across Full Tech Taxonomy
     is_worldwide_targeted = any(c.lower() in ["worldwide", "remote", "all"] for c in countries_to_search) or not countries_to_search
-    if is_worldwide_targeted:
+
+    # TRACK-SPECIFIC SEARCH MATRICES
+    if track_lower in ["ai_engineering", "ai", "ml_ai"]:
+        # 1. Global Remote AI Engineering
         queries.extend([
-            # Modern Next-Gen Roles: FDE, AI, Prompt Eng, ML
-            "Forward Deployed Engineer jobs remote 2026",
-            "AI Engineer remote hiring 2026",
-            "Prompt Engineer remote hiring 2026",
-            "Machine Learning Engineer remote 2026",
-            "site:jobs.lever.co Forward Deployed",
-            "site:jobs.lever.co Prompt Engineer",
-            "site:boards.greenhouse.io AI Engineer",
-            "site:boards.greenhouse.io Forward Deployed",
-
-            # Full Stack & Web
-            "Full Stack Developer remote hiring 2026",
-            "Frontend Engineer remote hiring 2026",
-            "Backend Developer remote hiring 2026",
-            "Web Developer remote hiring 2026",
-
-            # Top Remote Curated Portals
-            "Full Stack developer site:himalayas.app",
-            "AI Engineer site:himalayas.app",
-            "software engineer site:weworkremotely.com",
-            "remote developer site:weworkremotely.com",
-            "remote developer site:remoteok.com",
-            "remote developer site:remotive.com",
-            "developer site:jobicy.com",
-            "software engineer site:wellfound.com",
-
-            # Company ATS
-            "site:boards.greenhouse.io software engineer remote",
-            "site:jobs.lever.co software engineer remote",
-            "site:jobs.ashbyhq.com engineer remote"
+            '"AI Engineer" remote hiring 2026',
+            '"Generative AI" developer remote 2026',
+            '"LLM Engineer" remote hiring 2026',
+            '"Prompt Engineer" remote hiring 2026',
+            '"AI Agents" engineer remote 2026',
+            '"LangChain" OR "LlamaIndex" OR "RAG" developer 2026',
+            '"Forward Deployed" "AI" engineer remote 2026',
+            'site:linkedin.com/posts "we are hiring" "AI Engineer" OR "Generative AI"',
+            'site:linkedin.com/posts "hiring" "LLM" OR "Prompt Engineer" OR "AI Agents"',
+            'site:linkedin.com/jobs/view "AI Engineer" 2026',
+            'site:boards.greenhouse.io "AI Engineer"',
+            'site:jobs.lever.co "Prompt Engineer"',
+            'site:jobs.ashbyhq.com "AI Engineer"',
+            'site:himalayas.app "AI Engineer"',
+            'site:weworkremotely.com "AI Engineer"',
+            'site:dataannotation.tech "AI"',
+            'site:outlier.ai "AI"',
+            'site:mindrift.ai "AI"'
         ])
+        # 2. Bangladesh Targeted AI Roles (Pharma, Telecom, Banks, Tech, LinkedIn Posts)
+        if is_bd_targeted:
+            queries.extend([
+                'site:linkedin.com/posts "hiring" "AI" "Dhaka" OR "Bangladesh"',
+                'site:linkedin.com/posts "Artificial Intelligence" Dhaka 2026',
+                'site:facebook.com "AI Engineer" Bangladesh 2026',
+                'site:facebook.com "Artificial Intelligence" Dhaka hiring 2026',
+                'site:careerjet.com.bd "AI Engineer" OR "Artificial Intelligence"',
+                '"AI Engineer" Dhaka hiring 2026',
+                '"Square Pharmaceuticals" OR "Beximco" OR "Incepta" AI engineer OR "Artificial Intelligence" 2026',
+                '"Grameenphone" OR "Robi" OR "bKash" AI engineer OR "Machine Learning" 2026',
+                '"Brain Station 23" OR "Inverse AI" OR "Samsung R&D" AI engineer 2026',
+                '"Unilever" OR "BAT" Bangladesh AI engineer 2026'
+            ])
 
-    # 5. Additional Target Countries if selected
+    elif track_lower in ["data_engineering", "data"]:
+        # 1. Global Remote Data Engineering
+        queries.extend([
+            '"Data Engineer" remote hiring 2026',
+            '"ETL Developer" remote hiring 2026',
+            '"Big Data Engineer" remote 2026',
+            '"Snowflake" "Databricks" "Data Engineer" 2026',
+            '"Spark" "Airflow" "dbt" data engineer 2026',
+            'site:linkedin.com/posts "we are hiring" "Data Engineer" OR "ETL"',
+            'site:linkedin.com/jobs/view "Data Engineer" 2026',
+            'site:boards.greenhouse.io "Data Engineer"',
+            'site:jobs.lever.co "Data Engineer"',
+            'site:jobs.ashbyhq.com "Data Engineer"',
+            'site:himalayas.app "Data Engineer"',
+            'site:weworkremotely.com "Data Engineer"'
+        ])
+        # 2. Bangladesh Targeted Data Roles (Telecoms, Banks, Pharma, FMCG, LinkedIn Posts)
+        if is_bd_targeted:
+            queries.extend([
+                'site:linkedin.com/posts "hiring" "Data Engineer" Dhaka OR Bangladesh',
+                'site:careerjet.com.bd "Data Engineer"',
+                'site:facebook.com "Data Engineer" Dhaka hiring 2026',
+                '"Data Engineer" Dhaka hiring 2026',
+                '"Grameenphone" OR "Robi" OR "Banglalink" Data Engineer 2026',
+                '"bKash" OR "Nagad" OR "BRAC Bank" Data Engineer 2026',
+                '"Square Pharmaceuticals" OR "Incepta" OR "Beximco" Data Engineer 2026',
+                '"Unilever" OR "BAT" OR "Marico" Data Engineer Bangladesh 2026',
+                '"ETL Developer" OR "Big Data" Bangladesh 2026'
+            ])
+
+    elif track_lower in ["machine_learning", "ml"]:
+        # 1. Global Remote ML
+        queries.extend([
+            '"Machine Learning Engineer" remote hiring 2026',
+            '"MLOps Engineer" remote hiring 2026',
+            '"Deep Learning Engineer" remote 2026',
+            '"Computer Vision Engineer" remote 2026',
+            '"NLP Engineer" remote 2026',
+            '"PyTorch" "Machine Learning" remote 2026',
+            'site:linkedin.com/posts "we are hiring" "Machine Learning" OR "MLOps"',
+            'site:linkedin.com/jobs/view "Machine Learning Engineer" 2026',
+            'site:boards.greenhouse.io "Machine Learning"',
+            'site:jobs.lever.co "Machine Learning"',
+            'site:jobs.ashbyhq.com "Machine Learning"',
+            'site:himalayas.app "Machine Learning"',
+            'site:weworkremotely.com "Machine Learning"'
+        ])
+        # 2. Bangladesh Targeted ML Roles
+        if is_bd_targeted:
+            queries.extend([
+                'site:linkedin.com/posts "hiring" "Machine Learning" Dhaka OR Bangladesh',
+                'site:careerjet.com.bd "Machine Learning"',
+                'site:facebook.com "Machine Learning" Dhaka hiring 2026',
+                '"Machine Learning Engineer" Dhaka hiring 2026',
+                '"Samsung R&D" OR "Inverse AI" OR "Optimizely BD" machine learning 2026',
+                '"Square Pharmaceuticals" OR "Beximco" OR "bKash" machine learning 2026',
+                '"Brain Station 23" OR "BJIT" machine learning engineer 2026'
+            ])
+
+    elif track_lower in ["devops", "sre", "cloud"]:
+        # 1. Global Remote DevOps & SRE
+        queries.extend([
+            '"DevOps Engineer" remote hiring 2026',
+            '"Site Reliability Engineer" SRE remote 2026',
+            '"Platform Engineer" remote hiring 2026',
+            '"Cloud Engineer" Kubernetes AWS remote 2026',
+            '"Terraform" "Kubernetes" DevOps engineer 2026',
+            '"DevSecOps Engineer" remote 2026',
+            'site:linkedin.com/posts "we are hiring" "DevOps Engineer" OR "SRE"',
+            'site:linkedin.com/jobs/view "DevOps" 2026',
+            'site:boards.greenhouse.io "DevOps"',
+            'site:jobs.lever.co "DevOps"',
+            'site:jobs.ashbyhq.com "DevOps"',
+            'site:himalayas.app "DevOps"',
+            'site:weworkremotely.com "DevOps"'
+        ])
+        # 2. Bangladesh Targeted DevOps & Cloud Roles
+        if is_bd_targeted:
+            queries.extend([
+                'site:linkedin.com/posts "hiring" "DevOps" Dhaka OR Bangladesh',
+                'site:careerjet.com.bd "DevOps"',
+                'site:facebook.com "DevOps" Dhaka hiring 2026',
+                '"DevOps Engineer" Dhaka hiring 2026',
+                '"DevOps" "Grameenphone" OR "Robi" OR "bKash" OR "Nagad" 2026',
+                '"DevOps" "Brain Station 23" OR "Therap BD" OR "TigerIT" OR "BJIT" 2026',
+                '"Cloud Engineer" OR "SRE" Bangladesh 2026'
+            ])
+
+    elif track_lower in ["annotation", "data_annotation"]:
+        # 1. Global Remote Annotation Platforms
+        queries.extend([
+            '"Data Annotation" remote hiring 2026',
+            '"Photo Annotation" OR "Image Annotation" remote 2026',
+            '"Video Annotation" OR "Audio Annotation" remote 2026',
+            '"AI Trainer" remote hiring 2026',
+            '"Data Labeler" OR "Data Labeling" remote 2026',
+            '"RLHF" "AI Evaluator" remote 2026',
+            'site:linkedin.com/posts "hiring" "Data Annotation" OR "AI Trainer"',
+            'site:linkedin.com/posts "we are hiring" "Data Labeler" OR "Annotator"',
+            'site:dataannotation.tech "remote"',
+            'site:dataannotation.tech "software" OR "coding"',
+            'site:outlier.ai "remote"',
+            'site:mindrift.ai "remote"',
+            'site:alignerr.com "remote"',
+            'site:freehire.me "remote"'
+        ])
+        # 2. Bangladesh Targeted Annotation Roles
+        if is_bd_targeted:
+            queries.extend([
+                'site:linkedin.com/posts "hiring" "Data Annotation" Dhaka OR Bangladesh',
+                'site:facebook.com "Data Annotation" Bangladesh 2026',
+                'site:facebook.com "Data Labeler" OR "AI Trainer" Dhaka 2026',
+                'site:careerjet.com.bd "annotation" OR "labeling" 2026',
+                '"Data Annotation" Dhaka 2026',
+                '"Data Labeler" Bangladesh 2026'
+            ])
+
+    elif track_lower in ["software_engineering", "swe", "mern", "python"]:
+        # 1. Global Remote Software Engineering
+        queries.extend([
+            '"Software Engineer" remote hiring 2026',
+            '"Full Stack Developer" remote hiring 2026',
+            '"Python Developer" remote hiring 2026',
+            '"Backend Developer" remote hiring 2026',
+            '"Frontend Developer" remote hiring 2026',
+            '"MERN Stack Developer" 2026',
+            '"Go Developer" OR "Rust Developer" remote 2026',
+            '"PHP" "Laravel" developer remote 2026',
+            '"Java" "Spring Boot" developer 2026',
+            'site:linkedin.com/posts "we are hiring" "Software Engineer" remote 2026',
+            'site:linkedin.com/feed/update "hiring" "developer" OR "engineer"',
+            'site:linkedin.com/jobs/view "Software Engineer" 2026',
+            'site:boards.greenhouse.io "Software Engineer" remote',
+            'site:jobs.lever.co "Software Engineer" remote',
+            'site:himalayas.app "Full Stack"',
+            'site:weworkremotely.com "developer"',
+            'site:remoteok.com "developer"',
+            'site:dataannotation.tech "developer" OR "coding" 2026',
+            'site:freehire.me "developer" OR "software" 2026'
+        ])
+        # 2. Bangladesh Targeted Software Engineering (Tech + Pharma + Telecom + FMCG + Banks + Conglomerates)
+        if is_bd_targeted:
+            queries.extend([
+                'site:linkedin.com/posts "we are hiring" "Software Engineer" OR "Developer" Dhaka',
+                'site:linkedin.com/posts "hiring" "Full Stack" OR "Backend" OR "Frontend" Bangladesh',
+                'site:linkedin.com/posts "hiring" "Python Developer" OR "React" OR "Node.js"',
+                'site:linkedin.com/posts "send your cv" "software engineer" OR "developer" Bangladesh',
+                'site:linkedin.com/jobs/view "Software Engineer" Dhaka 2026',
+                'site:careerjet.com.bd "Software Engineer" OR "Developer"',
+                'site:careerjet.com.bd "Python" OR "Full Stack" OR "Laravel"',
+                'site:facebook.com "Software Engineer" Dhaka hiring 2026',
+                'site:facebook.com "Full Stack Developer" Dhaka hiring 2026',
+                'site:bdtechjobs.com "developer" OR "engineer"',
+                'site:bd.indeed.com "software engineer" Dhaka',
+                '"Brain Station 23" OR "BJIT" OR "Enosis" software engineer 2026',
+                '"Therap BD" OR "Selise" OR "WPDeveloper" software engineer 2026',
+                '"Chaldal" OR "Pathao" OR "ShopUp" OR "bKash" software engineer 2026',
+                '"Grameenphone" OR "Robi" OR "Banglalink" software engineer OR developer 2026',
+                '"Square Pharmaceuticals" OR "Beximco" OR "Incepta" software OR developer OR IT 2026',
+                '"Unilever Bangladesh" OR "BAT" OR "Marico" developer OR software OR IT 2026',
+                '"BRAC Bank" OR "City Bank" OR "Dutch-Bangla Bank" software engineer 2026',
+                '"Walton" OR "Walton Hi-Tech" software engineer Dhaka 2026'
+            ])
+
+    elif track_lower in ["my_skills"]:
+        # 1. Dynamically target user skills
+        queries.extend([
+            f'"{primary_skill}" developer remote hiring 2026',
+            f'"{skills_query}" software engineer remote 2026',
+            f'site:linkedin.com/posts "hiring" "{primary_skill}"',
+            f'site:linkedin.com/jobs/view "{primary_skill}" 2026',
+            f'site:boards.greenhouse.io "{primary_skill}"',
+            f'site:jobs.lever.co "{primary_skill}"',
+            f'site:himalayas.app "{primary_skill}"',
+            f'site:weworkremotely.com "{primary_skill}"'
+        ])
+        if is_bd_targeted:
+            queries.extend([
+                f'site:linkedin.com/posts "we are hiring" "{primary_skill}" Dhaka',
+                f'site:facebook.com "{primary_skill}" Dhaka hiring 2026',
+                f'site:careerjet.com.bd "{primary_skill}"',
+                f'"{primary_skill}" Dhaka hiring 2026',
+                f'"{primary_skill}" "Brain Station 23" OR "BJIT" OR "Therap BD" 2026',
+                f'"{primary_skill}" "Grameenphone" OR "bKash" OR "Square" 2026'
+            ])
+
+    else:
+        # Default / ALL Track: Deep hybrid search
+        if is_bd_targeted:
+            queries.extend([
+                'site:linkedin.com/posts "we are hiring" "Software Engineer" Dhaka',
+                'site:linkedin.com/posts "hiring" "AI Engineer" OR "Data Engineer"',
+                'site:linkedin.com/feed/update "hiring" "developer" Dhaka',
+                'site:linkedin.com/jobs/view "Software Engineer" Dhaka 2026',
+                'site:facebook.com "Devs of Bangladesh" hiring',
+                'site:facebook.com "CSE/EEE/IT Jobs in Bangladesh"',
+                'site:facebook.com "Full Stack Developer" Dhaka hiring 2026',
+                'site:facebook.com "Software Engineer" Dhaka hiring 2026',
+                'site:facebook.com "AI Engineer" Bangladesh 2026',
+                'site:careerjet.com.bd "Software Engineer" OR "Full Stack"',
+                'site:careerjet.com.bd "AI Engineer" OR "Data Engineer"',
+                '"Brain Station 23" OR "Field Nation" software engineer 2026',
+                '"Next Ventures" OR "Ollyo" OR "WPDeveloper" software engineer 2026',
+                '"Enosis Solutions" OR "BJIT" OR "Therap BD" software engineer 2026',
+                '"Selise" OR "TigerIT" OR "Chaldal" OR "Pathao" software engineer 2026',
+                '"Grameenphone" OR "Robi" OR "bKash" software engineer 2026',
+                '"Square Pharmaceuticals" OR "Beximco" OR "Incepta" tech OR software 2026',
+                '"Unilever Bangladesh" OR "BAT" IT OR software engineer 2026'
+            ])
+
+        if is_worldwide_targeted:
+            queries.extend([
+                'site:linkedin.com/posts "we are hiring" "Software Engineer" remote 2026',
+                'site:linkedin.com/posts "hiring" "AI Engineer" remote',
+                'site:dataannotation.tech "developer" OR "software" OR "coding" 2026',
+                'site:freehire.me "developer" OR "software" OR "engineer" 2026',
+                'site:outlier.ai "developer" OR "coding" OR "software engineer" 2026',
+                'site:mindrift.ai "developer" OR "AI" 2026',
+                'site:alignerr.com "code" OR "software" 2026',
+                'site:workatastartup.com "remote" engineer 2026',
+                'site:levels.fyi/jobs "remote" engineer 2026',
+                'site:himalayas.app "Full Stack"',
+                'site:himalayas.app "AI Engineer"',
+                'site:weworkremotely.com "developer"',
+                'site:boards.greenhouse.io software engineer remote',
+                'site:jobs.lever.co software engineer remote',
+                'site:jobs.ashbyhq.com engineer remote',
+                '"AI Engineer" remote hiring 2026',
+                '"Full Stack Developer" remote hiring 2026'
+            ])
+
+    # Country-specific queries if user explicitly selected others (e.g. Germany, UK, USA)
     for c in countries_to_search:
         c_clean = c.strip()
         if c_clean.lower() not in ["bangladesh", "bd", "worldwide", "remote", "all"]:
@@ -1058,14 +1959,13 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
             queries.append(f"AI Engineer {c_clean} hiring 2026")
             queries.append(f"Software Engineer {c_clean} hiring 2026")
 
-    # Remove duplicates from queries list
     unique_queries = list(dict.fromkeys(queries))
 
     # Parallel Execution across all search targets
     candidate_jobs = []
     seen_urls = set()
 
-    with ThreadPoolExecutor(max_workers=10) as search_executor:
+    with ThreadPoolExecutor(max_workers=4) as search_executor:
         future_to_query = {search_executor.submit(query_search_engine, q, 12): q for q in unique_queries}
         for future in as_completed(future_to_query):
             try:
@@ -1075,7 +1975,6 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
                     if not url or url in seen_urls:
                         continue
 
-                    # Domain restriction check
                     if has_domain_restrictions:
                         if not any(d.lower() in url.lower() for d in domains if d != "*"):
                             continue
@@ -1086,7 +1985,7 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
 
                     seen_urls.add(url)
                     candidate_jobs.append(job_obj)
-            except Exception as e:
+            except Exception:
                 continue
 
     # Parallel Deep Live Page Verification & Text Extraction
@@ -1118,13 +2017,14 @@ def main():
     parser.add_argument("--countries", type=str, default="Bangladesh", help="Comma separated country list")
     parser.add_argument("--domains", type=str, default="", help="Comma separated allowed domains list")
     parser.add_argument("--limit", type=int, default=60, help="Max jobs to return")
+    parser.add_argument("--track", type=str, default="all", help="Job track / category")
     args = parser.parse_args()
 
     skills_list = [s.strip() for s in args.skills.split(",") if s.strip()]
     countries_list = [c.strip() for c in args.countries.split(",") if c.strip()]
     domains_list = [d.strip().lower() for d in args.domains.split(",") if d.strip()]
 
-    jobs = discover_jobs(skills_list, countries_list, domains_list, args.limit)
+    jobs = discover_jobs(skills_list, countries_list, domains_list, args.limit, args.track)
     print(json.dumps(jobs, indent=2))
 
 if __name__ == "__main__":

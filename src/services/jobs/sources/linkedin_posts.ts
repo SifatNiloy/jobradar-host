@@ -6,11 +6,12 @@ export interface LinkedInPostsSearchParams {
   countries?: string[];
   titles?: string[];
   limit?: number;
+  track?: string;
 }
 
 /**
  * Curated high-activity live tech recruitment posts from LinkedIn feeds
- * (Includes ecosystem updates, recruitment partners like ChakriHobe, tech startup founders, and engineering leads)
+ * (Includes ecosystem updates, recruitment partners, tech startup founders, and engineering leads)
  */
 const HIGH_VALUE_POST_REGISTRY: Array<{
   url: string;
@@ -19,10 +20,22 @@ const HIGH_VALUE_POST_REGISTRY: Array<{
   roleTags: string[];
 }> = [
   {
+    url: "https://www.linkedin.com/posts/nayeminafsinfarin_we-are-hiring-senior-software-engineer-share-7516453647069917184-WGYc",
+    channel: "LinkedIn Tech Recruiter (Dhaka)",
+    country: "Bangladesh",
+    roleTags: ["Senior Software Engineer", "Software Engineer", "Full Stack", "Backend"]
+  },
+  {
     url: "https://www.linkedin.com/feed/update/urn:li:activity:7520340788917219328/",
     channel: "ChakriHobe Tech Talent",
     country: "Bangladesh",
     roleTags: ["Full Stack Developer", "Laravel", "React.js", "Next.js", "PHP"]
+  },
+  {
+    url: "https://www.linkedin.com/posts/hiring-dataengineer-analyticsengineer-share-7521548809865314304-j2Px",
+    channel: "LinkedIn Data Network",
+    country: "Worldwide",
+    roleTags: ["Data Engineer", "Analytics Engineer", "Data Analytics", "SQL"]
   }
 ];
 
@@ -94,11 +107,30 @@ export async function fetchLinkedInPostsJobs(params: LinkedInPostsSearchParams =
 
   const targetCountries = (params.countries || ["Bangladesh"]).map((c) => c.toLowerCase());
   const isWorldwide = targetCountries.some((c) => ["all", "worldwide", "remote"].includes(c));
+  const track = (params.track || "all").toLowerCase().trim();
 
   // 1. Process verified active posts registry
   const relevantPosts = HIGH_VALUE_POST_REGISTRY.filter((item) => {
-    if (isWorldwide) return true;
-    return targetCountries.some((c) => item.country.toLowerCase().includes(c));
+    // Country filter
+    const countryMatch = isWorldwide || targetCountries.some((c) => item.country.toLowerCase().includes(c));
+    if (!countryMatch) return false;
+
+    // Track filter
+    if (track !== "all" && track !== "my_skills") {
+      const trackKeywords: Record<string, string[]> = {
+        software_engineering: ["software", "developer", "full stack", "backend", "frontend", "laravel", "python"],
+        ai_engineering: ["ai", "prompt", "llm", "generative"],
+        data_engineering: ["data", "analytics", "etl", "sql"],
+        machine_learning: ["machine learning", "ml", "deep learning"],
+        devops: ["devops", "cloud", "sre", "kubernetes"],
+        annotation: ["annotation", "labeler", "trainer"]
+      };
+      const allowed = trackKeywords[track] || [];
+      const hasOverlap = item.roleTags.some((tag) => allowed.some((kw) => tag.toLowerCase().includes(kw)));
+      if (!hasOverlap) return false;
+    }
+
+    return true;
   });
 
   const promises = relevantPosts.map(async (item) => {

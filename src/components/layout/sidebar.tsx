@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Compass, Bookmark, User, Globe, Cpu, Zap, Bot, Brain, Mic, Target } from "lucide-react";
+import { Compass, Bookmark, User, Cpu, Zap, Bot, Brain, Mic, Target } from "lucide-react";
 import { RadarLogo } from "@/components/ui/radar-logo";
 import { ThemeSwitcher } from "./theme-switcher";
 import { cn } from "@/lib/utils";
@@ -24,13 +24,6 @@ const NAV_ITEMS = [
     label: "My Skills & Profile",
     href: "/profile",
     icon: User,
-  },
-  {
-    label: "Job Sources & Sites",
-    href: "/sources",
-    icon: Globe,
-    badge: "150+ Sites",
-    badgeColor: "bg-purple-500/15 text-purple-400 [data-theme=light]:text-purple-700 border-purple-500/30"
   },
   {
     label: "Discover Jobs",

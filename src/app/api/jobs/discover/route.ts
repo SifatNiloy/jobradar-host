@@ -10,6 +10,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const query = body.query || undefined;
+    const category = body.category || body.track || undefined;
     const countries = Array.isArray(body.countries)
       ? body.countries
       : body.country ? [body.country] : undefined;
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest) {
 
     const discovery = await runJobDiscovery({
       query,
+      category,
+      track: category,
       countries,
       limitPerSource: limit,
       existingJobs, // Merges and accumulates with airtight deduplication
