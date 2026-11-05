@@ -1,4 +1,5 @@
 import { EmploymentType, RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
+import { isJobInTrack } from "../track_matcher";
 
 function parseEmploymentType(raw?: any): EmploymentType {
   if (!raw) return "full-time";
@@ -13,6 +14,7 @@ function parseEmploymentType(raw?: any): EmploymentType {
 export interface HimalayasFetchOptions {
   skills?: string[];
   limit?: number;
+  track?: string;
 }
 
 export async function fetchHimalayasJobs(options: HimalayasFetchOptions = {}): Promise<RawDiscoveredJob[]> {
@@ -124,7 +126,7 @@ export async function fetchHimalayasJobs(options: HimalayasFetchOptions = {}): P
         }
       }
 
-      jobs.push({
+      const jobObj: RawDiscoveredJob = {
         title,
         company: String(item.companyName).trim(),
         companyLogo: item.companyLogo || null,
@@ -137,14 +139,20 @@ export async function fetchHimalayasJobs(options: HimalayasFetchOptions = {}): P
         salaryMax: typeof item.maxSalary === "number" ? item.maxSalary : undefined,
         salaryCurrency: item.currency || "USD",
         salaryPeriod: (item.salaryPeriod as any) || "yearly",
-        description: description || `Live remote software engineering opportunity at ${item.companyName}. Apply directly through Himalayas.`,
+        description: description || `Live remote tech opportunity at ${item.companyName}. Apply directly through Himalayas.`,
         requiredSkills: extractedSkills.slice(0, 5),
         preferredSkills: extractedSkills.slice(5, 10),
         postedAt,
         sourceName: "Himalayas",
         sourceUrl: item.applicationLink || item.guid || "https://himalayas.app",
         sourceJobId: `himalayas-${item.companySlug || "job"}-${Math.abs(item.pubDate || Date.now())}`
-      });
+      };
+
+      if (options.track && options.track !== "all" && !isJobInTrack(jobObj, options.track)) {
+        continue;
+      }
+
+      jobs.push(jobObj);
 
       if (jobs.length >= targetLimit) break;
     }

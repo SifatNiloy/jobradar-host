@@ -1,6 +1,7 @@
 import { RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
+import { isJobInTrack } from "../track_matcher";
 
-export async function fetchRemotiveJobs(_query: string = "software", limit: number = 20): Promise<RawDiscoveredJob[]> {
+export async function fetchRemotiveJobs(_query: string = "software", limit: number = 20, track?: string): Promise<RawDiscoveredJob[]> {
   try {
     const url = `https://remotive.com/api/remote-jobs?category=software-dev&limit=${limit * 2}`;
     const res = await fetch(url, {
@@ -61,7 +62,7 @@ export async function fetchRemotiveJobs(_query: string = "software", limit: numb
         .map((t: string) => t.trim())
         .filter((t: string) => t.length > 1 && !["full time", "remote", "developer", "engineer"].includes(t.toLowerCase()));
 
-      jobs.push({
+      const jobObj: RawDiscoveredJob = {
         title,
         company,
         companyLogo: item.company_logo || null,
@@ -81,7 +82,13 @@ export async function fetchRemotiveJobs(_query: string = "software", limit: numb
         sourceName: "Remotive",
         sourceUrl: item.url || "https://remotive.com",
         sourceJobId: String(item.id || Math.random())
-      });
+      };
+
+      if (track && track !== "all" && !isJobInTrack(jobObj, track)) {
+        continue;
+      }
+
+      jobs.push(jobObj);
 
       if (jobs.length >= limit) break;
     }

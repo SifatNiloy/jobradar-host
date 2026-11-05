@@ -1,5 +1,6 @@
 import { RawDiscoveredJob } from "@/types/job";
 import { decodeHtmlEntities } from "@/lib/utils";
+import { isJobInTrack } from "../track_matcher";
 
 export interface LinkedInSearchParams {
   skills?: string[];
@@ -266,7 +267,7 @@ export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Prom
               detectedSkills.push(...skills.slice(0, 3));
             }
 
-            qJobs.push({
+            const candidateJob: RawDiscoveredJob = {
               title: cleanTitle,
               company: cleanComp,
               companyLogo: logoUrl,
@@ -286,7 +287,14 @@ export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Prom
               sourceUrl: rawLink,
               sourceJobId: rawLink.split("/").pop() || `li-${Date.now()}`,
               postedAt: postedDate
-            });
+            };
+
+            // Enforce strict track matching
+            if (track && track !== "all" && !isJobInTrack(candidateJob, track)) {
+              continue;
+            }
+
+            qJobs.push(candidateJob);
 
             if (qJobs.length >= targetLimit) break;
           }

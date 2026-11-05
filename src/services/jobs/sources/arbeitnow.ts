@@ -1,6 +1,7 @@
 import { RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
+import { isJobInTrack } from "../track_matcher";
 
-export async function fetchArbeitnowJobs(_query: string = "", limit: number = 20): Promise<RawDiscoveredJob[]> {
+export async function fetchArbeitnowJobs(_query: string = "", limit: number = 20, track?: string): Promise<RawDiscoveredJob[]> {
   try {
     const url = "https://www.arbeitnow.com/api/job-board-api";
     const res = await fetch(url, {
@@ -37,7 +38,7 @@ export async function fetchArbeitnowJobs(_query: string = "", limit: number = 20
 
       const description = (item.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1500);
 
-      jobs.push({
+      const jobObj: RawDiscoveredJob = {
         title,
         company,
         location: item.location || (isRemote ? "Remote (EU / Global)" : "Germany"),
@@ -56,7 +57,13 @@ export async function fetchArbeitnowJobs(_query: string = "", limit: number = 20
         sourceName: "Arbeitnow",
         sourceUrl: item.url || "https://www.arbeitnow.com",
         sourceJobId: item.slug || String(Math.random())
-      });
+      };
+
+      if (track && track !== "all" && !isJobInTrack(jobObj, track)) {
+        continue;
+      }
+
+      jobs.push(jobObj);
 
       if (jobs.length >= limit) break;
     }

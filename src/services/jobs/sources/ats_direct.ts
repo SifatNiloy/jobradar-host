@@ -1,10 +1,12 @@
 import { RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
+import { isJobInTrack } from "../track_matcher";
 
 export interface ATSSearchParams {
   skills?: string[];
   countries?: string[];
   titles?: string[];
   limit?: number;
+  track?: string;
 }
 
 const GREENHOUSE_COMPANIES = [
@@ -106,7 +108,7 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
         const { remoteType, country } = detectRemote(locName, item.title);
         const postedAt = item.updated_at ? item.updated_at.split("T")[0] : new Date().toISOString().split("T")[0];
 
-        companyJobs.push({
+        const jobObj: RawDiscoveredJob = {
           title: item.title,
           company: comp.name,
           companyLogo: null,
@@ -126,7 +128,13 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
           sourceUrl: item.absolute_url || `https://boards.greenhouse.io/${comp.slug}/jobs/${item.id}`,
           sourceJobId: `gh-${item.id}`,
           postedAt
-        });
+        };
+
+        if (params.track && params.track !== "all" && !isJobInTrack(jobObj, params.track)) {
+          continue;
+        }
+
+        companyJobs.push(jobObj);
 
         if (companyJobs.length >= 10) break;
       }
@@ -158,7 +166,7 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
         const { remoteType, country } = detectRemote(locName, item.text);
         const postedAt = item.createdAt ? new Date(item.createdAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0];
 
-        companyJobs.push({
+        const jobObj: RawDiscoveredJob = {
           title: item.text,
           company: comp.name,
           companyLogo: null,
@@ -178,7 +186,13 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
           sourceUrl: item.hostedUrl || `https://jobs.lever.co/${comp.slug}/${item.id}`,
           sourceJobId: `lever-${item.id}`,
           postedAt
-        });
+        };
+
+        if (params.track && params.track !== "all" && !isJobInTrack(jobObj, params.track)) {
+          continue;
+        }
+
+        companyJobs.push(jobObj);
 
         if (companyJobs.length >= 12) break;
       }

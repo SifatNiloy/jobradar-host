@@ -1,8 +1,10 @@
 import { RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
+import { isJobInTrack } from "../track_matcher";
 
 export interface WWRFetchOptions {
   limit?: number;
   skills?: string[];
+  track?: string;
 }
 
 const WWR_FEEDS = [
@@ -133,7 +135,7 @@ export async function fetchWeWorkRemotelyJobs(options: WWRFetchOptions = {}): Pr
           country = region.split(",").pop()?.trim() || region;
         }
 
-        jobs.push({
+        const jobObj: RawDiscoveredJob = {
           title,
           company,
           location,
@@ -150,7 +152,13 @@ export async function fetchWeWorkRemotelyJobs(options: WWRFetchOptions = {}): Pr
           sourceName: "We Work Remotely",
           sourceUrl: link,
           sourceJobId: `wwr-${link.split("/").pop() || Math.random().toString(36).slice(2, 8)}`
-        });
+        };
+
+        if (options.track && options.track !== "all" && !isJobInTrack(jobObj, options.track)) {
+          continue;
+        }
+
+        jobs.push(jobObj);
 
         if (jobs.length >= targetLimit) break;
       }

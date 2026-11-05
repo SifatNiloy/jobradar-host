@@ -1,8 +1,10 @@
 import { RawDiscoveredJob } from "@/types/job";
 import { parseUnstructuredJobPost } from "./unstructured_parser";
+import { isJobInTrack } from "../track_matcher";
 
 export interface HNSearchParams {
   limit?: number;
+  track?: string;
 }
 
 /**
@@ -57,6 +59,9 @@ export async function fetchHackerNewsJobs(params: HNSearchParams = {}): Promise<
       });
 
       if (parsed) {
+        if (params.track && params.track !== "all" && !isJobInTrack(parsed, params.track)) {
+          continue;
+        }
         jobs.push(parsed);
         if (jobs.length >= limit) break;
       }

@@ -1665,6 +1665,104 @@ def query_search_engine(q: str, max_results: int = 15) -> List[Dict[str, str]]:
                 pass
     return []
 
+def is_job_in_track_py(title: str, description: str, skills: List[str], url: str, track: str) -> bool:
+    t = (track or "all").lower().strip()
+    if t in ["all", "all_tech"]:
+        return True
+
+    title_lower = (title or "").lower()
+    desc_lower = (description or "").lower()
+    skills_lower = [str(s).lower() for s in skills]
+    url_lower = (url or "").lower()
+
+    if t in ["ai_engineering", "ai", "ml_ai"]:
+        ai_keywords = [
+            "ai engineer", "artificial intelligence engineer", "ai developer", "ai specialist",
+            "ai architect", "prompt engineer", "llm engineer", "llm developer", "genai",
+            "generative ai", "ai solutions", "ai agent", "ai agents", "ai research engineer",
+            "applied ai", "rag engineer", "forward deployed ai", "ai application", "ai software engineer",
+            "ai product engineer", "llmops", "cognitive engineer", "foundation model", "agentic",
+            "ai trainer", "ai/ml engineer", "ai / ml engineer"
+        ]
+        if any(kw in title_lower for kw in ai_keywords):
+            return True
+        ai_skills = [
+            "prompt engineering", "generative ai", "genai", "llm", "large language models",
+            "langchain", "llamaindex", "rag", "ai agents", "openai", "anthropic", "claude api",
+            "gemini api", "autonomous agents", "fine-tuning", "llmops"
+        ]
+        if any(any(askill in s for askill in ai_skills) for s in skills_lower):
+            return True
+        if any(kw in desc_lower for kw in ["prompt engineer", "generative ai", "large language model", "ai agent", "langchain", "llamaindex", "retrieval-augmented generation"]):
+            return True
+        if "ai" in title_lower and any(w in title_lower for w in ["engineer", "developer", "specialist"]):
+            return True
+        return False
+
+    elif t in ["software_engineering", "swe", "mern", "python"]:
+        swe_keywords = [
+            "software engineer", "software developer", "developer", "full stack", "fullstack",
+            "frontend", "front-end", "backend", "back-end", "web developer", "programmer", "sde",
+            "solutions engineer", "applications developer", "python developer", "python engineer",
+            "javascript", "typescript", "react", "next.js", "nextjs", "node", "nodejs", "mern",
+            "vue", "angular", "go developer", "golang", "rust developer", "rust engineer",
+            "php", "laravel", "symfony", "java developer", "java engineer", "spring boot",
+            "c#", ".net", "dotnet", "c++", "ruby", "rails", "mobile developer", "ios developer",
+            "android developer", "flutter", "react native", "api developer", "embedded software",
+            "systems engineer", "web engineer"
+        ]
+        return any(kw in title_lower or any(kw in s for s in skills_lower) for kw in swe_keywords) or (
+            "engineer" in title_lower and not any(bad in title_lower for bad in ["civil", "mechanical", "electrical technician"])
+        )
+
+    elif t in ["data_engineering", "data"]:
+        data_keywords = [
+            "data engineer", "data engineering", "data platform", "etl developer", "etl engineer",
+            "big data", "data pipeline", "database engineer", "data warehouse", "analytics engineer",
+            "bi engineer", "spark developer", "snowflake engineer", "databricks engineer",
+            "airflow", "dbt developer", "kafka engineer", "hadoop engineer", "data lake", "sql developer"
+        ]
+        if any(kw in title_lower for kw in data_keywords):
+            return True
+        data_skills = ["data engineering", "etl", "snowflake", "databricks", "spark", "pyspark", "apache airflow", "dbt", "apache kafka", "hadoop", "data pipeline"]
+        return any(any(dskill in s for dskill in data_skills) for s in skills_lower) or "data pipeline" in desc_lower or "etl pipeline" in desc_lower
+
+    elif t in ["machine_learning", "ml"]:
+        ml_keywords = [
+            "machine learning", "ml engineer", "mlops", "deep learning", "computer vision",
+            "cv engineer", "nlp engineer", "natural language processing", "ml researcher",
+            "applied scientist", "research scientist", "model training", "reinforcement learning",
+            "ml scientist", "neural network"
+        ]
+        if any(kw in title_lower for kw in ml_keywords):
+            return True
+        ml_skills = ["machine learning", "deep learning", "pytorch", "tensorflow", "keras", "computer vision", "nlp", "mlops", "scikit-learn", "hugging face"]
+        return any(any(mskill in s for mskill in ml_skills) for s in skills_lower) or "machine learning model" in desc_lower or "model training" in desc_lower
+
+    elif t in ["devops", "sre", "cloud"]:
+        devops_keywords = [
+            "devops", "sre", "site reliability", "platform engineer", "cloud engineer",
+            "infrastructure engineer", "cloud architect", "devsecops", "systems administrator",
+            "sysadmin", "release engineer"
+        ]
+        if any(kw in title_lower for kw in devops_keywords):
+            return True
+        devops_skills = ["devops", "kubernetes", "docker", "terraform", "ansible", "ci/cd", "ci-cd", "helm", "prometheus", "grafana", "site reliability"]
+        return any(any(dskill in s for dskill in devops_skills) for s in skills_lower)
+
+    elif t in ["annotation", "data_annotation"]:
+        annot_keywords = [
+            "annotation", "annotator", "data annotation", "data labeler", "data labeling",
+            "photo annotation", "image annotation", "video annotation", "audio annotation",
+            "speech annotation", "transcription", "transcriptionist", "ai trainer",
+            "model evaluation", "rlhf", "model evaluator", "content rater", "content moderator",
+            "quality rater", "evaluator", "data entry", "crowd worker"
+        ]
+        is_annot_source = any(src in url_lower for src in ["dataannotation.tech", "outlier.ai", "mindrift.ai", "alignerr.com", "freehire.me"])
+        return is_annot_source or any(kw in title_lower for kw in annot_keywords) or any(any(k in s for k in annot_keywords) for s in skills_lower) or any(kw in desc_lower for kw in annot_keywords)
+
+    return True
+
 def discover_jobs(skills: List[str], countries: List[str], domains: List[str], limit: int = 60, track: str = "all") -> List[Dict[str, Any]]:
     if not DDGS:
         return []
@@ -1955,9 +2053,24 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
     for c in countries_to_search:
         c_clean = c.strip()
         if c_clean.lower() not in ["bangladesh", "bd", "worldwide", "remote", "all"]:
-            queries.append(f"Full Stack Developer {c_clean} hiring 2026")
-            queries.append(f"AI Engineer {c_clean} hiring 2026")
-            queries.append(f"Software Engineer {c_clean} hiring 2026")
+            if track_lower in ["ai_engineering", "ai", "ml_ai"]:
+                queries.append(f"AI Engineer {c_clean} hiring 2026")
+                queries.append(f"Generative AI {c_clean} hiring 2026")
+            elif track_lower in ["data_engineering", "data"]:
+                queries.append(f"Data Engineer {c_clean} hiring 2026")
+            elif track_lower in ["machine_learning", "ml"]:
+                queries.append(f"Machine Learning Engineer {c_clean} hiring 2026")
+            elif track_lower in ["devops", "sre", "cloud"]:
+                queries.append(f"DevOps Engineer {c_clean} hiring 2026")
+            elif track_lower in ["annotation", "data_annotation"]:
+                queries.append(f"Data Annotation {c_clean} hiring 2026")
+            elif track_lower in ["software_engineering", "swe", "mern", "python"]:
+                queries.append(f"Software Engineer {c_clean} hiring 2026")
+                queries.append(f"Full Stack Developer {c_clean} hiring 2026")
+            else:
+                queries.append(f"Full Stack Developer {c_clean} hiring 2026")
+                queries.append(f"AI Engineer {c_clean} hiring 2026")
+                queries.append(f"Software Engineer {c_clean} hiring 2026")
 
     unique_queries = list(dict.fromkeys(queries))
 
@@ -1983,6 +2096,10 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
                     if not job_obj:
                         continue
 
+                    # Strict track enforcement
+                    if not is_job_in_track_py(job_obj.get("title", ""), job_obj.get("description", ""), job_obj.get("requiredSkills", []), url, track_lower):
+                        continue
+
                     seen_urls.add(url)
                     candidate_jobs.append(job_obj)
             except Exception:
@@ -1993,17 +2110,18 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
     with ThreadPoolExecutor(max_workers=16) as verify_executor:
         verified_candidates = list(verify_executor.map(process_candidate_verification, candidate_jobs))
         for v in verified_candidates:
-            if v is not None:
+            if v is not None and is_job_in_track_py(v.get("title", ""), v.get("description", ""), v.get("requiredSkills", []), v.get("sourceUrl", ""), track_lower):
                 verified_results.append(v)
             if len(verified_results) >= limit:
                 break
 
-    # If verification yielded fewer than expected, include high-confidence parsed candidates
+    # If verification yielded fewer than expected, include high-confidence parsed candidates matching track
     if len(verified_results) < limit:
         verified_urls = {j["sourceUrl"] for j in verified_results}
         for cand in candidate_jobs:
             if cand["sourceUrl"] not in verified_urls and cand.get("company") != "Tech Enterprise":
-                verified_results.append(cand)
+                if is_job_in_track_py(cand.get("title", ""), cand.get("description", ""), cand.get("requiredSkills", []), cand.get("sourceUrl", ""), track_lower):
+                    verified_results.append(cand)
             if len(verified_results) >= limit:
                 break
 

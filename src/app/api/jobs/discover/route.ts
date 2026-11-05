@@ -31,11 +31,12 @@ export async function POST(req: NextRequest) {
     });
 
     // Save the merged, accumulated, deduplicated job lake
-    await saveStoredJobs(discovery.jobs);
+    await saveStoredJobs(discovery.masterLake || discovery.jobs);
 
     return NextResponse.json({
       success: true,
-      discoveredCount: discovery.count,
+      discoveredCount: discovery.newDiscoveredCount !== undefined ? discovery.newDiscoveredCount : discovery.count,
+      totalInTrack: discovery.jobs.length,
       activeSources: discovery.sources,
       sourceBreakdown: discovery.sourceBreakdown || {},
       jobs: discovery.jobs

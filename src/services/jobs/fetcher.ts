@@ -15,6 +15,7 @@ import { fetchWeWorkRemotelyJobs } from "./sources/weworkremotely";
 import { normalizeDiscoveredJob } from "./normalizer";
 import { deduplicateJobs } from "./deduplicator";
 import { computeJobMatch } from "../ai/scorer";
+import { isJobInTrack, getTrackTargetConfig } from "./track_matcher";
 
 const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000; // 60 days max
 
@@ -80,7 +81,14 @@ export interface DiscoveryOptions {
   profile?: UserProfile;
 }
 
-export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{ jobs: Job[]; count: number; sources: string[]; sourceBreakdown: Record<string, number> }> {
+export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
+  masterLake?: Job[];
+  jobs: Job[];
+  count: number;
+  newDiscoveredCount: number;
+  sources: string[];
+  sourceBreakdown: Record<string, number>;
+}> {
   const profile = options.profile;
   const userSkills = profile?.skills.map((s) => s.name) || ["React.js", "Next.js", "TypeScript", "Node.js"];
   const countries = options.countries && options.countries.length > 0 
@@ -91,28 +99,10 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   const track = options.track || options.category || "all";
 
   // Customize skills and titles based on chosen discovery track
-  let targetSkills = userSkills;
-  let targetTitles = profile?.preferredTitles || [];
-
-  if (track === "software_engineering") {
-    targetSkills = ["Software Engineer", "Full Stack", "Backend", "Frontend", "Python", "JavaScript", "React", "Node.js", "Go", "Rust", "Java", "PHP", "Laravel"];
-    targetTitles = ["Software Engineer", "Full Stack Developer", "Backend Developer", "Frontend Developer", "Web Developer"];
-  } else if (track === "ai_engineering") {
-    targetSkills = ["AI Engineer", "LLM", "Prompt Engineering", "Generative AI", "AI Agents", "LangChain", "PyTorch"];
-    targetTitles = ["AI Engineer", "Prompt Engineer", "LLM Engineer", "Generative AI Engineer", "AI Developer"];
-  } else if (track === "data_engineering") {
-    targetSkills = ["Data Engineer", "ETL", "Snowflake", "Databricks", "Spark", "SQL", "Airflow", "dbt", "Data Pipeline"];
-    targetTitles = ["Data Engineer", "Big Data Engineer", "ETL Developer", "Data Platform Engineer"];
-  } else if (track === "machine_learning") {
-    targetSkills = ["Machine Learning", "Deep Learning", "PyTorch", "TensorFlow", "Computer Vision", "NLP", "MLOps"];
-    targetTitles = ["Machine Learning Engineer", "ML Engineer", "Deep Learning Engineer", "NLP Engineer"];
-  } else if (track === "devops") {
-    targetSkills = ["DevOps", "Kubernetes", "Docker", "Terraform", "AWS", "CI/CD", "Linux", "GCP", "SRE"];
-    targetTitles = ["DevOps Engineer", "Site Reliability Engineer", "Platform Engineer", "Cloud Engineer"];
-  } else if (track === "annotation") {
-    targetSkills = ["Data Annotation", "Photo Annotation", "Video Annotation", "Audio Annotation", "AI Trainer", "Data Labeler"];
-    targetTitles = ["Data Annotator", "AI Trainer", "Data Labeler", "Content Annotator", "Model Evaluator"];
-  }
+  const trackConfig = getTrackTargetConfig(track, profile);
+  const targetSkills = trackConfig.targetSkills;
+  const targetTitles = trackConfig.targetTitles;
+  const primarySkill = trackConfig.primarySkill;
 
   const sourceConfigs = await getStoredSources();
   const enabledSources = sourceConfigs.filter((s) => s.enabled);
@@ -125,11 +115,10 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
       : targetSkills.slice(0, 4).join(" ")
   );
 
-  console.log(`[JobRadar Discovery] Track: ${track}. Configured sources: [${enabledSources.map((s) => s.name).join(", ")}].`);
+  console.log(`[JobRadar Discovery] Track: ${track} (${trackConfig.label}). Configured sources: [${enabledSources.map((s) => s.name).join(", ")}].`);
 
   const promises: Promise<RawDiscoveredJob[]>[] = [];
   const sourceNames: string[] = [];
-  const primarySkill = targetSkills[0] || "React";
 
   // 1. Direct LinkedIn Live Job Search (100% verified active postings for target countries)
   promises.push(
@@ -161,13 +150,14 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
       skills: targetSkills,
       countries,
       titles: targetTitles,
-      limit: 35
+      limit: 35,
+      track
     })
   );
   sourceNames.push("Direct Company ATS (Greenhouse & Lever)");
 
   // 4. Hacker News "Who is Hiring?"
-  promises.push(fetchHackerNewsJobs({ limit: 25 }));
+  promises.push(fetchHackerNewsJobs({ limit: 25, track }));
   sourceNames.push("Hacker News (YC Founders)");
 
   const isTargetingWorldwideOrAll = countries.length === 0 || countries.some((c) => ["all", "worldwide", "remote"].includes(c.toLowerCase()));
@@ -176,37 +166,37 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
 
   // 5. Himalayas API
   if (allowsRemote) {
-    promises.push(fetchHimalayasJobs({ skills: targetSkills, limit: 40 }));
+    promises.push(fetchHimalayasJobs({ skills: targetSkills, limit: 40, track }));
     sourceNames.push("Himalayas");
   }
 
   // 6. We Work Remotely
   if (allowsRemote) {
-    promises.push(fetchWeWorkRemotelyJobs({ skills: targetSkills, limit: 40 }));
+    promises.push(fetchWeWorkRemotelyJobs({ skills: targetSkills, limit: 40, track }));
     sourceNames.push("We Work Remotely");
   }
 
   // 7. Jobicy API
   if (allowsRemote) {
-    promises.push(fetchJobicyJobs({ skills: targetSkills, limit: 30 }));
+    promises.push(fetchJobicyJobs({ skills: targetSkills, limit: 30, track }));
     sourceNames.push("Jobicy");
   }
 
   // 8. Remotive API
   if (allowsRemote) {
-    promises.push(fetchRemotiveJobs(primarySkill, limit));
+    promises.push(fetchRemotiveJobs(primarySkill, limit, track));
     sourceNames.push("Remotive API");
   }
 
   // 9. RemoteOK API
   if (allowsRemote) {
-    promises.push(fetchRemoteOKJobs(primarySkill, limit));
+    promises.push(fetchRemoteOKJobs(primarySkill, limit, track));
     sourceNames.push("RemoteOK");
   }
 
   // 10. Arbeitnow API
   if (isTargetingWorldwideOrAll || isTargetingGermany) {
-    promises.push(fetchArbeitnowJobs(query, limit));
+    promises.push(fetchArbeitnowJobs(query, limit, track));
     sourceNames.push("Arbeitnow");
   }
 
@@ -312,45 +302,50 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
     validJobs.push(job);
   }
 
-  // Deduplicate against existing jobs
-  const { updatedExisting } = deduplicateJobs(validJobs, existing);
+  // 1. Strictly filter all discovered jobs to the chosen track (zero cross-track pollution)
+  const trackValidJobs = track !== "all"
+    ? validJobs.filter((job) => isJobInTrack(job, track, profile))
+    : validJobs;
 
-  // Compute 6-factor AI match score & local LLM reasoning for all jobs against user's profile
-  let finalJobs = updatedExisting;
-  if (profile) {
-    const scoredJobs = await Promise.all(
-      updatedExisting.map(async (job) => {
-        const match = await computeJobMatch(job, profile, { useAI: false });
-        return { ...job, match };
-      })
-    );
+  // 2. Deduplicate against existing jobs to isolate new jobs and preserve master lake
+  const { uniqueJobs, updatedExisting } = deduplicateJobs(trackValidJobs, existing);
 
-    // If track is "my_skills", strictly require matching skills with user's profile
-    if (track === "my_skills") {
-      finalJobs = scoredJobs.filter((j) => (j.match?.skillScore || 0) > 0 || (j.match?.overallScore || 0) >= 30);
-    } else {
-      finalJobs = scoredJobs;
-    }
+  // 3. Compute 6-factor AI match score & local LLM reasoning
+  const scoredJobs = profile
+    ? await Promise.all(
+        updatedExisting.map(async (job) => {
+          const match = await computeJobMatch(job, profile, { useAI: false });
+          return { ...job, match };
+        })
+      )
+    : updatedExisting;
+
+  // 4. Extract STRICTLY the jobs for the chosen track
+  let trackJobs = scoredJobs;
+  if (track !== "all") {
+    trackJobs = scoredJobs.filter((j) => isJobInTrack(j, track, profile));
   }
 
-  // Keep the analyzed result set newest-first. The API applies the selected
-  // view filters and sort again before returning cards to the page.
-  finalJobs.sort((a, b) => {
+  // Keep the analyzed result set newest-first
+  trackJobs.sort((a, b) => {
     return new Date(b.postedAt || "1970-01-01").getTime() - new Date(a.postedAt || "1970-01-01").getTime();
   });
 
-  // Calculate accurate live breakdown across all verified platforms
+  // Calculate accurate live breakdown across all verified platforms for track jobs
   const sourceBreakdown: Record<string, number> = {};
-  for (const job of finalJobs) {
+  for (const job of trackJobs) {
     const src = job.sourceName || "Other Verified Platform";
     sourceBreakdown[src] = (sourceBreakdown[src] || 0) + 1;
   }
 
   const allActiveSources = Array.from(new Set([...successfulSources, ...Object.keys(sourceBreakdown)]));
+  const newlyDiscoveredInTrack = uniqueJobs.filter((j) => isJobInTrack(j, track, profile)).length;
 
   return {
-    jobs: finalJobs,
-    count: finalJobs.length,
+    masterLake: scoredJobs,
+    jobs: trackJobs,
+    count: trackJobs.length,
+    newDiscoveredCount: newlyDiscoveredInTrack,
     sources: allActiveSources,
     sourceBreakdown
   };

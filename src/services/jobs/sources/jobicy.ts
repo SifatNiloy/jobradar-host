@@ -1,9 +1,11 @@
 import { RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
+import { isJobInTrack } from "../track_matcher";
 
 export interface JobicyFetchOptions {
   tag?: string;
   skills?: string[];
   limit?: number;
+  track?: string;
 }
 
 export async function fetchJobicyJobs(tagOrOptions: string | JobicyFetchOptions = "dev", limitArg: number = 30): Promise<RawDiscoveredJob[]> {
@@ -68,7 +70,7 @@ export async function fetchJobicyJobs(tagOrOptions: string | JobicyFetchOptions 
             .slice(0, 1500);
           const skills = (item.jobTechStack || item.jobIndustry || []).toString().split(",").map((s: string) => s.trim()).filter(Boolean);
 
-          allJobs.push({
+          const jobObj: RawDiscoveredJob = {
             title,
             company,
             companyLogo: item.companyLogo || null,
@@ -88,7 +90,13 @@ export async function fetchJobicyJobs(tagOrOptions: string | JobicyFetchOptions 
             sourceName: "Jobicy",
             sourceUrl: item.url || "https://jobicy.com",
             sourceJobId: jobId || String(Math.random())
-          });
+          };
+
+          if (options.track && options.track !== "all" && !isJobInTrack(jobObj, options.track)) {
+            continue;
+          }
+
+          allJobs.push(jobObj);
 
           if (allJobs.length >= limit) break;
         }
