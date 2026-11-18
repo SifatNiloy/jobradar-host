@@ -48,4 +48,4 @@ scratch/
 !/data/.gitkeep
 !/data/notified_jobs.json
 
-job_alert.yml
+# job_alert.yml

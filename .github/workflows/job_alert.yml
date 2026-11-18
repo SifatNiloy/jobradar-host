@@ -1,0 +1,45 @@
+name: JobRadar Telegram Alert
+
+on:
+  schedule:
+    # Run every 8 hours (0:00, 8:00, 16:00 UTC)
+    - cron: '0 */8 * * *'
+  workflow_dispatch: # Manual trigger button in GitHub UI
+
+permissions:
+  contents: write # Needed for committing notified_jobs.json back
+
+jobs:
+  scan-and-alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15 # Allow up to 15 minutes for deep scanning
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run JobRadar Alert Scan
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npx tsx scripts/job_alert.ts
+
+      - name: Commit Updated Notified Jobs State
+        run: |
+          git config user.name "JobRadar Bot"
+          git config user.email "jobradar-bot@users.noreply.github.com"
+          git add data/notified_jobs.json
+          git diff --staged --quiet || git commit -m "chore(alert): update notified jobs state [skip ci]"
+          git push
