@@ -43,3 +43,4 @@ jobs:
           git add data/notified_jobs.json
           git diff --staged --quiet || git commit -m "chore(alert): update notified jobs state [skip ci]"
           git push
+
