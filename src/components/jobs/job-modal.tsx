@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Job, SavedStatus } from "@/types/job";
 import { MatchBreakdown } from "./match-breakdown";
 import { FormattedMessage } from "./formatted-message";
+import { FormattedJobContent } from "@/components/ui/formatted_job_content";
 import { formatSalary, formatRelativeTime, decodeHtmlEntities } from "@/lib/utils";
 import Link from "next/link";
 import { 
@@ -375,15 +376,8 @@ function JobModalContent({
                 <span className="h-2 w-2 rounded-full bg-indigo-500" />
                 Job Overview & Requirements
               </h3>
-              <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/60 border border-slate-800 text-xs sm:text-sm text-slate-300 leading-relaxed space-y-3 font-normal">
-                {descriptionParagraphs.map((para, idx) => {
-                  const isBullet = para.startsWith("-") || para.startsWith("•") || para.startsWith("*");
-                  return (
-                    <div key={idx} className={isBullet ? "pl-3 border-l-2 border-indigo-500/40 py-0.5" : "space-y-1.5"}>
-                      <p className="whitespace-pre-line">{para}</p>
-                    </div>
-                  );
-                })}
+              <div className="p-5 sm:p-6 rounded-2xl bg-slate-900/60 border border-slate-800 shadow-inner">
+                <FormattedJobContent content={cleanDescription} accentColor="blue" />
               </div>
             </div>
 

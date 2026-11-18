@@ -12,6 +12,9 @@ import { fetchDirectATSJobs } from "./sources/ats_direct";
 import { fetchHackerNewsJobs } from "./sources/hackernews";
 import { fetchHimalayasJobs } from "./sources/himalayas";
 import { fetchWeWorkRemotelyJobs } from "./sources/weworkremotely";
+import { fetchWorkingNomadsJobs } from "./sources/workingnomads";
+import { fetchArcJobs } from "./sources/arc";
+import { fetchBDLocalJobs } from "./sources/bd_local";
 import { normalizeDiscoveredJob } from "./normalizer";
 import { deduplicateJobs } from "./deduplicator";
 import { computeJobMatch } from "../ai/scorer";
@@ -200,7 +203,26 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
     sourceNames.push("Arbeitnow");
   }
 
-  // 11. Deep Web & Platform Search Crawler
+  // 11. Working Nomads
+  if (allowsRemote) {
+    promises.push(fetchWorkingNomadsJobs({ skills: targetSkills, limit: 30, track }));
+    sourceNames.push("Working Nomads");
+  }
+
+  // 12. Arc.dev Remote Jobs
+  if (allowsRemote) {
+    promises.push(fetchArcJobs({ skills: targetSkills, limit: 25, track }));
+    sourceNames.push("Arc.dev");
+  }
+
+  // 13. Bangladesh Local Tech, MNCs & Banks
+  const isTargetingBD = countries.some((c) => ["bangladesh", "bd", "dhaka", "all"].includes(c.toLowerCase()));
+  if (isTargetingBD) {
+    promises.push(fetchBDLocalJobs({ skills: targetSkills, limit: 35, track }));
+    sourceNames.push("Bangladesh Tech & Banks");
+  }
+
+  // 14. Deep Web & Platform Search Crawler
   promises.push(
     fetchDDGJobs({
       skills: targetSkills,

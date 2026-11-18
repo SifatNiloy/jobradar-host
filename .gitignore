@@ -46,5 +46,6 @@ scratch/
 # local runtime data & user storage
 /data/*.json
 !/data/.gitkeep
+!/data/notified_jobs.json
 
-
+job_alert.yml

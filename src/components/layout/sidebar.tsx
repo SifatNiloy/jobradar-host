@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Compass, Bookmark, User, Cpu, Zap, Bot, Brain, Mic, Target } from "lucide-react";
+import { Compass, Bookmark, User, Cpu, Zap, Bot, Brain, Mic, Target, Landmark, Radio } from "lucide-react";
 import { RadarLogo } from "@/components/ui/radar-logo";
 import { ThemeSwitcher } from "./theme-switcher";
 import { cn } from "@/lib/utils";
@@ -31,6 +31,20 @@ const NAV_ITEMS = [
     icon: Compass,
     badge: "Live Feed",
     badgeColor: "bg-blue-500/15 text-blue-400 [data-theme=light]:text-blue-700 border-blue-500/30"
+  },
+  {
+    label: "BD Govt & Bank Jobs",
+    href: "/govt-jobs",
+    icon: Landmark,
+    badge: "Govt & Bank",
+    badgeColor: "bg-emerald-500/15 text-emerald-400 [data-theme=light]:text-emerald-700 border-emerald-500/30"
+  },
+  {
+    label: "BD Direct Radar",
+    href: "/direct-jobs",
+    icon: Radio,
+    badge: "Direct BD",
+    badgeColor: "bg-teal-500/15 text-teal-400 [data-theme=light]:text-teal-700 border-teal-500/30"
   },
   {
     label: "Saved Jobs",
