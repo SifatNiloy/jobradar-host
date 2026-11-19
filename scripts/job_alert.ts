@@ -28,7 +28,7 @@ try {
 import { runJobDiscovery } from "../src/services/jobs/fetcher";
 import { getStoredProfile } from "../src/lib/storage";
 import { Job, RoleCategory } from "@/types/job";
-import { verifyJobBDEligibility } from "../src/services/ai/gemini";
+import { verifyJobSuitabilityWithAI } from "../src/services/ai/gemini";
 
 // ─── CONFIGURATION & ENVIRONMENT ─────────────────────────────────────────────
 
@@ -449,7 +449,7 @@ export async function enrichJobDescriptionIfNeeded(job: Job): Promise<string> {
   return currentDesc;
 }
 
-// 2. SENIORITY FILTER (Candidate is a Junior / 2 yrs experience)
+// 2. SENIORITY FILTER (Candidate is a Junior / 2 yrs experience, Max 4 years allowed)
 const SENIOR_TITLE_KEYWORDS = [
   "senior",
   "sr.",
@@ -466,26 +466,37 @@ const SENIOR_TITLE_KEYWORDS = [
   "chief",
 ];
 
-function isTooSenior(job: Job): boolean {
-  const titleLower = job.title.toLowerCase();
+const SENIOR_EXPERIENCE_PATTERNS = [
+  // 5+ years, 6+ yrs, 10+ years with optional intervening words: 'professional', 'relevant', 'hands-on', 'industry', 'engineering'
+  /\b([5-9]|\d{2})\+?\s*(?:-\s*\d+\s*)?years?(?:\s+of)?(?:\s+[a-z/&-]+){0,4}\s+(?:experience|exp|background)\b/i,
+  // minimum of 5 years / at least 5 years
+  /\b(?:minimum|at least)\s+(?:of\s+)?([5-9]|\d{2})\+?\s*years?\b/i,
+  // 5+ years in / working with / building
+  /\b([5-9]|\d{2})\+?\s*years?\s+(?:in|with|building|working with|developing)\b/i,
+  // Ranges starting from 4+ or 5+: 4-6 years, 5-7 years, 5 to 8 years
+  /\b(?:[5-9]|\d{2})\s*(?:to|-)\s*\d+\s*years?(?:\s+of)?\s*(?:experience|exp)?\b/i,
+  /\b4\s*(?:to|-)\s*(?:[6-9]|\d{2})\s*years?(?:\s+of)?\s*(?:experience|exp)?\b/i,
+  // Explicit senior roles in text
+  /\b(senior|lead|principal|staff)\s+(?:software|ai|data|ml|frontend|backend|fullstack|systems?)\s+(?:engineer|developer|scientist)\b/i,
+];
+
+export function isTooSenior(job: Job): boolean {
+  const titleLower = (job.title || "").toLowerCase();
 
   // Explicit senior keywords in title
   if (SENIOR_TITLE_KEYWORDS.some((kw) => titleLower.includes(kw))) {
     return true;
   }
 
-  // Explicit experience requirement of 4+ or 5+ years
+  // Explicit experience requirement of 4+ or 5+ years in metadata
   if (job.experienceMin !== null && job.experienceMin !== undefined && job.experienceMin >= 4) {
     return true;
   }
 
-  // Check description for 5+ / 7+ / 8+ years required
-  const descLower = (job.description || "").toLowerCase();
-  const seniorExpPattern = /\b([4-9]|\d{2})\+?\s*years?(?:\s*of)?\s*(?:experience|exp)\b/i;
-  const match = descLower.match(seniorExpPattern);
-  if (match) {
-    const years = parseInt(match[1], 10);
-    if (years >= 4) return true;
+  // Check description against experience patterns
+  const desc = job.description || "";
+  if (SENIOR_EXPERIENCE_PATTERNS.some((pat) => pat.test(desc))) {
+    return true;
   }
 
   return false;
@@ -687,22 +698,28 @@ export async function runJobAlertScan() {
     const fullDesc = await enrichJobDescriptionIfNeeded(job);
     job.description = fullDesc;
 
-    // 2. Re-check regex on freshly enriched full description
+    // 2a. Re-check regex geo exclusion on full description
     if (hasGeoExclusionPattern(fullDesc)) {
       console.log(`   🚫 [Geo Regex Rejection] "${job.title}" at ${job.company} -> contains US/EU geo restriction`);
       continue;
     }
 
-    // 3. Gemini AI Deep Verification
+    // 2b. Re-check seniority on full description (Max 4 years allowed)
+    if (isTooSenior(job)) {
+      console.log(`   🚫 [Seniority Regex Rejection] "${job.title}" at ${job.company} -> requires >4 years experience`);
+      continue;
+    }
+
+    // 3. Gemini AI Deep Verification (Both Geo BD-eligibility AND Seniority <= 4 yrs)
     console.log(`   🤖 [Gemini AI Evaluating] "${job.title}" at ${job.company}...`);
-    const aiVerdict = await verifyJobBDEligibility({
+    const aiVerdict = await verifyJobSuitabilityWithAI({
       title: job.title,
       company: job.company,
       location: job.location,
       description: fullDesc,
     });
 
-    if (!aiVerdict.isBDEligible) {
+    if (!aiVerdict.passed || !aiVerdict.isBDEligible || !aiVerdict.isSeniorityAppropriate) {
       console.log(`   🚫 [Gemini AI Rejection] "${job.title}" at ${job.company} -> ${aiVerdict.reason}`);
       continue;
     }

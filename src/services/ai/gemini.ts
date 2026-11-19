@@ -16,11 +16,16 @@ export interface JobAIAssessment {
   applicationTips: string[];
 }
 
-export interface BDEligibilityResult {
+export interface JobSuitabilityResult {
   isBDEligible: boolean;
+  isSeniorityAppropriate: boolean;
+  detectedYearsRequired: number | null;
+  passed: boolean;
   confidence: "HIGH" | "MEDIUM" | "LOW";
   reason: string;
 }
+
+export type BDEligibilityResult = JobSuitabilityResult;
 
 const CANDIDATE_GEMINI_MODELS = [
   "gemini-3.5-flash-lite",
@@ -320,39 +325,46 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
 }
 
 /**
- * Evaluates whether a candidate residing in Dhaka, Bangladesh can apply and legally be hired
- * for a remote / worldwide job opening. Rejects US-only, EU-only, or country-restricted remote roles.
+ * Evaluates whether a job posting is suitable for a Junior Software / AI / Data Engineer (2 yrs exp)
+ * living in Dhaka, Bangladesh:
+ * 1. Location / Geo check: Bangladesh local or genuine 100% worldwide remote.
+ * 2. Seniority / Experience check: Max 4 years experience limit (rejects Senior, Lead, 5+ yrs exp).
  */
-export async function verifyJobBDEligibility(job: {
+export async function verifyJobSuitabilityWithAI(job: {
   title: string;
   company: string;
   location?: string;
   description: string;
-}): Promise<BDEligibilityResult> {
+}): Promise<JobSuitabilityResult> {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     return {
       isBDEligible: true,
+      isSeniorityAppropriate: true,
+      detectedYearsRequired: null,
+      passed: true,
       confidence: "LOW",
       reason: "Gemini API key not configured; allowed by fallback"
     };
   }
 
-  const prompt = `You are an expert technical recruiter evaluating international job eligibility for a software / AI / data engineer residing in Dhaka, Bangladesh.
-The candidate does NOT have a US/EU/UK/Canadian/Australian work visa, does NOT have foreign citizenship or permanent residency, and can ONLY work:
-1. Locally in Bangladesh (Dhaka/onsite/hybrid/local BD payroll)
-2. Genuinely 100% Worldwide Remote (open to international applicants anywhere in the world, global contractor / B2B contract, or Employer of Record like Deel/Remote.com)
+  const prompt = `You are an expert technical recruiter assessing job postings for a Junior Software / AI / Data Engineer based in Dhaka, Bangladesh with ~2 years of experience.
 
-CRITICAL RULES ACROSS ALL JOB PLATFORMS:
-- Many companies post jobs as "Remote" but restrict hiring to specific countries or regions:
-  * US-restricted: requires US residency, US tax nexus states, W-2, 401(k), US citizenship, US work authorization, or lists US-only state salary ranges (e.g. Affirm, Scale AI, etc.).
-  * Europe/UK-restricted: requires "Right to work in the UK", "EU work permit", "resident in Germany/UK/EU", or restricts to EMEA.
-  * Canada/Australia/LATAM-restricted: requires Canadian PR, Australian work rights, or Latin America residency.
-- NONE of these country-restricted remote positions can hire someone residing in Bangladesh. Mark isBDEligible: false.
-- If the job is located in Bangladesh or Dhaka: mark isBDEligible: true.
-- If the job explicitly hires globally / worldwide / anywhere in the world (e.g. Automattic, GitLab, international contractor): mark isBDEligible: true.
-- If the job is labeled Remote but requires regional residency or local work permits: mark isBDEligible: false.
+The candidate has TWO STRICT MANDATORY CRITERIA:
 
+1. BANGLADESH ELIGIBILITY (GEO CHECK):
+   - Candidate lives in Dhaka, Bangladesh without US/EU/foreign work visas.
+   - Can ONLY work:
+     a) Locally in Bangladesh (Dhaka / onsite / hybrid / local payroll)
+     b) 100% Worldwide Remote (hires internationally anywhere in the world as contractor / B2B / Employer of Record like Deel/Remote.com)
+   - REJECT any job that is US-only or Europe-only remote (e.g. requires US/EU residency, US tax nexus states, W-2, 401(k), US state-specific pay bands, or local work permits like 'Right to work in the UK', 'EU citizenship').
+
+2. SENIORITY & EXPERIENCE LIMIT (MAX 4 YEARS EXP):
+   - The candidate is a JUNIOR with 2 years of experience.
+   - If the job explicitly requires MORE THAN 4 YEARS of experience (e.g. 5+ years, 6+ years, 7+ years, 8+ years, 10+ years), or is strictly a Senior / Lead / Principal / Staff level role: IT MUST BE REJECTED.
+   - Only junior, entry-level, associate, or mid-level roles requiring 0 to 4 years of experience are acceptable.
+
+Analyze this job posting:
 Job Title: ${job.title}
 Company: ${job.company}
 Location: ${job.location || "Remote"}
@@ -362,8 +374,11 @@ ${(job.description || "").slice(0, 5000)}
 Respond in valid JSON only matching this schema:
 {
   "isBDEligible": boolean,
+  "isSeniorityAppropriate": boolean,
+  "detectedYearsRequired": number | null,
+  "passed": boolean,
   "confidence": "HIGH" | "MEDIUM" | "LOW",
-  "reason": "1-2 sentence concise explanation of why it is or is not eligible for someone residing in Bangladesh"
+  "reason": "1-2 sentence concise explanation of why it passed or failed (mentioning geo and years of exp if relevant)"
 }`;
 
   try {
@@ -378,6 +393,9 @@ Respond in valid JSON only matching this schema:
     if (!raw) {
       return {
         isBDEligible: true,
+        isSeniorityAppropriate: true,
+        detectedYearsRequired: null,
+        passed: true,
         confidence: "LOW",
         reason: "AI check inconclusive (null response); permitted with caution"
       };
@@ -386,17 +404,39 @@ Respond in valid JSON only matching this schema:
     const clean = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
     const parsed = JSON.parse(clean);
 
+    const isBDEligible = Boolean(parsed.isBDEligible);
+    const isSeniorityAppropriate = Boolean(parsed.isSeniorityAppropriate);
+    const passed = Boolean(parsed.passed ?? (isBDEligible && isSeniorityAppropriate));
+
     return {
-      isBDEligible: Boolean(parsed.isBDEligible),
+      isBDEligible,
+      isSeniorityAppropriate,
+      detectedYearsRequired: typeof parsed.detectedYearsRequired === "number" ? parsed.detectedYearsRequired : null,
+      passed,
       confidence: ["HIGH", "MEDIUM", "LOW"].includes(parsed.confidence) ? parsed.confidence : "MEDIUM",
-      reason: parsed.reason || (parsed.isBDEligible ? "Eligible for BD" : "Not eligible for BD")
+      reason: parsed.reason || (passed ? "Approved for candidate" : "Not suitable for candidate")
     };
   } catch (err) {
-    console.warn(`[Gemini BD Verifier] Error evaluating ${job.title} at ${job.company}:`, err);
+    console.warn(`[Gemini Suitability Verifier] Error evaluating ${job.title} at ${job.company}:`, err);
     return {
       isBDEligible: true,
+      isSeniorityAppropriate: true,
+      detectedYearsRequired: null,
+      passed: true,
       confidence: "LOW",
       reason: "AI evaluation error; permitted by fallback"
     };
   }
+}
+
+/**
+ * Backward compatibility alias for verifyJobSuitabilityWithAI
+ */
+export async function verifyJobBDEligibility(job: {
+  title: string;
+  company: string;
+  location?: string;
+  description: string;
+}): Promise<BDEligibilityResult> {
+  return verifyJobSuitabilityWithAI(job);
 }
