@@ -338,24 +338,26 @@ export async function verifyJobBDEligibility(job: {
     };
   }
 
-  const prompt = `You are an expert technical recruiter evaluating international job eligibility for a software / AI engineer residing in Dhaka, Bangladesh.
-The candidate does NOT have a US/EU work visa, does NOT have US/EU citizenship or permanent residency, and does NOT have a Green Card.
-The candidate can ONLY work:
+  const prompt = `You are an expert technical recruiter evaluating international job eligibility for a software / AI / data engineer residing in Dhaka, Bangladesh.
+The candidate does NOT have a US/EU/UK/Canadian/Australian work visa, does NOT have foreign citizenship or permanent residency, and can ONLY work:
 1. Locally in Bangladesh (Dhaka/onsite/hybrid/local BD payroll)
-2. Genuinely 100% Worldwide Remote (open to international applicants anywhere in the world, global contractor / B2B, or Employer of Record like Deel/Remote.com)
+2. Genuinely 100% Worldwide Remote (open to international applicants anywhere in the world, global contractor / B2B contract, or Employer of Record like Deel/Remote.com)
 
-CRITICAL RULES:
-- Many companies post jobs as "Remote" but restrict hiring to US residents/citizens, US tax nexus states, or require US work authorization (e.g. W-2, 401(k), US state-specific pay scales like CA/WA/NY bands, US citizenship).
-- These US-only (or EU-only, UK-only, Canada-only) remote positions CANNOT hire someone residing in Bangladesh. Mark isBDEligible: false.
+CRITICAL RULES ACROSS ALL JOB PLATFORMS:
+- Many companies post jobs as "Remote" but restrict hiring to specific countries or regions:
+  * US-restricted: requires US residency, US tax nexus states, W-2, 401(k), US citizenship, US work authorization, or lists US-only state salary ranges (e.g. Affirm, Scale AI, etc.).
+  * Europe/UK-restricted: requires "Right to work in the UK", "EU work permit", "resident in Germany/UK/EU", or restricts to EMEA.
+  * Canada/Australia/LATAM-restricted: requires Canadian PR, Australian work rights, or Latin America residency.
+- NONE of these country-restricted remote positions can hire someone residing in Bangladesh. Mark isBDEligible: false.
 - If the job is located in Bangladesh or Dhaka: mark isBDEligible: true.
-- If the job explicitly hires globally / worldwide / anywhere in the world: mark isBDEligible: true.
-- If the job is labeled Remote but requires US state residency, US work authorization, or lists US-only state salary ranges: mark isBDEligible: false.
+- If the job explicitly hires globally / worldwide / anywhere in the world (e.g. Automattic, GitLab, international contractor): mark isBDEligible: true.
+- If the job is labeled Remote but requires regional residency or local work permits: mark isBDEligible: false.
 
 Job Title: ${job.title}
 Company: ${job.company}
 Location: ${job.location || "Remote"}
 Job Description:
-${(job.description || "").slice(0, 4500)}
+${(job.description || "").slice(0, 5000)}
 
 Respond in valid JSON only matching this schema:
 {

@@ -68,7 +68,7 @@ export async function fetchRemoteOKJobs(_query: string = "dev", limit: number = 
         salaryMax: item.salary_max ? Number(item.salary_max) : (seniority === "senior" ? 160000 : 115000),
         salaryCurrency: "USD",
         salaryPeriod: "yearly",
-        description: description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1500),
+        description: description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 6000),
         requiredSkills: cleanSkills.slice(0, 5),
         preferredSkills: cleanSkills.slice(5, 10),
         postedAt: item.date ? new Date(item.date).toISOString() : new Date().toISOString(),

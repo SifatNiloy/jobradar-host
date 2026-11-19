@@ -88,7 +88,7 @@ export async function fetchWorkingNomadsJobs(options: WorkingNomadsFetchOptions 
         .replace(/&nbsp;/g, " ")
         .replace(/\s+/g, " ")
         .trim()
-        .slice(0, 1600);
+        .slice(0, 6000);
 
       // Location
       const locationRaw = item.location || "Remote (Worldwide)";

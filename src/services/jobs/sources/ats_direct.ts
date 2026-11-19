@@ -123,7 +123,7 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
         const postedAt = item.updated_at ? item.updated_at.split("T")[0] : new Date().toISOString().split("T")[0];
 
         const ghDesc = item.content
-          ? cleanHtml(item.content).slice(0, 3000)
+          ? cleanHtml(item.content).slice(0, 6000)
           : `Direct opening at ${comp.name}: ${item.title}. Verified live ATS posting from Greenhouse.`;
 
         const jobObj: RawDiscoveredJob = {
@@ -184,9 +184,10 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
         const { remoteType, country } = detectRemote(locName, item.text);
         const postedAt = item.createdAt ? new Date(item.createdAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0];
 
-        const leverDesc = item.descriptionPlain
-          ? item.descriptionPlain.slice(0, 3000)
-          : (item.description ? cleanHtml(item.description).slice(0, 3000) : `Direct verified opening at ${comp.name}: ${item.text}. Real-time job posting from Lever ATS.`);
+        const leverFull = [item.descriptionPlain, item.additionalPlain].filter(Boolean).join("\n\n");
+        const leverDesc = leverFull
+          ? leverFull.slice(0, 6000)
+          : (item.description ? cleanHtml(item.description).slice(0, 6000) : `Direct verified opening at ${comp.name}: ${item.text}. Real-time job posting from Lever ATS.`);
 
         const jobObj: RawDiscoveredJob = {
           title: item.text,

@@ -94,7 +94,7 @@ export async function fetchHimalayasJobs(options: HimalayasFetchOptions = {}): P
         .replace(/&#39;/g, "'")
         .replace(/\s+/g, " ")
         .trim()
-        .slice(0, 1600);
+        .slice(0, 6000);
 
       // Extract skills from categories or title
       const rawCategories: string[] = Array.isArray(item.categories) ? item.categories : [];

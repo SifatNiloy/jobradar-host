@@ -67,7 +67,7 @@ export async function fetchJobicyJobs(tagOrOptions: string | JobicyFetchOptions 
             .replace(/<[^>]+>/g, " ")
             .replace(/\s+/g, " ")
             .trim()
-            .slice(0, 1500);
+            .slice(0, 6000);
           const skills = (item.jobTechStack || item.jobIndustry || []).toString().split(",").map((s: string) => s.trim()).filter(Boolean);
 
           const jobObj: RawDiscoveredJob = {

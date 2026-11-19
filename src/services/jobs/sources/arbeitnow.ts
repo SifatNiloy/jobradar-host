@@ -36,7 +36,11 @@ export async function fetchArbeitnowJobs(_query: string = "", limit: number = 20
         seniority = "junior";
       }
 
-      const description = (item.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1500);
+      const description = (item.description || "")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 6000);
 
       const jobObj: RawDiscoveredJob = {
         title,

@@ -108,7 +108,7 @@ export async function fetchWeWorkRemotelyJobs(options: WWRFetchOptions = {}): Pr
           seniority = "junior";
         }
 
-        const cleanDesc = cleanHtml(rawDesc).slice(0, 1600);
+        const cleanDesc = cleanHtml(rawDesc).slice(0, 6000);
 
         // Detect tech skills from title & description
         const TECH_SKILLS = [

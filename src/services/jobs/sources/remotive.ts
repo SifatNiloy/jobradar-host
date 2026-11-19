@@ -32,7 +32,7 @@ export async function fetchRemotiveJobs(_query: string = "software", limit: numb
         .replace(/<[^>]+>/g, " ")
         .replace(/\s+/g, " ")
         .trim()
-        .slice(0, 1500);
+        .slice(0, 6000);
 
       // Determine seniority
       let seniority: SeniorityLevel = "mid";

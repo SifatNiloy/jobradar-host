@@ -193,16 +193,18 @@ const GEO_EXCLUSION_PATTERNS = [
   // Explicit country exclusions
   /\b(us only|usa only|united states only|u\.s\. only)\b/i,
   /\b(eu only|europe only|eea only|uk only|united kingdom only)\b/i,
-  /\b(americas only|north america only|latam only|emea only|apac only)\b/i,
-  /\b(canada only|australia only|germany only)\b/i,
+  /\b(americas only|north america only|latam only|latin america only|emea only|apac only)\b/i,
+  /\b(canada only|australia only|germany only|france only|india only)\b/i,
 
-  // Residency requirements
-  /\bmust (reside|be located|live) in (the )?(us|usa|united states|uk|europe|canada|north america)\b/i,
-  /\b(located|based) in (the )?(united states|us|usa)\b/i,
-  /\b(open|eligible) only to (us|u\.s\.|united states) (citizens|residents)\b/i,
+  // Residency requirements across platforms
+  /\bmust (reside|be located|live|be based) in (the )?(us|usa|united states|uk|europe|eu|eea|canada|north america|australia|germany|france|netherlands|latin america|latam)\b/i,
+  /\b(located|based) in (the )?(united states|us|usa|uk|europe|eu|canada)\b/i,
+  /\b(open|eligible) only to (us|u\.s\.|united states|uk|eu|canadian) (citizens|residents)\b/i,
   /\bus citizenship (is )?required\b/i,
   /\b(green card or us citizen|permanent resident or citizen)\b/i,
   /\b(active )?security clearance required\b/i,
+  /\b(hire|hiring) (only in|exclusively in) (the )?(us|usa|united states|uk|europe|canada)\b/i,
+  /\bno international (applicants|applications|candidates|hiring)\b/i,
 
   // US Work Authorization & Tax/Employment Types
   /\b(w2 only|w-2 only|c2c only|corp-to-corp only|1099 only)\b/i,
@@ -211,6 +213,11 @@ const GEO_EXCLUSION_PATTERNS = [
   /\bno visa sponsorship\b/i,
   /\bwill not sponsor (visas?|work authorization)\b/i,
   /\bunable to sponsor (visas?|work authorization)\b/i,
+
+  // UK, European, Canadian & Australian Work Permits
+  /\bright to work in (the )?(uk|united kingdom|eu|europe|eea|germany|canada|australia)\b/i,
+  /\b(uk|eu|canadian|australian) (citizenship|visa|work permit|work authorization|working rights)\b/i,
+  /\b(ilr|indefinite leave to remain|settled status|schengen)\b/i,
 
   // US Pay Frameworks & State Bands (The Affirm pattern)
   /\b(usa? base pay|us base pay|u\.s\. base pay)\b/i,
@@ -292,16 +299,151 @@ export async function fetchLinkedInFullDescription(url: string): Promise<string 
   }
 }
 
+export async function fetchGreenhouseFullDescription(url: string): Promise<string | null> {
+  try {
+    const m = url.match(/boards\.greenhouse\.io\/(?:embed\/job_app\?token=|([^/]+)\/jobs\/)(\d+)/);
+    if (!m) return null;
+    const compSlug = m[1];
+    const jobId = m[2];
+    if (!jobId || !compSlug) return null;
+
+    const apiUrl = `https://boards-api.greenhouse.io/v1/boards/${compSlug}/jobs/${jobId}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(apiUrl, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data.content) {
+        return data.content
+          .replace(/<[^>]+>/g, " ")
+          .replace(/&amp;/g, "&")
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&nbsp;/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+    }
+  } catch {}
+  return null;
+}
+
+export async function fetchLeverFullDescription(url: string): Promise<string | null> {
+  try {
+    const m = url.match(/jobs\.lever\.co\/([^/]+)\/([a-f0-9-]+)/);
+    if (!m) return null;
+    const compSlug = m[1];
+    const jobId = m[2];
+    const apiUrl = `https://api.lever.co/v0/postings/${compSlug}/${jobId}?mode=json`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(apiUrl, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (res.ok) {
+      const data = await res.json();
+      const combined = [data.descriptionPlain, data.additionalPlain].filter(Boolean).join("\n\n");
+      if (combined.length > 50) return combined.trim();
+    }
+  } catch {}
+  return null;
+}
+
+export async function fetchGenericWebDescription(url: string): Promise<string | null> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return null;
+    const html = await res.text();
+    if (!html || html.length < 200) return null;
+
+    const cleaned = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<nav[\s\S]*?<\/nav>/gi, " ")
+      .replace(/<footer[\s\S]*?<\/footer>/gi, " ")
+      .replace(/<header[\s\S]*?<\/header>/gi, " ");
+
+    const mainMatch = cleaned.match(/<(?:main|article)[^>]*>([\s\S]*?)<\/(?:main|article)>/i);
+    const targetHtml = mainMatch ? mainMatch[1] : cleaned;
+
+    const text = targetHtml
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&nbsp;/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    return text.slice(0, 6000);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Universal multi-platform description enricher:
+ * Ensures full job description is present regardless of source platform
+ * (LinkedIn, Greenhouse, Lever, RemoteOK, Remotive, WWR, Himalayas, Jobicy, Arc, etc.)
+ */
 export async function enrichJobDescriptionIfNeeded(job: Job): Promise<string> {
   const currentDesc = job.description || "";
-  const isLinkedIn =
-    job.sourceName === "LinkedIn" || (job.sourceUrl && job.sourceUrl.includes("linkedin.com"));
+  const url = job.sourceUrl || "";
 
-  if (isLinkedIn && (currentDesc.startsWith("Verified LinkedIn opening:") || currentDesc.length < 250)) {
-    const fetched = await fetchLinkedInFullDescription(job.sourceUrl);
-    if (fetched && fetched.length > 100) {
-      return fetched;
-    }
+  // If already comprehensive (> 500 chars) and not boilerplate, use it
+  if (
+    currentDesc.length >= 500 &&
+    !currentDesc.startsWith("Verified LinkedIn opening:") &&
+    !currentDesc.startsWith("Direct opening at ") &&
+    !currentDesc.startsWith("Direct verified opening at ")
+  ) {
+    return currentDesc;
+  }
+
+  // 1. LinkedIn jobs
+  if (job.sourceName === "LinkedIn" || url.includes("linkedin.com")) {
+    const fetched = await fetchLinkedInFullDescription(url);
+    if (fetched && fetched.length > 100) return fetched;
+  }
+
+  // 2. Greenhouse ATS
+  if (url.includes("greenhouse.io")) {
+    const fetched = await fetchGreenhouseFullDescription(url);
+    if (fetched && fetched.length > 100) return fetched;
+  }
+
+  // 3. Lever ATS
+  if (url.includes("lever.co")) {
+    const fetched = await fetchLeverFullDescription(url);
+    if (fetched && fetched.length > 100) return fetched;
+  }
+
+  // 4. Any other platform or external link if description is sparse
+  if (url.startsWith("http") && currentDesc.length < 400) {
+    const fetched = await fetchGenericWebDescription(url);
+    if (fetched && fetched.length > 150) return fetched;
   }
 
   return currentDesc;
