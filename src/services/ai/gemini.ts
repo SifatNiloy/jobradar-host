@@ -5,6 +5,7 @@ export interface GeminiGenerateOptions {
   maxTokens?: number;
   model?: string;
   timeoutMs?: number;
+  responseMimeType?: string;
 }
 
 export interface JobAIAssessment {
@@ -15,14 +16,21 @@ export interface JobAIAssessment {
   applicationTips: string[];
 }
 
+export interface BDEligibilityResult {
+  isBDEligible: boolean;
+  confidence: "HIGH" | "MEDIUM" | "LOW";
+  reason: string;
+}
+
 const CANDIDATE_GEMINI_MODELS = [
-  "gemini-3.1-flash-lite",
   "gemini-3.5-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-3.8-flash"
+  "gemini-flash-latest",
+  "gemini-3.8-flash",
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash"
 ];
 
-let lastWorkingGeminiModel = "gemini-3.1-flash-lite";
+let lastWorkingGeminiModel = "gemini-3.5-flash-lite";
 let geminiHealthCache: { available: boolean; model: string | null; timestamp: number } | null = null;
 
 export function getGeminiApiKey(): string | null {
@@ -73,10 +81,8 @@ export async function checkGeminiStatus(): Promise<{ available: boolean; model: 
         lastWorkingGeminiModel = model;
         geminiHealthCache = { available: true, model, timestamp: now };
         return { available: true, model };
-      } else if (res.status === 400) {
-        geminiHealthCache = { available: false, model: null, timestamp: now };
-        return { available: false, model: null };
       }
+      // If error (400, 404, 503), continue to next candidate model in list
     } catch {
       // try next
     }
@@ -124,6 +130,7 @@ export async function generateWithGeminiDetails(
           generationConfig: {
             temperature: options.temperature ?? 0.2,
             maxOutputTokens: options.maxTokens ?? 1024,
+            ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {})
           }
         }),
         signal: controller.signal
@@ -309,5 +316,85 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
     };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Evaluates whether a candidate residing in Dhaka, Bangladesh can apply and legally be hired
+ * for a remote / worldwide job opening. Rejects US-only, EU-only, or country-restricted remote roles.
+ */
+export async function verifyJobBDEligibility(job: {
+  title: string;
+  company: string;
+  location?: string;
+  description: string;
+}): Promise<BDEligibilityResult> {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    return {
+      isBDEligible: true,
+      confidence: "LOW",
+      reason: "Gemini API key not configured; allowed by fallback"
+    };
+  }
+
+  const prompt = `You are an expert technical recruiter evaluating international job eligibility for a software / AI engineer residing in Dhaka, Bangladesh.
+The candidate does NOT have a US/EU work visa, does NOT have US/EU citizenship or permanent residency, and does NOT have a Green Card.
+The candidate can ONLY work:
+1. Locally in Bangladesh (Dhaka/onsite/hybrid/local BD payroll)
+2. Genuinely 100% Worldwide Remote (open to international applicants anywhere in the world, global contractor / B2B, or Employer of Record like Deel/Remote.com)
+
+CRITICAL RULES:
+- Many companies post jobs as "Remote" but restrict hiring to US residents/citizens, US tax nexus states, or require US work authorization (e.g. W-2, 401(k), US state-specific pay scales like CA/WA/NY bands, US citizenship).
+- These US-only (or EU-only, UK-only, Canada-only) remote positions CANNOT hire someone residing in Bangladesh. Mark isBDEligible: false.
+- If the job is located in Bangladesh or Dhaka: mark isBDEligible: true.
+- If the job explicitly hires globally / worldwide / anywhere in the world: mark isBDEligible: true.
+- If the job is labeled Remote but requires US state residency, US work authorization, or lists US-only state salary ranges: mark isBDEligible: false.
+
+Job Title: ${job.title}
+Company: ${job.company}
+Location: ${job.location || "Remote"}
+Job Description:
+${(job.description || "").slice(0, 4500)}
+
+Respond in valid JSON only matching this schema:
+{
+  "isBDEligible": boolean,
+  "confidence": "HIGH" | "MEDIUM" | "LOW",
+  "reason": "1-2 sentence concise explanation of why it is or is not eligible for someone residing in Bangladesh"
+}`;
+
+  try {
+    const raw = await generateWithGemini({
+      prompt,
+      temperature: 0.1,
+      maxTokens: 500,
+      timeoutMs: 15000,
+      responseMimeType: "application/json"
+    });
+
+    if (!raw) {
+      return {
+        isBDEligible: true,
+        confidence: "LOW",
+        reason: "AI check inconclusive (null response); permitted with caution"
+      };
+    }
+
+    const clean = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+    const parsed = JSON.parse(clean);
+
+    return {
+      isBDEligible: Boolean(parsed.isBDEligible),
+      confidence: ["HIGH", "MEDIUM", "LOW"].includes(parsed.confidence) ? parsed.confidence : "MEDIUM",
+      reason: parsed.reason || (parsed.isBDEligible ? "Eligible for BD" : "Not eligible for BD")
+    };
+  } catch (err) {
+    console.warn(`[Gemini BD Verifier] Error evaluating ${job.title} at ${job.company}:`, err);
+    return {
+      isBDEligible: true,
+      confidence: "LOW",
+      reason: "AI evaluation error; permitted by fallback"
+    };
   }
 }

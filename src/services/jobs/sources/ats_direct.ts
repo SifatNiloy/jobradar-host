@@ -38,6 +38,20 @@ function isTechJob(title: string): boolean {
   return TECH_KEYWORDS.some((kw) => lower.includes(kw));
 }
 
+function cleanHtml(html: string): string {
+  if (!html) return "";
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function detectSeniority(title: string): SeniorityLevel {
   const lower = title.toLowerCase();
   if (lower.includes("lead") || lower.includes("principal") || lower.includes("staff") || lower.includes("director") || lower.includes("senior") || lower.includes("sr.")) {
@@ -108,6 +122,10 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
         const { remoteType, country } = detectRemote(locName, item.title);
         const postedAt = item.updated_at ? item.updated_at.split("T")[0] : new Date().toISOString().split("T")[0];
 
+        const ghDesc = item.content
+          ? cleanHtml(item.content).slice(0, 3000)
+          : `Direct opening at ${comp.name}: ${item.title}. Verified live ATS posting from Greenhouse.`;
+
         const jobObj: RawDiscoveredJob = {
           title: item.title,
           company: comp.name,
@@ -121,7 +139,7 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
           salaryMax: null,
           salaryCurrency: null,
           salaryPeriod: null,
-          description: `Direct opening at ${comp.name}: ${item.title}. Verified live ATS posting from Greenhouse.`,
+          description: ghDesc,
           requiredSkills: [comp.name, "Software Engineering"],
           preferredSkills: ["AI", "Cloud", "Distributed Systems"],
           sourceName: "Greenhouse Direct ATS",
@@ -166,6 +184,10 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
         const { remoteType, country } = detectRemote(locName, item.text);
         const postedAt = item.createdAt ? new Date(item.createdAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0];
 
+        const leverDesc = item.descriptionPlain
+          ? item.descriptionPlain.slice(0, 3000)
+          : (item.description ? cleanHtml(item.description).slice(0, 3000) : `Direct verified opening at ${comp.name}: ${item.text}. Real-time job posting from Lever ATS.`);
+
         const jobObj: RawDiscoveredJob = {
           title: item.text,
           company: comp.name,
@@ -179,7 +201,7 @@ export async function fetchDirectATSJobs(params: ATSSearchParams = {}): Promise<
           salaryMax: item.salaryRange?.max || null,
           salaryCurrency: item.salaryRange?.currency || null,
           salaryPeriod: item.salaryRange?.interval || null,
-          description: `Direct verified opening at ${comp.name}: ${item.text}. Real-time job posting from Lever ATS.`,
+          description: leverDesc,
           requiredSkills: [comp.name, "Software Engineering"],
           preferredSkills: ["AI", "Systems", "TypeScript"],
           sourceName: "Lever Direct ATS",

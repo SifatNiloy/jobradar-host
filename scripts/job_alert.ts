@@ -28,6 +28,7 @@ try {
 import { runJobDiscovery } from "../src/services/jobs/fetcher";
 import { getStoredProfile } from "../src/lib/storage";
 import { Job, RoleCategory } from "@/types/job";
+import { verifyJobBDEligibility } from "../src/services/ai/gemini";
 
 // ─── CONFIGURATION & ENVIRONMENT ─────────────────────────────────────────────
 
@@ -128,50 +129,182 @@ function computeJobHash(job: Job): string {
 
 // ─── FILTERS: GEO, SENIORITY, ROLE ───────────────────────────────────────────
 
-// 1. GEO-ELIGIBILITY: "Remote does not mean Worldwide"
-const GEO_EXCLUSION_PATTERNS = [
-  /\b(us only|usa only|united states only|u\.s\. only)\b/i,
-  /\b(eu only|europe only|eea only|uk only|united kingdom only)\b/i,
-  /\b(americas only|north america only|latam only)\b/i,
-  /\b(canada only|australia only|germany only)\b/i,
-  /\bmust (reside|be located|live) in (the )?(us|usa|united states|uk|europe|canada)\b/i,
-  /\bus citizenship required\b/i,
-  /\b(w2 only|c2c only)\b/i,
-  /\bwork authorization in (the )?(us|usa|united states|eu|uk)\b/i,
+// Recognized Bangladesh tech companies and MNC offices
+const BD_LOCAL_COMPANIES = [
+  "brain station 23",
+  "bjit",
+  "bkash",
+  "brac bank",
+  "british american tobacco",
+  "bat bangladesh",
+  "samsung r&d",
+  "samsung r&d institute bangladesh",
+  "cefalo",
+  "kaz software",
+  "tigerit",
+  "enosis",
+  "pathao",
+  "chaldal",
+  "shopup",
+  "therapies",
+  "selise",
+  "augmedix",
+  "monstarlab",
+  "craftsmen",
+  "leads corporation",
+  "datasoft",
+  "dynamic solution innovators",
+  "dsi",
+  "sheba",
+  "shikho",
+  "10 minute school",
+  "redx",
+  "nagad",
+  "city bank",
+  "ebl",
+  "eastern bank",
+  "banglalink",
+  "grameenphone",
+  "robi",
 ];
 
-function isGeoEligible(job: Job): boolean {
+export function isFastPathBDEligible(job: Job): boolean {
   const loc = (job.location || "").toLowerCase();
   const country = (job.country || "").toLowerCase();
-  const desc = (job.description || "").toLowerCase();
-  const fullGeoText = `${loc} ${country} ${desc.slice(0, 1500)}`;
+  const company = (job.company || "").toLowerCase();
 
-  // If explicitly Bangladesh or Dhaka, 100% eligible
-  if (loc.includes("bangladesh") || loc.includes("dhaka") || country.includes("bangladesh")) {
+  if (
+    loc.includes("bangladesh") ||
+    loc.includes("dhaka") ||
+    loc.includes("chattogram") ||
+    loc.includes("chittagong") ||
+    loc.includes("sylhet") ||
+    loc.includes("rajshahi") ||
+    country.includes("bangladesh")
+  ) {
     return true;
   }
 
-  // If restricted to specific foreign countries, reject
-  for (const pattern of GEO_EXCLUSION_PATTERNS) {
-    if (pattern.test(fullGeoText)) {
-      return false;
+  return BD_LOCAL_COMPANIES.some((c) => company.includes(c));
+}
+
+// 1. GEO-ELIGIBILITY: "Remote does not mean Worldwide"
+const GEO_EXCLUSION_PATTERNS = [
+  // Explicit country exclusions
+  /\b(us only|usa only|united states only|u\.s\. only)\b/i,
+  /\b(eu only|europe only|eea only|uk only|united kingdom only)\b/i,
+  /\b(americas only|north america only|latam only|emea only|apac only)\b/i,
+  /\b(canada only|australia only|germany only)\b/i,
+
+  // Residency requirements
+  /\bmust (reside|be located|live) in (the )?(us|usa|united states|uk|europe|canada|north america)\b/i,
+  /\b(located|based) in (the )?(united states|us|usa)\b/i,
+  /\b(open|eligible) only to (us|u\.s\.|united states) (citizens|residents)\b/i,
+  /\bus citizenship (is )?required\b/i,
+  /\b(green card or us citizen|permanent resident or citizen)\b/i,
+  /\b(active )?security clearance required\b/i,
+
+  // US Work Authorization & Tax/Employment Types
+  /\b(w2 only|w-2 only|c2c only|corp-to-corp only|1099 only)\b/i,
+  /\bwork authorization in (the )?(us|usa|united states|eu|uk)\b/i,
+  /\bauthorized to work in the (us|usa|united states) without (company |visa )?sponsorship\b/i,
+  /\bno visa sponsorship\b/i,
+  /\bwill not sponsor (visas?|work authorization)\b/i,
+  /\bunable to sponsor (visas?|work authorization)\b/i,
+
+  // US Pay Frameworks & State Bands (The Affirm pattern)
+  /\b(usa? base pay|us base pay|u\.s\. base pay)\b/i,
+  /\bbase pay grade\b/i,
+  /\bequity grade\b/i,
+  /\bbase pay range \([a-z]{2}(?:,\s*[a-z]{2})*\)/i,
+  /\b(all other u\.s\. states|other us states|other u\.s\. states)\b/i,
+  /\b401\(k\)( matching)?\b/i,
+
+  // Timezone locks that strictly preclude Asia/BD
+  /\b(must be in|based in) (est|pst|cst|mst|pt|et|ct)\b/i,
+  /\bus timezones? only\b/i,
+];
+
+const US_STATE_LOCATION_REGEX =
+  /(?:,\s*|\b(?:in|at)\s+)(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b/i;
+
+const US_STATE_NAMES_REGEX =
+  /\b(california|texas|new york|washington|north carolina|florida|illinois|virginia|massachusetts|colorado|georgia|pennsylvania|ohio|michigan|new jersey|arizona|tennessee|indiana|maryland|missouri|wisconsin|minnesota|oregon|south carolina|alabama|louisiana|kentucky|oklahoma|connecticut|utah|iowa|nevada|arkansas|mississippi|kansas|new mexico|nebraska|idaho|west virginia|hawaii|new hampshire|maine|montana|rhode island|delaware|south dakota|north dakota|alaska|vermont|wyoming|united states|usa|u\.s\.a\.)\b/i;
+
+export function isUSRestrictedLocation(
+  location?: string | null,
+  country?: string | null
+): boolean {
+  const locLower = (location || "").toLowerCase();
+  const countryLower = (country || "").toLowerCase();
+  const combined = `${locLower} ${countryLower}`;
+
+  if (
+    combined.includes("worldwide") ||
+    combined.includes("global") ||
+    combined.includes("anywhere")
+  ) {
+    return false;
+  }
+
+  return US_STATE_LOCATION_REGEX.test(location || "") || US_STATE_NAMES_REGEX.test(combined);
+}
+
+export function hasGeoExclusionPattern(text: string): boolean {
+  if (!text) return false;
+  return GEO_EXCLUSION_PATTERNS.some((pat) => pat.test(text));
+}
+
+export async function fetchLinkedInFullDescription(url: string): Promise<string | null> {
+  const m = url.match(/(\d{8,12})/);
+  if (!m) return null;
+  const jobId = m[1];
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${jobId}`, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return null;
+    const html = await res.text();
+    const markupMatch = html.match(
+      /<div class="show-more-less-html__markup[^"]*"[^>]*>([\s\S]*?)<\/div>/
+    );
+    const raw = markupMatch ? markupMatch[1] : html;
+    return raw
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&nbsp;/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  } catch {
+    return null;
+  }
+}
+
+export async function enrichJobDescriptionIfNeeded(job: Job): Promise<string> {
+  const currentDesc = job.description || "";
+  const isLinkedIn =
+    job.sourceName === "LinkedIn" || (job.sourceUrl && job.sourceUrl.includes("linkedin.com"));
+
+  if (isLinkedIn && (currentDesc.startsWith("Verified LinkedIn opening:") || currentDesc.length < 250)) {
+    const fetched = await fetchLinkedInFullDescription(job.sourceUrl);
+    if (fetched && fetched.length > 100) {
+      return fetched;
     }
   }
 
-  // Must be marked Remote, Worldwide, Anywhere, Global, or have no restriction
-  const isWorldwide =
-    loc.includes("worldwide") ||
-    loc.includes("anywhere") ||
-    loc.includes("global") ||
-    country.includes("worldwide") ||
-    country.includes("remote");
-
-  const isRemote =
-    job.remoteType === "remote" ||
-    loc.includes("remote") ||
-    job.title.toLowerCase().includes("remote");
-
-  return isWorldwide || isRemote || loc.trim() === "";
+  return currentDesc;
 }
 
 // 2. SENIORITY FILTER (Candidate is a Junior / 2 yrs experience)
@@ -303,9 +436,8 @@ export async function runJobAlertScan() {
   const seenHashes = loadNotifiedHashes();
   console.log(`📦 Loaded ${seenHashes.size} previously notified job fingerprints.`);
 
-  const qualifyingJobs: Job[] = [];
-  const newHashesToSave: NotifiedEntry[] = [];
-  const successfullySentEntries: NotifiedEntry[] = [];
+  const candidatePool: Array<{ job: Job; hash: string; preApproved: boolean }> = [];
+  const candidateHashesInCurrentRun = new Set<string>();
 
   for (const track of TARGET_TRACKS) {
     console.log(`\n🔎 [Phase 1] Scanning track: "${track}" across 15+ platforms...`);
@@ -320,16 +452,17 @@ export async function runJobAlertScan() {
       console.log(`   Found ${discovery.jobs.length} raw jobs in track "${track}".`);
 
       for (const job of discovery.jobs) {
+        // Filter 0: Deduplication check (Never notify same job within 30 days)
+        const hash = computeJobHash(job);
+        if (seenHashes.has(hash) || candidateHashesInCurrentRun.has(hash)) continue;
+
         // Filter 1: Govt / Teaching / Non-tech exclusions
         if (isUnwantedRole(job)) continue;
 
         // Filter 2: Seniority exclusion (reject Senior / Lead / 4+ yrs)
         if (isTooSenior(job)) continue;
 
-        // Filter 3: Geo-eligibility (Bangladesh OR genuinely hireable Remote)
-        if (!isGeoEligible(job)) continue;
-
-        // Filter 4: Strict Age Check — reject any job posted > 14 days ago (2 weeks)
+        // Filter 3: Strict Age Check — reject any job posted > 14 days ago (2 weeks)
         if (job.postedAt) {
           const postedMs = new Date(job.postedAt).getTime();
           if (!isNaN(postedMs)) {
@@ -338,24 +471,113 @@ export async function runJobAlertScan() {
           }
         }
 
-        // Filter 5: Deduplication check
-        const hash = computeJobHash(job);
-        if (seenHashes.has(hash)) continue;
+        // Filter 4: Bangladesh Fast-Path (Guaranteed BD local, 0 AI tokens)
+        if (isFastPathBDEligible(job)) {
+          candidateHashesInCurrentRun.add(hash);
+          candidatePool.push({ job, hash, preApproved: true });
+          continue;
+        }
 
-        // Passed all checks!
-        seenHashes.add(hash);
-        qualifyingJobs.push(job);
-        newHashesToSave.push({
-          hash,
-          title: job.title,
-          company: job.company,
-          sourceUrl: job.sourceUrl,
-          notifiedAt: new Date().toISOString(),
-        });
+        // Filter 5: Fast Deterministic Geo Exclusion
+        // Rejects US-restricted locations (e.g. Charlotte, NC; San Francisco, CA; United States)
+        if (isUSRestrictedLocation(job.location, job.country)) {
+          continue;
+        }
+
+        // Rejects explicit exclusion patterns in title/location/initial snippet
+        const initText = `${job.title} ${job.location} ${job.country} ${(job.description || "").slice(0, 1500)}`;
+        if (hasGeoExclusionPattern(initText)) {
+          continue;
+        }
+
+        // Must be marked Remote, Worldwide, Anywhere, Global, or have no restriction
+        const locLower = (job.location || "").toLowerCase();
+        const countryLower = (job.country || "").toLowerCase();
+        const isRemote =
+          job.remoteType === "remote" ||
+          locLower.includes("remote") ||
+          locLower.includes("worldwide") ||
+          locLower.includes("anywhere") ||
+          locLower.includes("global") ||
+          countryLower.includes("worldwide") ||
+          countryLower.includes("remote") ||
+          job.title.toLowerCase().includes("remote");
+
+        if (!isRemote) {
+          continue;
+        }
+
+        // Candidate passed fast filters! Add to evaluation pool
+        candidateHashesInCurrentRun.add(hash);
+        candidatePool.push({ job, hash, preApproved: false });
       }
     } catch (err) {
       console.error(`Error scanning track ${track}:`, err);
     }
+  }
+
+  console.log("\n=================================================");
+  console.log(`🧠 [Phase 2] Evaluating ${candidatePool.length} candidates for Bangladesh eligibility...`);
+  console.log("=================================================");
+
+  const qualifyingJobs: Job[] = [];
+  const newHashesToSave: NotifiedEntry[] = [];
+  const successfullySentEntries: NotifiedEntry[] = [];
+
+  for (const candidate of candidatePool) {
+    const { job, hash, preApproved } = candidate;
+
+    if (preApproved) {
+      console.log(`   ⚡ [Fast-Path BD] Approved: "${job.title}" at ${job.company} (${job.location})`);
+      seenHashes.add(hash);
+      qualifyingJobs.push(job);
+      newHashesToSave.push({
+        hash,
+        title: job.title,
+        company: job.company,
+        sourceUrl: job.sourceUrl,
+        notifiedAt: new Date().toISOString(),
+      });
+      continue;
+    }
+
+    // 1. Fetch full description if LinkedIn or short boilerplate
+    const fullDesc = await enrichJobDescriptionIfNeeded(job);
+    job.description = fullDesc;
+
+    // 2. Re-check regex on freshly enriched full description
+    if (hasGeoExclusionPattern(fullDesc)) {
+      console.log(`   🚫 [Geo Regex Rejection] "${job.title}" at ${job.company} -> contains US/EU geo restriction`);
+      continue;
+    }
+
+    // 3. Gemini AI Deep Verification
+    console.log(`   🤖 [Gemini AI Evaluating] "${job.title}" at ${job.company}...`);
+    const aiVerdict = await verifyJobBDEligibility({
+      title: job.title,
+      company: job.company,
+      location: job.location,
+      description: fullDesc,
+    });
+
+    if (!aiVerdict.isBDEligible) {
+      console.log(`   🚫 [Gemini AI Rejection] "${job.title}" at ${job.company} -> ${aiVerdict.reason}`);
+      continue;
+    }
+
+    console.log(`   ✅ [Gemini AI Approved] "${job.title}" at ${job.company} -> ${aiVerdict.reason}`);
+    seenHashes.add(hash);
+    qualifyingJobs.push(job);
+    newHashesToSave.push({
+      hash,
+      title: job.title,
+      company: job.company,
+      sourceUrl: job.sourceUrl,
+      notifiedAt: new Date().toISOString(),
+    });
+
+    // Small rate-limit delay between AI evaluations (200ms)
+    await new Promise((r) => setTimeout(r, 200));
   }
 
   console.log("\n=================================================");
