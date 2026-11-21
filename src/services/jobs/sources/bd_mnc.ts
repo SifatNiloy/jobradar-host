@@ -8,45 +8,56 @@ export interface BDMncSearchParams {
   limit?: number;
 }
 
-// Major Multinationals in Bangladesh known for hiring Tech, IT, Data, and Software professionals
+// Major Multinationals and Domestic Conglomerates in Bangladesh hiring Tech, AI, and Software professionals
 const MNC_TECH_TARGETS = [
+  // Domestic Pharma & Conglomerates hiring AI & Software
+  { company: "Renata Limited", query: "Renata Limited AI Engineer Developer", category: "ai" },
+  { company: "Radiant Pharmaceuticals", query: "Radiant Pharmaceuticals Engineer IT", category: "ai" },
+  { company: "Square Group / Square Pharma", query: "Square Pharmaceuticals Engineer IT", category: "swe" },
+  { company: "Beximco Pharmaceuticals", query: "Beximco Engineer Developer IT", category: "swe" },
+  { company: "Incepta Pharmaceuticals", query: "Incepta Pharmaceuticals IT Engineer", category: "swe" },
+  { company: "Walton Digi-Tech / Walton", query: "Walton Software Engineer Developer AI", category: "ai" },
+  { company: "ACI Limited", query: "ACI Limited Software Engineer Developer", category: "swe" },
+  { company: "PRAN-RFL Group", query: "PRAN-RFL Software IT Developer", category: "swe" },
+  { company: "Akij Group", query: "Akij Software IT Developer", category: "swe" },
+
   // Tech & Telecom MNCs in BD
-  { company: "Samsung R&D Institute Bangladesh", query: "Samsung R&D Bangladesh Engineer" },
-  { company: "Huawei Technologies", query: "Huawei Technologies Bangladesh Engineer" },
-  { company: "Ericsson", query: "Ericsson Bangladesh Engineer" },
-  { company: "Microsoft Bangladesh", query: "Microsoft Bangladesh" },
-  { company: "Oracle", query: "Oracle Bangladesh" },
-  { company: "IBM", query: "IBM Bangladesh" },
-  { company: "Dell Technologies", query: "Dell Bangladesh" },
-  { company: "Siemens", query: "Siemens Bangladesh Engineer" },
+  { company: "Samsung R&D Institute Bangladesh", query: "Samsung R&D Bangladesh Engineer AI", category: "ai" },
+  { company: "Huawei Technologies", query: "Huawei Technologies Bangladesh Engineer", category: "ai" },
+  { company: "Ericsson", query: "Ericsson Bangladesh Engineer", category: "swe" },
+  { company: "Microsoft Bangladesh", query: "Microsoft Bangladesh", category: "swe" },
+  { company: "Oracle", query: "Oracle Bangladesh", category: "data" },
+  { company: "IBM", query: "IBM Bangladesh", category: "ai" },
+  { company: "Dell Technologies", query: "Dell Bangladesh", category: "swe" },
+  { company: "Siemens", query: "Siemens Bangladesh Engineer", category: "swe" },
 
   // FMCG, Tobacco & Consumer Goods MNCs
-  { company: "Unilever Bangladesh", query: "Unilever Bangladesh IT Data" },
-  { company: "British American Tobacco", query: "BAT Bangladesh Digital Tech" },
-  { company: "Nestlé Bangladesh", query: "Nestle Bangladesh IT" },
-  { company: "Marico Bangladesh", query: "Marico Bangladesh IT" },
-  { company: "Reckitt Benckiser", query: "Reckitt Bangladesh IT" },
+  { company: "Unilever Bangladesh", query: "Unilever Bangladesh IT Data", category: "data" },
+  { company: "British American Tobacco", query: "BAT Bangladesh Digital Tech", category: "swe" },
+  { company: "Nestlé Bangladesh", query: "Nestle Bangladesh IT", category: "swe" },
+  { company: "Marico Bangladesh", query: "Marico Bangladesh IT", category: "swe" },
+  { company: "Reckitt Benckiser", query: "Reckitt Bangladesh IT", category: "swe" },
 
   // Logistics, Shipping & Supply Chain MNCs
-  { company: "Maersk", query: "Maersk Bangladesh Engineer" },
-  { company: "DHL Express", query: "DHL Express Bangladesh IT" },
-  { company: "Mediterranean Shipping Company (MSC)", query: "MSC Bangladesh IT" },
+  { company: "Maersk", query: "Maersk Bangladesh Engineer Data", category: "data" },
+  { company: "DHL Express", query: "DHL Express Bangladesh IT", category: "swe" },
+  { company: "Mediterranean Shipping Company (MSC)", query: "MSC Bangladesh IT", category: "swe" },
 
   // E-commerce, Retail & Tech Marketplaces
-  { company: "Daraz (Alibaba Group)", query: "Daraz Bangladesh Engineer Developer" },
-  { company: "Bikroy (Saltside)", query: "Bikroy Bangladesh Developer Engineer" },
-  { company: "Bata Shoe Company", query: "Bata Bangladesh IT" },
+  { company: "Daraz (Alibaba Group)", query: "Daraz Bangladesh Engineer Developer AI", category: "ai" },
+  { company: "Bikroy (Saltside)", query: "Bikroy Bangladesh Developer Engineer", category: "swe" },
+  { company: "Bata Shoe Company", query: "Bata Bangladesh IT", category: "swe" },
 
   // Manufacturing, Packaging & Industrial MNCs
-  { company: "Avery Dennison", query: "Avery Dennison Bangladesh Software Engineer" },
-  { company: "Berger Paints", query: "Berger Paints Bangladesh Software IT" },
-  { company: "LafargeHolcim", query: "LafargeHolcim Bangladesh IT" },
-  { company: "Chevron Bangladesh", query: "Chevron Bangladesh IT Automation" },
+  { company: "Avery Dennison", query: "Avery Dennison Bangladesh Software Engineer", category: "swe" },
+  { company: "Berger Paints", query: "Berger Paints Bangladesh Software IT", category: "swe" },
+  { company: "LafargeHolcim", query: "LafargeHolcim Bangladesh IT", category: "swe" },
+  { company: "Chevron Bangladesh", query: "Chevron Bangladesh IT Automation", category: "data" },
 
   // Consulting & Tech Advisory MNCs
-  { company: "Ernst & Young (EY)", query: "EY Bangladesh Technology Data" },
-  { company: "KPMG", query: "KPMG Bangladesh Technology Advisory" },
-  { company: "Deloitte", query: "Deloitte Bangladesh Technology" }
+  { company: "Ernst & Young (EY)", query: "EY Bangladesh Technology Data AI", category: "ai" },
+  { company: "KPMG", query: "KPMG Bangladesh Technology Advisory", category: "swe" },
+  { company: "Deloitte", query: "Deloitte Bangladesh Technology", category: "swe" }
 ];
 
 const EXCLUDED_KEYWORDS = [
@@ -75,8 +86,23 @@ export async function fetchBDMncJobs(params: BDMncSearchParams = {}): Promise<Ra
   const limit = Math.max(params.limit || 30, 15);
   const track = params.track || "all";
 
-  // Pick top 6 MNC search targets per cycle to keep execution fast and polite
-  const targetQueries = MNC_TECH_TARGETS.slice(0, 8);
+  // Filter and prioritize targets based on requested track
+  const trackNormalized = track.toLowerCase();
+  let candidateTargets = MNC_TECH_TARGETS;
+  if (trackNormalized.includes("ai") || trackNormalized.includes("ml")) {
+    candidateTargets = [
+      ...MNC_TECH_TARGETS.filter((t) => t.category === "ai"),
+      ...MNC_TECH_TARGETS.filter((t) => t.category !== "ai")
+    ];
+  } else if (trackNormalized.includes("data")) {
+    candidateTargets = [
+      ...MNC_TECH_TARGETS.filter((t) => t.category === "data"),
+      ...MNC_TECH_TARGETS.filter((t) => t.category !== "data")
+    ];
+  }
+
+  // Run up to 12 targeted queries per cycle
+  const targetQueries = candidateTargets.slice(0, 12);
 
   const fetchHeaders = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",

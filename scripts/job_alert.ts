@@ -249,7 +249,20 @@ const BD_LOCAL_COMPANIES = [
   "kpmg", "ernst & young", "ey", "deloitte",
 
   // 16. E-commerce & Marketplaces
-  "bikroy", "daraz", "saltside"
+  "bikroy", "daraz", "saltside",
+
+  // 17. Leading Bangladeshi Domestic Conglomerates & Domestic Pharma / Tech Giants
+  "renata", "renata limited", "renata plc", "renata pharma", "reneta",
+  "radiant", "radiant pharmaceuticals", "radiant pharma", "radiant nutraceuticals",
+  "square pharmaceuticals", "square pharma", "square group", "beximco", "beximco pharma", "beximco pharmaceuticals",
+  "incepta", "incepta pharmaceuticals", "incepta pharma", "eskayef", "sk+f", "healthcare pharmaceuticals",
+  "healthcare pharma", "acme laboratories", "acme pharma", "opsonin", "opsonin pharma", "aristopharma",
+  "beacon pharmaceuticals", "beacon pharma", "popular pharmaceuticals", "popular pharma", "drug international",
+  "navana pharmaceuticals", "navana", "orion pharma", "orion group", "walton", "walton hi-tech", "walton digi-tech",
+  "akij", "akij group", "pran", "pran-rfl", "pran-rfl group", "meghna group", "meghna group of industries",
+  "mgi", "city group", "bashundhara", "bashundhara group", "transcom", "transcom group", "aci", "aci limited",
+  "partex", "partex group", "anwar group", "s. alam", "summit", "summit group", "concord group", "shanta holdings",
+  "dbl group", "ha-meem", "envoy group", "apex", "apex footwear", "confidence group", "olympic industries"
 ];
 
 export function isFastPathBDEligible(job: Job): boolean {

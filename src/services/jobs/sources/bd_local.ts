@@ -87,13 +87,18 @@ export async function fetchBDLocalJobs(params: BDLocalSearchParams = {}): Promis
     { keywords: "ETL Developer", location: "Dhaka, Bangladesh", category: "data" },
 
     // Top BD Employers & Tech Hubs
+    { keywords: "Renata Limited AI Engineer", location: "Dhaka, Bangladesh", category: "ai" },
+    { keywords: "Radiant Pharmaceuticals IT", location: "Dhaka, Bangladesh", category: "ai" },
     { keywords: "Brain Station 23 Engineer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "BJIT Engineer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "bKash Engineer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Cefalo Developer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Enosis Developer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Therap Developer", location: "Dhaka, Bangladesh", category: "swe" },
-    { keywords: "Samsung R&D Engineer", location: "Dhaka, Bangladesh", category: "swe" }
+    { keywords: "Samsung R&D Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Square Pharma Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Walton Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Beximco IT Engineer", location: "Dhaka, Bangladesh", category: "swe" }
   ];
 
   // Filter queries based on requested discovery track
