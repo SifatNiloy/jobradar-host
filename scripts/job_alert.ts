@@ -178,91 +178,141 @@ function saveNotifiedHashes(newEntries: NotifiedEntry[]) {
 
 // ─── FILTERS: GEO, SENIORITY, ROLE ───────────────────────────────────────────
 
-// Recognized Bangladesh tech companies and 112+ MNCs operating in Bangladesh
+// Recognized Bangladesh tech companies, 112+ MNCs, Telcos, Banks, and Conglomerates
 const BD_LOCAL_COMPANIES = [
-  // Tech, Software & Startups
+  // 1. Tech, Software & Startups
   "brain station 23", "bjit", "bkash", "brac bank", "cefalo", "kaz software", "tigerit",
   "enosis", "pathao", "chaldal", "shopup", "therapies", "therap bd", "selise", "augmedix",
   "monstarlab", "craftsmen", "leads corporation", "datasoft", "dynamic solution innovators",
-  "dsi", "sheba", "shikho", "10 minute school", "redx", "nagad", "city bank", "ebl",
-  "eastern bank", "banglalink", "grameenphone", "robi", "teletalk", "vivasoft", "kona software",
-  "appscode", "orbitax", "relisource", "braincraft", "sharetrip", "gozayaan",
+  "dsi", "sheba", "shikho", "10 minute school", "redx", "nagad", "vivasoft", "kona software",
+  "appscode", "orbitax", "relisource", "braincraft", "sharetrip", "gozayaan", "wpdeveloper",
+  "ollyo", "synesis it", "wintel", "dnet", "ergo ventures", "inverse ai", "optimizely bd",
+  "optimizely bangladesh", "field nation", "next ventures", "arogga", "amarstock", "truck lagbe",
 
-  // 1. FMCG & Consumer Goods MNCs
+  // 2. Telecommunications & Network Operators
+  "grameenphone", "gp", "telenor", "robi", "robi axiata", "airtel", "airtel bangladesh",
+  "banglalink", "veon", "teletalk", "teletalk bangladesh", "summit communications",
+  "fiber@home", "amber it", "link3", "carnival internet", "dot internet",
+
+  // 3. BRAC Ecosystem & Social Enterprises
+  "brac", "brac bank", "brac it", "brac it services", "bits", "aarong", "bracnet",
+  "brac university", "bracu", "brac international", "brac enterprise",
+
+  // 4. Circle Ecosystem & Fintech / MFS / Payments
+  "circle", "circle fintech", "circle bd", "circle tech", "circle internet",
+  "nagad", "upay", "tap", "trust axiata pay", "nexuspay", "cellfin",
+  "sslcommerz", "shurjopay", "portpos", "dmoney", "d money", "ipay", "foster payments", "paywell",
+
+  // 5. Bangladesh Public & State-Owned Commercial Banks (SOCBs) & Specialized Financial Institutions
+  "bangladesh bank", "sonali bank", "janata bank", "agrani bank", "rupali bank",
+  "basic bank", "bdbl", "bangladesh development bank", "krishi bank", "bangladesh krishi bank",
+  "rakub", "rajshahi krishi unnayan bank", "probashi kallyan bank", "karmasangsthan bank",
+  "ansar-vdp", "ansar-vdp unnayan bank", "icb", "investment corporation of bangladesh",
+
+  // 6. Bangladesh Private Commercial Banks (PCBs) & Islamic Banks
+  "city bank", "the city bank", "eastern bank", "ebl", "dutch-bangla bank", "dutch bangla bank",
+  "dbbl", "prime bank", "dhaka bank", "mutual trust bank", "mtb", "islami bank bangladesh",
+  "islami bank", "ibbl", "united commercial bank", "ucb", "pubali bank", "trust bank", "tbl",
+  "premier bank", "southeast bank", "bank asia", "jamuna bank", "ncc bank", "mercantile bank",
+  "one bank", "shimanto bank", "community bank", "community bank bangladesh", "midland bank",
+  "meghna bank", "sbac bank", "south bangla agriculture", "nrb bank", "nrb commercial bank",
+  "nrbc bank", "nrbc", "global islami bank", "first security islami bank", "fsibl",
+  "social islami bank", "sibl", "al-arafah islami bank", "al-arafah", "aibl", "exim bank",
+  "shahjalal islami bank", "union bank", "icb islamic bank", "padma bank", "standard bank",
+  "modhumoti bank", "bengal commercial bank", "citizens bank",
+
+  // 7. Foreign Commercial Banks in Bangladesh
+  "standard chartered", "standard chartered bangladesh", "scb", "hsbc", "hsbc bangladesh",
+  "citibank", "citibank n.a.", "commercial bank of ceylon", "state bank of india",
+  "sbi bangladesh", "woori bank", "bank alfalah", "national bank of pakistan",
+
+  // 8. Major Non-Bank Financial Institutions (NBFIs)
+  "idlc", "idlc finance", "ipdc", "ipdc finance", "lankabangla", "lankabangla finance",
+  "dbh finance", "delta brac housing", "united finance",
+
+  // 9. Akij / Akiz Group & Major Domestic Conglomerates / Pharma Giants
+  "akij", "akij group", "akijbashir", "akij bashir", "akij venture", "akij resources",
+  "akij ceramics", "akij plastics", "akij food", "akij motors", "akiz", "akiz group",
+  "renata", "renata limited", "renata plc", "renata pharma", "reneta",
+  "radiant", "radiant pharmaceuticals", "radiant pharma", "radiant nutraceuticals",
+  "square pharmaceuticals", "square pharma", "square group", "square hospital",
+  "beximco", "beximco pharma", "beximco pharmaceuticals", "beximco group",
+  "incepta", "incepta pharmaceuticals", "incepta pharma", "eskayef", "sk+f",
+  "healthcare pharmaceuticals", "healthcare pharma", "acme laboratories", "acme pharma",
+  "opsonin", "opsonin pharma", "aristopharma", "beacon pharmaceuticals", "beacon pharma",
+  "popular pharmaceuticals", "popular pharma", "drug international", "navana pharmaceuticals",
+  "navana", "orion pharma", "orion group", "walton", "walton hi-tech", "walton digi-tech",
+  "pran", "pran-rfl", "pran-rfl group", "meghna group", "meghna group of industries",
+  "mgi", "city group", "bashundhara", "bashundhara group", "transcom", "transcom group",
+  "aci", "aci limited", "partex", "partex group", "anwar group", "s. alam", "summit",
+  "summit group", "summit power", "concord group", "shanta holdings", "dbl group",
+  "ha-meem", "envoy group", "apex", "apex footwear", "confidence group", "olympic industries",
+  "united group", "united hospital", "labaid", "labaid group", "bsrm", "ksrm", "gph ispat",
+  "crown cement", "premier cement", "seven rings cement",
+
+  // 10. FMCG & Consumer Goods MNCs
   "unilever", "unilever bangladesh", "reckitt", "reckitt benckiser", "rb bangladesh",
   "procter & gamble", "p&g", "marico", "marico bangladesh", "hemas", "hemas consumer",
   "emami", "emami bangladesh", "dabur", "dabur bangladesh", "rspl health", "rspl",
   "himalaya bangladesh", "himalaya wellness", "pidilite", "nestle", "nestlé", "nestle bangladesh",
   "perfetti van melle", "perfetti",
 
-  // 2. Pharmaceuticals & Healthcare MNCs
+  // 11. Pharmaceuticals & Healthcare MNCs
   "glaxosmithkline", "gsk", "sanofi", "novartis", "nuvista", "nipro jmi", "nipro",
   "sun pharma", "sun pharmaceutical", "astrazeneca", "evercare", "evercare hospital",
   "roche", "bayer", "basf",
 
-  // 3. Energy, Oil & Power MNCs
+  // 12. Energy, Oil & Power MNCs
   "chevron", "chevron bangladesh", "shell", "shell bangladesh", "bp", "british petroleum",
   "exxonmobil", "total", "totalenergies", "petromax", "petromax lpg", "linde", "linde bangladesh",
+  "omera", "omera petroleum",
 
-  // 4. Electronics & Tech Multinationals
+  // 13. Electronics & Tech Multinationals
   "siemens", "ericsson", "huawei", "samsung", "samsung r&d", "samsung r&d institute bangladesh",
-  "srbd", "samsung electronics", "oppo", "sony", "lg electronics", "panasonic", "philips",
+  "srbd", "samsung electronics", "oppo", "xiaomi", "sony", "lg electronics", "panasonic", "philips",
   "whirlpool", "mitsubishi electric", "daewoo",
 
-  // 5. IT & Software Giants
+  // 14. IT & Software Giants
   "microsoft", "oracle", "ibm", "intel", "dell", "dell technologies", "hp inc",
   "hewlett packard", "accenture",
 
-  // 6. Cement & Construction MNCs
+  // 15. Cement & Construction MNCs
   "lafargeholcim", "heidelberg", "heidelberg materials", "cemex",
 
-  // 7. Tobacco MNCs
+  // 16. Tobacco MNCs
   "british american tobacco", "bat bangladesh", "batb", "japan tobacco", "jti", "philip morris", "pmi",
 
-  // 8. Logistics & Shipping MNCs
+  // 17. Logistics & Shipping MNCs
   "msc", "mediterranean shipping", "maersk", "cma cgm", "cosco", "hapag-lloyd",
   "dhl", "dhl express", "fedex", "ups",
 
-  // 9. Beverages & Food MNCs
+  // 18. Beverages & Food MNCs
   "coca-cola", "coca cola", "pepsico", "pepsi", "arla", "arla foods",
 
-  // 10. Agriculture & Chemicals MNCs
+  // 19. Agriculture & Chemicals MNCs
   "c.p. bangladesh", "cp bangladesh", "syngenta", "a&e bangladesh", "american & efird",
 
-  // 11. Paints & Coatings MNCs
+  // 20. Paints & Coatings MNCs
   "berger", "berger paints", "asian paints", "kansai nerolac", "nerolac", "nippon paint", "jotun",
 
-  // 12. Engineering & Construction EPC MNCs
+  // 21. Engineering & Construction EPC MNCs
   "sumitomo", "marubeni", "hyundai engineering", "hyundai e&c", "itd", "italian-thai",
   "l&t", "larsen & toubro", "sinohydro", "power china", "powerchina", "ihi", "jtccl",
   "nippon koei", "tokyu", "obayashi", "shimizu", "jfe", "smec", "china major bridge",
   "samsung c&t", "posco", "posco e&c",
 
-  // 13. Fashion & Retail MNCs
+  // 22. Fashion & Retail MNCs
   "bata", "bata shoe", "l'oreal", "loreal", "marks & spencer", "m&s", "uniqlo", "fast retailing",
 
-  // 14. Packaging & Textiles MNCs
+  // 23. Packaging & Textiles MNCs
   "avery dennison", "sml", "sml bangladesh", "itl bangladesh", "amann", "amann bangladesh",
   "r-pac", "jf&i packaging", "jfi packaging",
 
-  // 15. Consulting & Auditing MNCs
+  // 24. Consulting & Auditing MNCs
   "kpmg", "ernst & young", "ey", "deloitte",
 
-  // 16. E-commerce & Marketplaces
-  "bikroy", "daraz", "saltside",
-
-  // 17. Leading Bangladeshi Domestic Conglomerates & Domestic Pharma / Tech Giants
-  "renata", "renata limited", "renata plc", "renata pharma", "reneta",
-  "radiant", "radiant pharmaceuticals", "radiant pharma", "radiant nutraceuticals",
-  "square pharmaceuticals", "square pharma", "square group", "beximco", "beximco pharma", "beximco pharmaceuticals",
-  "incepta", "incepta pharmaceuticals", "incepta pharma", "eskayef", "sk+f", "healthcare pharmaceuticals",
-  "healthcare pharma", "acme laboratories", "acme pharma", "opsonin", "opsonin pharma", "aristopharma",
-  "beacon pharmaceuticals", "beacon pharma", "popular pharmaceuticals", "popular pharma", "drug international",
-  "navana pharmaceuticals", "navana", "orion pharma", "orion group", "walton", "walton hi-tech", "walton digi-tech",
-  "akij", "akij group", "pran", "pran-rfl", "pran-rfl group", "meghna group", "meghna group of industries",
-  "mgi", "city group", "bashundhara", "bashundhara group", "transcom", "transcom group", "aci", "aci limited",
-  "partex", "partex group", "anwar group", "s. alam", "summit", "summit group", "concord group", "shanta holdings",
-  "dbl group", "ha-meem", "envoy group", "apex", "apex footwear", "confidence group", "olympic industries"
+  // 25. E-commerce & Marketplaces
+  "bikroy", "daraz", "saltside"
 ];
 
 export function isFastPathBDEligible(job: Job): boolean {

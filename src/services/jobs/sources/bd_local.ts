@@ -8,18 +8,24 @@ export interface BDLocalSearchParams {
   limit?: number;
 }
 
-// Major Tech Companies, MNCs, Banks & Fintechs in Bangladesh
+// Major Tech Companies, MNCs, Telcos, Banks & Fintechs in Bangladesh
 const BD_TARGET_ENTITIES = [
   // Top BD Tech & Software Companies
   "Brain Station 23", "BJIT", "Cefalo", "Enosis Solutions", "Therap BD", 
   "Kona Software Lab", "Vivasoft", "Selise", "Kaz Software", "DataSoft", 
   "Chaldal", "Pathao", "ShopUp", "Dynamic Solution Innovators", "TigerIT",
+  // Telecoms & Network Operators in Bangladesh
+  "Grameenphone", "Robi Axiata", "Banglalink", "Airtel Bangladesh", "Teletalk Bangladesh",
   // MNCs in Bangladesh
   "Samsung R&D Institute Bangladesh", "Huawei Bangladesh", "Optimizely", 
-  "Grameenphone", "Robi Axiata", "Banglalink", "British American Tobacco",
-  // Banks & Fintech in Bangladesh
-  "bKash", "Nagad", "BRAC Bank", "City Bank Bangladesh", "Eastern Bank", 
-  "Dutch-Bangla Bank", "Standard Chartered Bangladesh", "Mutual Trust Bank"
+  "British American Tobacco", "Unilever Bangladesh", "Nestle Bangladesh",
+  // BRAC Ecosystem & Major Fintechs
+  "bKash", "Nagad", "BRAC Bank", "BRAC IT Services", "Circle Fintech", "Upay",
+  // Public & Private Commercial Banks in Bangladesh
+  "City Bank Bangladesh", "Eastern Bank", "Dutch-Bangla Bank", "Standard Chartered Bangladesh",
+  "Mutual Trust Bank", "Islami Bank Bangladesh", "Prime Bank", "United Commercial Bank", "Sonali Bank",
+  // Conglomerates & Domestic Giants
+  "Akij Group", "AkijBashir", "Renata Limited", "Radiant Pharmaceuticals", "Square Group", "Beximco", "Walton"
 ];
 
 const EXCLUDED_KEYWORDS = [
@@ -86,19 +92,38 @@ export async function fetchBDLocalJobs(params: BDLocalSearchParams = {}): Promis
     { keywords: "SQL Developer", location: "Dhaka, Bangladesh", category: "data" },
     { keywords: "ETL Developer", location: "Dhaka, Bangladesh", category: "data" },
 
-    // Top BD Employers & Tech Hubs
+    // Top BD Employers & Tech Hubs (Telcos, Fintechs, Banks, Conglomerates)
     { keywords: "Renata Limited AI Engineer", location: "Dhaka, Bangladesh", category: "ai" },
     { keywords: "Radiant Pharmaceuticals IT", location: "Dhaka, Bangladesh", category: "ai" },
+    { keywords: "Grameenphone Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Robi Axiata Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Banglalink Digital Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Airtel Bangladesh Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Teletalk IT Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "bKash Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Nagad Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "BRAC Bank Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "BRAC IT Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Circle Fintech Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Upay Software Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Dutch-Bangla Bank IT", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "City Bank Bangladesh IT", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Eastern Bank IT Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Islami Bank IT Officer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Mutual Trust Bank IT", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Sonali Bank IT Programmer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Standard Chartered Bangladesh IT", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Brain Station 23 Engineer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "BJIT Engineer", location: "Dhaka, Bangladesh", category: "swe" },
-    { keywords: "bKash Engineer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Cefalo Developer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Enosis Developer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Therap Developer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Samsung R&D Engineer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Square Pharma Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
     { keywords: "Walton Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
-    { keywords: "Beximco IT Engineer", location: "Dhaka, Bangladesh", category: "swe" }
+    { keywords: "Beximco IT Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Akij Group Software Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Akij IT Engineer", location: "Dhaka, Bangladesh", category: "swe" }
   ];
 
   // Filter queries based on requested discovery track
@@ -112,8 +137,8 @@ export async function fetchBDLocalJobs(params: BDLocalSearchParams = {}): Promis
     selectedQueries = allQueries.filter((q) => q.category === "swe");
   }
 
-  // Use up to 14 top relevant queries per track
-  const activeQueries = selectedQueries.slice(0, 14);
+  // Use up to 28 top relevant queries per track
+  const activeQueries = selectedQueries.slice(0, 28);
 
   const fetchHeaders = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",

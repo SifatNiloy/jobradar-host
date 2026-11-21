@@ -8,9 +8,35 @@ export interface BDMncSearchParams {
   limit?: number;
 }
 
-// Major Multinationals and Domestic Conglomerates in Bangladesh hiring Tech, AI, and Software professionals
+// Major Multinationals, Telcos, Banks, and Domestic Conglomerates in Bangladesh hiring Tech, AI, and Software professionals
 const MNC_TECH_TARGETS = [
-  // Domestic Pharma & Conglomerates hiring AI & Software
+  // 1. Telecom Operators (GP, Robi, Banglalink, Airtel, Teletalk)
+  { company: "Grameenphone (Telenor)", query: "Grameenphone Software Engineer AI Developer", category: "swe" },
+  { company: "Robi Axiata & Airtel", query: "Robi Axiata Airtel Software Developer Engineer", category: "swe" },
+  { company: "Banglalink (VEON)", query: "Banglalink Digital Software Developer Engineer", category: "swe" },
+  { company: "Teletalk Bangladesh", query: "Teletalk Programmer IT Officer Engineer", category: "swe" },
+
+  // 2. BRAC Ecosystem & Major Fintech / MFS / Circle
+  { company: "bKash Limited", query: "bKash Software Engineer Developer AI", category: "swe" },
+  { company: "Nagad", query: "Nagad Software Engineer Developer AI", category: "swe" },
+  { company: "BRAC & BRAC Bank", query: "BRAC Bank IT Software Engineer", category: "swe" },
+  { company: "BRAC IT Services (biTS)", query: "BRAC IT Software Developer Engineer", category: "swe" },
+  { company: "Circle Fintech", query: "Circle Fintech Software Engineer Developer", category: "swe" },
+  { company: "Upay (UCB Fintech)", query: "Upay Fintech Software Engineer Developer", category: "swe" },
+
+  // 3. Bangladesh Commercial & State Banks (IT & Digital Engineering)
+  { company: "Dutch-Bangla Bank (DBBL)", query: "Dutch-Bangla Bank IT Software Developer", category: "swe" },
+  { company: "The City Bank Limited", query: "City Bank Bangladesh Software IT Developer", category: "swe" },
+  { company: "Eastern Bank (EBL)", query: "Eastern Bank IT Developer Engineer", category: "swe" },
+  { company: "Islami Bank Bangladesh", query: "Islami Bank IT Officer Programmer Software", category: "swe" },
+  { company: "Mutual Trust Bank (MTB)", query: "Mutual Trust Bank IT Software Engineer", category: "swe" },
+  { company: "Prime Bank Limited", query: "Prime Bank IT Developer Engineer", category: "swe" },
+  { company: "United Commercial Bank (UCB)", query: "UCB Bank IT Software Engineer", category: "swe" },
+  { company: "Standard Chartered Bangladesh", query: "Standard Chartered Bangladesh Technology Developer", category: "swe" },
+  { company: "HSBC Bangladesh", query: "HSBC Bangladesh Technology Software", category: "swe" },
+  { company: "Sonali Bank PLC", query: "Sonali Bank Senior Officer IT Programmer", category: "swe" },
+
+  // 4. Domestic Pharma & Conglomerates hiring AI & Software
   { company: "Renata Limited", query: "Renata Limited AI Engineer Developer", category: "ai" },
   { company: "Radiant Pharmaceuticals", query: "Radiant Pharmaceuticals Engineer IT", category: "ai" },
   { company: "Square Group / Square Pharma", query: "Square Pharmaceuticals Engineer IT", category: "swe" },
@@ -19,9 +45,9 @@ const MNC_TECH_TARGETS = [
   { company: "Walton Digi-Tech / Walton", query: "Walton Software Engineer Developer AI", category: "ai" },
   { company: "ACI Limited", query: "ACI Limited Software Engineer Developer", category: "swe" },
   { company: "PRAN-RFL Group", query: "PRAN-RFL Software IT Developer", category: "swe" },
-  { company: "Akij Group", query: "Akij Software IT Developer", category: "swe" },
+  { company: "Akij Group / AkijBashir", query: "Akij Software IT Developer", category: "swe" },
 
-  // Tech & Telecom MNCs in BD
+  // 5. Tech & Telecom MNCs in BD
   { company: "Samsung R&D Institute Bangladesh", query: "Samsung R&D Bangladesh Engineer AI", category: "ai" },
   { company: "Huawei Technologies", query: "Huawei Technologies Bangladesh Engineer", category: "ai" },
   { company: "Ericsson", query: "Ericsson Bangladesh Engineer", category: "swe" },
@@ -31,30 +57,30 @@ const MNC_TECH_TARGETS = [
   { company: "Dell Technologies", query: "Dell Bangladesh", category: "swe" },
   { company: "Siemens", query: "Siemens Bangladesh Engineer", category: "swe" },
 
-  // FMCG, Tobacco & Consumer Goods MNCs
+  // 6. FMCG, Tobacco & Consumer Goods MNCs
   { company: "Unilever Bangladesh", query: "Unilever Bangladesh IT Data", category: "data" },
   { company: "British American Tobacco", query: "BAT Bangladesh Digital Tech", category: "swe" },
   { company: "Nestlé Bangladesh", query: "Nestle Bangladesh IT", category: "swe" },
   { company: "Marico Bangladesh", query: "Marico Bangladesh IT", category: "swe" },
   { company: "Reckitt Benckiser", query: "Reckitt Bangladesh IT", category: "swe" },
 
-  // Logistics, Shipping & Supply Chain MNCs
+  // 7. Logistics, Shipping & Supply Chain MNCs
   { company: "Maersk", query: "Maersk Bangladesh Engineer Data", category: "data" },
   { company: "DHL Express", query: "DHL Express Bangladesh IT", category: "swe" },
   { company: "Mediterranean Shipping Company (MSC)", query: "MSC Bangladesh IT", category: "swe" },
 
-  // E-commerce, Retail & Tech Marketplaces
+  // 8. E-commerce, Retail & Tech Marketplaces
   { company: "Daraz (Alibaba Group)", query: "Daraz Bangladesh Engineer Developer AI", category: "ai" },
   { company: "Bikroy (Saltside)", query: "Bikroy Bangladesh Developer Engineer", category: "swe" },
   { company: "Bata Shoe Company", query: "Bata Bangladesh IT", category: "swe" },
 
-  // Manufacturing, Packaging & Industrial MNCs
+  // 9. Manufacturing, Packaging & Industrial MNCs
   { company: "Avery Dennison", query: "Avery Dennison Bangladesh Software Engineer", category: "swe" },
   { company: "Berger Paints", query: "Berger Paints Bangladesh Software IT", category: "swe" },
   { company: "LafargeHolcim", query: "LafargeHolcim Bangladesh IT", category: "swe" },
   { company: "Chevron Bangladesh", query: "Chevron Bangladesh IT Automation", category: "data" },
 
-  // Consulting & Tech Advisory MNCs
+  // 10. Consulting & Tech Advisory MNCs
   { company: "Ernst & Young (EY)", query: "EY Bangladesh Technology Data AI", category: "ai" },
   { company: "KPMG", query: "KPMG Bangladesh Technology Advisory", category: "swe" },
   { company: "Deloitte", query: "Deloitte Bangladesh Technology", category: "swe" }
