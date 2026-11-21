@@ -25,6 +25,11 @@ try {
   }
 } catch {}
 
+// Ensure primary GEMINI_API_KEY is populated if GEMINI_API_KEY_1 is set
+if (!process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY_1) {
+  process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY_1;
+}
+
 import { runJobDiscovery } from "../src/services/jobs/fetcher";
 import { getStoredProfile } from "../src/lib/storage";
 import { Job, RoleCategory } from "@/types/job";
@@ -61,25 +66,79 @@ interface NotifiedEntry {
 const MAX_HASH_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;    // 14 days max job age
 
-function loadNotifiedHashes(): Set<string> {
-  if (!fs.existsSync(NOTIFIED_FILE)) return new Set();
+export interface NotifiedDatabase {
+  seenHashes: Set<string>;
+  seenUrls: Set<string>;
+  seenContentKeys: Set<string>;
+}
+
+export function normalizeTitle(t?: string | null): string {
+  return (t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+export function normalizeCompany(c?: string | null): string {
+  return (c || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+export function normalizeCleanUrl(rawUrl?: string | null): string {
+  if (!rawUrl) return "";
+  try {
+    const u = new URL(rawUrl);
+    return `${u.protocol}//${u.host}${u.pathname}`.toLowerCase().replace(/\/+$/, "");
+  } catch {
+    return (rawUrl || "").split("?")[0].split("#")[0].toLowerCase().trim().replace(/\/+$/, "");
+  }
+}
+
+export function computeContentFingerprint(job: Job): string {
+  return `${normalizeCompany(job.company)}|${normalizeTitle(job.title)}`;
+}
+
+export function computeJobHash(job: Job): string {
+  const cleanUrl = normalizeCleanUrl(job.sourceUrl);
+  const normTitle = normalizeTitle(job.title);
+  const normCompany = normalizeCompany(job.company);
+  return crypto
+    .createHash("sha256")
+    .update(`${cleanUrl}|${normTitle}|${normCompany}`)
+    .digest("hex");
+}
+
+export function loadNotifiedDatabase(): NotifiedDatabase {
+  const seenHashes = new Set<string>();
+  const seenUrls = new Set<string>();
+  const seenContentKeys = new Set<string>();
+
+  if (!fs.existsSync(NOTIFIED_FILE)) {
+    return { seenHashes, seenUrls, seenContentKeys };
+  }
+
   try {
     const raw = fs.readFileSync(NOTIFIED_FILE, "utf-8");
     const list: NotifiedEntry[] = JSON.parse(raw);
     const now = Date.now();
-    // Only load active hashes not older than 30 days
-    return new Set(
-      list
-        .filter((item) => {
-          if (!item.notifiedAt) return true;
-          const age = now - new Date(item.notifiedAt).getTime();
-          return isNaN(age) || age < MAX_HASH_AGE_MS;
-        })
-        .map((item) => item.hash)
-    );
-  } catch {
-    return new Set();
-  }
+
+    for (const item of list) {
+      if (item.notifiedAt) {
+        const age = now - new Date(item.notifiedAt).getTime();
+        if (!isNaN(age) && age > MAX_HASH_AGE_MS) continue; // Prune entries >30 days
+      }
+      if (item.hash) seenHashes.add(item.hash);
+      if (item.sourceUrl) {
+        const clean = normalizeCleanUrl(item.sourceUrl);
+        if (clean) seenUrls.add(clean);
+      }
+      if (item.company && item.title) {
+        seenContentKeys.add(`${normalizeCompany(item.company)}|${normalizeTitle(item.title)}`);
+      }
+    }
+  } catch {}
+
+  return { seenHashes, seenUrls, seenContentKeys };
+}
+
+export function loadNotifiedHashes(): Set<string> {
+  return loadNotifiedDatabase().seenHashes;
 }
 
 function saveNotifiedHashes(newEntries: NotifiedEntry[]) {
@@ -115,16 +174,6 @@ function saveNotifiedHashes(newEntries: NotifiedEntry[]) {
 
   const merged = Array.from(existingMap.values());
   fs.writeFileSync(NOTIFIED_FILE, JSON.stringify(merged, null, 2), "utf-8");
-}
-
-function computeJobHash(job: Job): string {
-  const cleanUrl = (job.sourceUrl || "").split("?")[0].toLowerCase().trim();
-  const normTitle = (job.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const normCompany = (job.company || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  return crypto
-    .createHash("sha256")
-    .update(`${cleanUrl}|${normTitle}|${normCompany}`)
-    .digest("hex");
 }
 
 // ─── FILTERS: GEO, SENIORITY, ROLE ───────────────────────────────────────────
@@ -633,11 +682,15 @@ export async function runJobAlertScan() {
   console.log("=================================================");
 
   const profile = await getStoredProfile();
-  const seenHashes = loadNotifiedHashes();
-  console.log(`📦 Loaded ${seenHashes.size} previously notified job fingerprints.`);
+  const { seenHashes, seenUrls, seenContentKeys } = loadNotifiedDatabase();
+  console.log(
+    `📦 Loaded ${seenHashes.size} hashes, ${seenUrls.size} URLs, and ${seenContentKeys.size} content keys from history.`
+  );
 
   const candidatePool: Array<{ job: Job; hash: string; preApproved: boolean }> = [];
   const candidateHashesInCurrentRun = new Set<string>();
+  const candidateUrlsInCurrentRun = new Set<string>();
+  const candidateContentKeysInCurrentRun = new Set<string>();
 
   for (const track of TARGET_TRACKS) {
     console.log(`\n🔎 [Phase 1] Scanning track: "${track}" across 15+ platforms...`);
@@ -652,9 +705,21 @@ export async function runJobAlertScan() {
       console.log(`   Found ${discovery.jobs.length} raw jobs in track "${track}".`);
 
       for (const job of discovery.jobs) {
-        // Filter 0: Deduplication check (Never notify same job within 30 days)
+        // Filter 0: Triple-Fingerprint Deduplication check (Never notify same job within 30 days)
         const hash = computeJobHash(job);
-        if (seenHashes.has(hash) || candidateHashesInCurrentRun.has(hash)) continue;
+        const cleanUrl = normalizeCleanUrl(job.sourceUrl);
+        const contentKey = computeContentFingerprint(job);
+
+        if (
+          seenHashes.has(hash) ||
+          candidateHashesInCurrentRun.has(hash) ||
+          (cleanUrl && seenUrls.has(cleanUrl)) ||
+          (cleanUrl && candidateUrlsInCurrentRun.has(cleanUrl)) ||
+          seenContentKeys.has(contentKey) ||
+          candidateContentKeysInCurrentRun.has(contentKey)
+        ) {
+          continue;
+        }
 
         // Filter 1: Govt / Teaching / Non-tech exclusions
         if (isUnwantedRole(job)) continue;
@@ -674,6 +739,8 @@ export async function runJobAlertScan() {
         // Filter 4: Bangladesh Fast-Path (Guaranteed BD local, 0 AI tokens)
         if (isFastPathBDEligible(job)) {
           candidateHashesInCurrentRun.add(hash);
+          if (cleanUrl) candidateUrlsInCurrentRun.add(cleanUrl);
+          candidateContentKeysInCurrentRun.add(contentKey);
           candidatePool.push({ job, hash, preApproved: true });
           continue;
         }
@@ -709,6 +776,8 @@ export async function runJobAlertScan() {
 
         // Candidate passed fast filters! Add to evaluation pool
         candidateHashesInCurrentRun.add(hash);
+        if (cleanUrl) candidateUrlsInCurrentRun.add(cleanUrl);
+        candidateContentKeysInCurrentRun.add(contentKey);
         candidatePool.push({ job, hash, preApproved: false });
       }
     } catch (err) {
@@ -730,6 +799,9 @@ export async function runJobAlertScan() {
     if (preApproved) {
       console.log(`   ⚡ [Fast-Path BD] Approved: "${job.title}" at ${job.company} (${job.location})`);
       seenHashes.add(hash);
+      const cleanUrl = normalizeCleanUrl(job.sourceUrl);
+      if (cleanUrl) seenUrls.add(cleanUrl);
+      seenContentKeys.add(computeContentFingerprint(job));
       qualifyingJobs.push(job);
       newHashesToSave.push({
         hash,
@@ -773,6 +845,9 @@ export async function runJobAlertScan() {
 
     console.log(`   ✅ [Gemini AI Approved] "${job.title}" at ${job.company} -> ${aiVerdict.reason}`);
     seenHashes.add(hash);
+    const cleanUrl = normalizeCleanUrl(job.sourceUrl);
+    if (cleanUrl) seenUrls.add(cleanUrl);
+    seenContentKeys.add(computeContentFingerprint(job));
     qualifyingJobs.push(job);
     newHashesToSave.push({
       hash,

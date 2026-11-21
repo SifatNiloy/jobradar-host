@@ -36,15 +36,43 @@ const CANDIDATE_GEMINI_MODELS = [
 ];
 
 let lastWorkingGeminiModel = "gemini-3.5-flash-lite";
+let currentKeyIndex = 0;
 let geminiHealthCache: { available: boolean; model: string | null; timestamp: number } | null = null;
 
+export function getAllGeminiApiKeys(): string[] {
+  const candidates = [
+    process.env.GEMINI_API_KEY_1,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_3,
+    process.env.GEMINI_API_KEY_4,
+    process.env.GEMINI_API_KEY_5,
+    process.env.GEMINI_API_KEY,
+  ];
+
+  const unique: string[] = [];
+  const seen = new Set<string>();
+
+  for (const c of candidates) {
+    if (c) {
+      const trimmed = c.trim().replace(/^["']|["']$/g, "");
+      if (trimmed.length > 10 && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        unique.push(trimmed);
+      }
+    }
+  }
+
+  return unique;
+}
+
 export function getGeminiApiKey(): string | null {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  return key && key.length > 10 ? key : null;
+  const keys = getAllGeminiApiKeys();
+  if (keys.length === 0) return null;
+  return keys[currentKeyIndex % keys.length];
 }
 
 export function isGeminiAvailable(): boolean {
-  return Boolean(getGeminiApiKey());
+  return getAllGeminiApiKeys().length > 0;
 }
 
 export function getLastWorkingGeminiModel(): string {
@@ -52,8 +80,8 @@ export function getLastWorkingGeminiModel(): string {
 }
 
 export async function checkGeminiStatus(): Promise<{ available: boolean; model: string | null }> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
+  const keys = getAllGeminiApiKeys();
+  if (keys.length === 0) {
     return { available: false, model: null };
   }
 
@@ -67,29 +95,32 @@ export async function checkGeminiStatus(): Promise<{ available: boolean; model: 
     ...CANDIDATE_GEMINI_MODELS.filter((m) => m !== lastWorkingGeminiModel)
   ];
 
-  for (const model of modelsToProbe) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: "ping" }] }],
-          generationConfig: { maxOutputTokens: 2 }
-        }),
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-      if (res.ok) {
-        lastWorkingGeminiModel = model;
-        geminiHealthCache = { available: true, model, timestamp: now };
-        return { available: true, model };
+  for (let k = 0; k < keys.length; k++) {
+    const apiKey = keys[k];
+    for (const model of modelsToProbe) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: "ping" }] }],
+            generationConfig: { maxOutputTokens: 2 }
+          }),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (res.ok) {
+          lastWorkingGeminiModel = model;
+          currentKeyIndex = k;
+          geminiHealthCache = { available: true, model, timestamp: now };
+          return { available: true, model };
+        }
+      } catch {
+        // try next
       }
-      // If error (400, 404, 503), continue to next candidate model in list
-    } catch {
-      // try next
     }
   }
 
@@ -100,8 +131,8 @@ export async function checkGeminiStatus(): Promise<{ available: boolean; model: 
 export async function generateWithGeminiDetails(
   options: GeminiGenerateOptions
 ): Promise<{ text: string; model: string } | null> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) return null;
+  const keys = getAllGeminiApiKeys();
+  if (keys.length === 0) return null;
 
   const modelsToTry = options.model
     ? [options.model, ...CANDIDATE_GEMINI_MODELS.filter((m) => m !== options.model)]
@@ -121,48 +152,79 @@ export async function generateWithGeminiDetails(
     }
   ];
 
-  for (const model of modelsToTry) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  // Up to 2 wait-cycles (60s hold each) if all keys encounter per-minute quota limits
+  const MAX_QUOTA_RESET_CYCLES = 2;
 
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents,
-          generationConfig: {
-            temperature: options.temperature ?? 0.2,
-            maxOutputTokens: options.maxTokens ?? 1024,
-            ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {})
+  for (let cycle = 0; cycle <= MAX_QUOTA_RESET_CYCLES; cycle++) {
+    let allKeysHitRateLimits = true;
+
+    for (let attempt = 0; attempt < keys.length; attempt++) {
+      const keyIdx = (currentKeyIndex + attempt) % keys.length;
+      const apiKey = keys[keyIdx];
+      const keyMasked = `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}`;
+      let keyHitRateLimit = false;
+
+      for (const model of modelsToTry) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents,
+              generationConfig: {
+                temperature: options.temperature ?? 0.2,
+                maxOutputTokens: options.maxTokens ?? 1024,
+                ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {})
+              }
+            }),
+            signal: controller.signal
+          });
+
+          clearTimeout(timeoutId);
+
+          if (res.ok) {
+            const data = await res.json();
+            const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (text && text.trim().length > 0) {
+              lastWorkingGeminiModel = model;
+              currentKeyIndex = keyIdx; // Pin this active working key
+              geminiHealthCache = { available: true, model, timestamp: Date.now() };
+              return { text: text.trim(), model };
+            }
+          } else if (res.status === 429) {
+            console.warn(`[Gemini Pool] Key #${keyIdx + 1} (${keyMasked}) rate limit reached (HTTP 429) on ${model}.`);
+            keyHitRateLimit = true;
+            break; // Stop trying this key on other models, rotate to next key
+          } else if (res.status === 400 || res.status === 403) {
+            console.warn(`[Gemini Pool] Key #${keyIdx + 1} (${keyMasked}) returned HTTP ${res.status}. Rotating key...`);
+            break;
+          } else {
+            console.warn(`[Gemini Pool] Key #${keyIdx + 1} model ${model} returned HTTP ${res.status}, trying next model...`);
           }
-        }),
-        signal: controller.signal
-      });
-
-      clearTimeout(timeoutId);
-
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text && text.trim().length > 0) {
-          lastWorkingGeminiModel = model;
-          geminiHealthCache = { available: true, model, timestamp: Date.now() };
-          return { text: text.trim(), model };
+        } catch (err: unknown) {
+          clearTimeout(timeoutId);
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn(`[Gemini Pool] Key #${keyIdx + 1} model ${model} fetch failed (${msg}), trying next...`);
         }
-      } else if (res.status === 400) {
-        console.warn(`Gemini API key is invalid or malformed (HTTP 400). Please verify GEMINI_API_KEY.`);
-        break; // Key invalid, other models won't succeed
-      } else if (res.status === 429) {
-        console.warn(`Gemini model ${model} rate limit reached (HTTP 429). Backing off.`);
-      } else {
-        console.warn(`Gemini model ${model} returned HTTP ${res.status}, trying next model in list...`);
       }
-    } catch (err: unknown) {
-      clearTimeout(timeoutId);
-      const msg = err instanceof Error ? err.message : String(err);
-      console.warn(`Gemini model ${model} fetch failed (${msg}), trying next...`);
+
+      if (!keyHitRateLimit) {
+        // The failure on this key was not a 429 quota exhaustion (e.g. malformed or network timeout)
+        allKeysHitRateLimits = false;
+      }
+    }
+
+    // If all configured keys hit rate limits and we have cycles remaining, hold state for 60s
+    if (cycle < MAX_QUOTA_RESET_CYCLES) {
+      console.log(
+        `[Gemini Pool] ⏳ All ${keys.length} API keys hit rate limits or per-minute quotas. Holding state and waiting 60 seconds for quota reset (Cycle ${cycle + 1}/${MAX_QUOTA_RESET_CYCLES})...`
+      );
+      await new Promise((r) => setTimeout(r, 60000));
+      currentKeyIndex = 0; // Reset to key 1 after quota window refreshes
     }
   }
 

@@ -41,25 +41,74 @@ export async function fetchBDLocalJobs(params: BDLocalSearchParams = {}): Promis
   const track = params.track || "all";
 
   // Search queries targeting BD tech roles across tech companies, MNCs, and banks
-  const queries = [
-    { keywords: "Software Engineer", location: "Dhaka, Bangladesh" },
-    { keywords: "Junior Software Engineer", location: "Dhaka, Bangladesh" },
-    { keywords: "MERN Stack Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "Laravel Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "React Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "Spring Boot Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "Flutter Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "AI Engineer", location: "Bangladesh" },
-    { keywords: "Machine Learning Engineer", location: "Bangladesh" },
-    { keywords: "Data Engineer", location: "Bangladesh" },
-    { keywords: "Python Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "Full Stack Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "Backend Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "Frontend Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "AI Backend Engineer", location: "Bangladesh" },
-    { keywords: "bKash Engineer", location: "Dhaka, Bangladesh" },
-    { keywords: "Brain Station 23 Engineer", location: "Dhaka, Bangladesh" }
+  const allQueries = [
+    // Core Engineering & Web Development
+    { keywords: "Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Junior Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Web Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Frontend Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Backend Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Full Stack Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Associate Software Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+
+    // Tech Stacks & Frameworks
+    { keywords: "MERN Stack Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "MEAN Stack Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "React Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Next.js Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Node.js Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Laravel Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "PHP Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Spring Boot Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Java Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Python Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Django Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "FastAPI Developer", location: "Dhaka, Bangladesh", category: "swe" },
+
+    // Mobile & App Development
+    { keywords: "Mobile App Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Flutter Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "React Native Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Android Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "iOS Developer", location: "Dhaka, Bangladesh", category: "swe" },
+
+    // AI, Machine Learning & LLMs
+    { keywords: "AI Engineer", location: "Bangladesh", category: "ai" },
+    { keywords: "AI Backend Engineer", location: "Bangladesh", category: "ai" },
+    { keywords: "Machine Learning Engineer", location: "Bangladesh", category: "ai" },
+    { keywords: "Deep Learning Engineer", location: "Bangladesh", category: "ai" },
+    { keywords: "LLM Engineer", location: "Bangladesh", category: "ai" },
+    { keywords: "Generative AI Developer", location: "Bangladesh", category: "ai" },
+
+    // Data Engineering
+    { keywords: "Data Engineer", location: "Bangladesh", category: "data" },
+    { keywords: "Database Engineer", location: "Dhaka, Bangladesh", category: "data" },
+    { keywords: "SQL Developer", location: "Dhaka, Bangladesh", category: "data" },
+    { keywords: "ETL Developer", location: "Dhaka, Bangladesh", category: "data" },
+
+    // Top BD Employers & Tech Hubs
+    { keywords: "Brain Station 23 Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "BJIT Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "bKash Engineer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Cefalo Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Enosis Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Therap Developer", location: "Dhaka, Bangladesh", category: "swe" },
+    { keywords: "Samsung R&D Engineer", location: "Dhaka, Bangladesh", category: "swe" }
   ];
+
+  // Filter queries based on requested discovery track
+  const trackNormalized = track.toLowerCase();
+  let selectedQueries = allQueries;
+  if (trackNormalized.includes("ai") || trackNormalized.includes("ml")) {
+    selectedQueries = allQueries.filter((q) => q.category === "ai");
+  } else if (trackNormalized.includes("data")) {
+    selectedQueries = allQueries.filter((q) => q.category === "data");
+  } else if (trackNormalized.includes("swe") || trackNormalized.includes("software") || trackNormalized.includes("mern") || trackNormalized.includes("python")) {
+    selectedQueries = allQueries.filter((q) => q.category === "swe");
+  }
+
+  // Use up to 14 top relevant queries per track
+  const activeQueries = selectedQueries.slice(0, 14);
 
   const fetchHeaders = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -67,7 +116,7 @@ export async function fetchBDLocalJobs(params: BDLocalSearchParams = {}): Promis
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
   };
 
-  const queryPromises = queries.slice(0, 8).map(async (q) => {
+  const queryPromises = activeQueries.map(async (q) => {
     try {
       const encodedKw = encodeURIComponent(q.keywords);
       const encodedLoc = encodeURIComponent(q.location);

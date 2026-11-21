@@ -75,15 +75,18 @@ export async function fetchLinkedInJobs(params: LinkedInSearchParams = {}): Prom
   } else if (track === "software_engineering" || track === "swe" || track === "mern" || track === "python") {
     trackRoles = [
       "Software Engineer",
+      "Web Developer",
       "Full Stack Developer",
       "Backend Developer",
       "Frontend Developer",
       "Python Developer",
       "React Developer",
       "Node.js Developer",
-      "Java Developer",
       "Laravel Developer",
-      "Go Developer",
+      "Spring Boot Developer",
+      "Java Developer",
+      "Flutter Developer",
+      "Mobile App Developer",
       "MERN Stack Developer"
     ];
   } else if (track === "my_skills") {

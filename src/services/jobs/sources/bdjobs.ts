@@ -71,18 +71,23 @@ function parseSeniority(title: string, expMin: number | null): SeniorityLevel {
 const TRACK_KEYWORDS: Record<string, string[]> = {
   software_engineering: [
     "software engineer",
+    "web developer",
     "full stack",
     "backend developer",
     "frontend developer",
+    "software developer",
     "react",
     "next.js",
     "node.js",
+    "mern",
     "laravel",
     "spring boot",
     "python developer",
     "django",
+    "fastapi",
     "flutter",
-    "mern"
+    "mobile developer",
+    "junior developer"
   ],
   ai_engineering: [
     "ai engineer",
@@ -90,23 +95,28 @@ const TRACK_KEYWORDS: Record<string, string[]> = {
     "deep learning",
     "artificial intelligence",
     "llm",
-    "generative ai"
+    "generative ai",
+    "ai developer",
+    "ai backend"
   ],
   data_engineering: [
     "data engineer",
     "etl developer",
     "big data",
     "database engineer",
-    "sql developer"
+    "sql developer",
+    "bi developer"
   ],
   machine_learning: [
     "machine learning",
     "data scientist",
     "ai researcher",
-    "deep learning"
+    "deep learning",
+    "nlp"
   ],
   all: [
     "software engineer",
+    "web developer",
     "full stack",
     "backend developer",
     "frontend developer",
@@ -115,7 +125,10 @@ const TRACK_KEYWORDS: Record<string, string[]> = {
     "data engineer",
     "react",
     "laravel",
-    "python"
+    "spring boot",
+    "python",
+    "flutter",
+    "mern"
   ]
 };
 
@@ -127,8 +140,8 @@ export async function fetchBDJobs(options: BDJobsFetchOptions = {}): Promise<Raw
   const jobs: RawDiscoveredJob[] = [];
   const seenIds = new Set<string>();
 
-  // Fetch parallel queries (limit to top 4 keywords per track to stay fast and polite)
-  const targetKeywords = keywords.slice(0, 4);
+  // Fetch parallel queries (query top 8 keywords per track for comprehensive discovery)
+  const targetKeywords = keywords.slice(0, 8);
 
   const fetchPromises = targetKeywords.map(async (kw) => {
     try {
