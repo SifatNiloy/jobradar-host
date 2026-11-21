@@ -1496,5 +1496,40 @@
     "company": "Offchain",
     "sourceUrl": "https://bd.linkedin.com/jobs/view/security-engineer-at-offchain-4488908532",
     "notifiedAt": "2026-11-21T05:07:38.229Z"
+  },
+  {
+    "hash": "48fd59273d16124601422989f9be2563332fe5c874e3052aa1f7941225334304",
+    "title": "QA Engineer (Manual and UI Automation-Playwright)",
+    "company": "CommIT",
+    "sourceUrl": "https://himalayas.app/companies/commit/jobs/qa-engineer-manual-and-ui-automation-playwright-5400131710?utm_source=api",
+    "notifiedAt": "2026-11-21T15:52:47.010Z"
+  },
+  {
+    "hash": "ba6463006fda44bc088ab74669140ae9760bc9cbbac25de10b42a388f3c0830e",
+    "title": "Growth Engineer",
+    "company": "Ritual",
+    "sourceUrl": "https://weworkremotely.com/remote-jobs/ritual-growth-engineer",
+    "notifiedAt": "2026-11-21T15:53:12.539Z"
+  },
+  {
+    "hash": "4dbd1ad56f886ef5cecef1a39d5f840c498186243b8d5ca38e07efaf9d4f3eb7",
+    "title": "Developer Success Engineer, P2",
+    "company": "Twilio",
+    "sourceUrl": "https://weworkremotely.com/remote-jobs/twilio-developer-success-engineer-p2",
+    "notifiedAt": "2026-11-21T15:53:15.014Z"
+  },
+  {
+    "hash": "a58368b1e3403991074b12bb119b9592a3c5c29d873cb9032ad95beba6ad594c",
+    "title": "Flutter Developer (Female)",
+    "company": "CSN Bangladesh Ltd",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/flutter-developer-female-at-csn-bangladesh-ltd-4492884864",
+    "notifiedAt": "2026-11-21T15:53:15.215Z"
+  },
+  {
+    "hash": "f0a38211ad136de9dddfc92ef9c41b7bab0a7ec2e6b74db83b93dd8881926df6",
+    "title": "Snowflake Data Engineer",
+    "company": "ZeSyn.com",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/snowflake-data-engineer-at-zesyn-com-4492554882",
+    "notifiedAt": "2026-11-21T15:53:15.215Z"
   }
 ]
