@@ -15,6 +15,7 @@ import { fetchWeWorkRemotelyJobs } from "./sources/weworkremotely";
 import { fetchWorkingNomadsJobs } from "./sources/workingnomads";
 import { fetchArcJobs } from "./sources/arc";
 import { fetchBDLocalJobs } from "./sources/bd_local";
+import { fetchBDJobs } from "./sources/bdjobs";
 import { normalizeDiscoveredJob } from "./normalizer";
 import { deduplicateJobs } from "./deduplicator";
 import { computeJobMatch } from "../ai/scorer";
@@ -220,6 +221,10 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   if (isTargetingBD) {
     promises.push(fetchBDLocalJobs({ skills: targetSkills, limit: 35, track }));
     sourceNames.push("Bangladesh Tech & Banks");
+
+    // 14. BDJobs Official IT Portal (Leading Bangladesh Job Board)
+    promises.push(fetchBDJobs({ skills: targetSkills, limit: 40, track }));
+    sourceNames.push("Bdjobs");
   }
 
   // 14. Deep Web & Platform Search Crawler

@@ -44,6 +44,11 @@ export async function fetchBDLocalJobs(params: BDLocalSearchParams = {}): Promis
   const queries = [
     { keywords: "Software Engineer", location: "Dhaka, Bangladesh" },
     { keywords: "Junior Software Engineer", location: "Dhaka, Bangladesh" },
+    { keywords: "MERN Stack Developer", location: "Dhaka, Bangladesh" },
+    { keywords: "Laravel Developer", location: "Dhaka, Bangladesh" },
+    { keywords: "React Developer", location: "Dhaka, Bangladesh" },
+    { keywords: "Spring Boot Developer", location: "Dhaka, Bangladesh" },
+    { keywords: "Flutter Developer", location: "Dhaka, Bangladesh" },
     { keywords: "AI Engineer", location: "Bangladesh" },
     { keywords: "Machine Learning Engineer", location: "Bangladesh" },
     { keywords: "Data Engineer", location: "Bangladesh" },
@@ -51,9 +56,8 @@ export async function fetchBDLocalJobs(params: BDLocalSearchParams = {}): Promis
     { keywords: "Full Stack Developer", location: "Dhaka, Bangladesh" },
     { keywords: "Backend Developer", location: "Dhaka, Bangladesh" },
     { keywords: "Frontend Developer", location: "Dhaka, Bangladesh" },
-    { keywords: "IT Officer", location: "Dhaka, Bangladesh" },
+    { keywords: "AI Backend Engineer", location: "Bangladesh" },
     { keywords: "bKash Engineer", location: "Dhaka, Bangladesh" },
-    { keywords: "BRAC Bank IT", location: "Dhaka, Bangladesh" },
     { keywords: "Brain Station 23 Engineer", location: "Dhaka, Bangladesh" }
   ];
 

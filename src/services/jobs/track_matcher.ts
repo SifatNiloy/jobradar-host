@@ -21,7 +21,11 @@ const NON_TECH_EXCLUSIONS = [
   "office assistant", "administrative assistant", "accountant", "accounting clerk",
   "sales executive", "tele sales", "telesales", "customer care", "customer service",
   "nurse", "doctor", "cashier", "waiter", "driver", "warehouse worker", "security guard",
-  "civil engineer", "mechanical engineer", "electrical technician", "plumber"
+  "civil engineer", "mechanical engineer", "electrical technician", "plumber",
+  "audio engineer", "audio technician", "sound engineer", "sound technician",
+  "acoustic engineer", "recording engineer", "hardware engineer", "chemical engineer",
+  "structural engineer", "materials engineer", "petroleum engineer", "mining engineer",
+  "marine engineer", "field service engineer"
 ];
 
 /**
@@ -105,12 +109,17 @@ export function isJobInTrack(
       (kw) => titleLower.includes(kw) || allSkills.some((s) => s.includes(kw))
     );
 
-    const isGenericEngineer = titleLower.includes("engineer") &&
-      !titleLower.includes("civil") &&
-      !titleLower.includes("mechanical") &&
-      !titleLower.includes("electrical technician");
+    const softwareContextWords = [
+      "software", "systems", "platform", "infrastructure", "backend", "frontend",
+      "fullstack", "full stack", "web", "application", "cloud", "devops",
+      "sre", "reliability", "qa", "test", "automation", "embedded", "firmware",
+      "mobile", "security", "data", "ml", "ai"
+    ];
+    const isSoftwareContextEngineer =
+      titleLower.includes("engineer") &&
+      softwareContextWords.some((w) => titleLower.includes(w));
 
-    return hasSweKeyword || isGenericEngineer;
+    return hasSweKeyword || isSoftwareContextEngineer;
   }
 
   // 3. TRACK: AI ENGINEERING JOBS (STRICT ISOLATION)

@@ -353,11 +353,11 @@ export async function verifyJobSuitabilityWithAI(job: {
 The candidate has TWO STRICT MANDATORY CRITERIA:
 
 1. BANGLADESH ELIGIBILITY (GEO CHECK):
-   - Candidate lives in Dhaka, Bangladesh without US/EU/foreign work visas.
+   - Candidate lives in Dhaka, Bangladesh without foreign work visas.
    - Can ONLY work:
      a) Locally in Bangladesh (Dhaka / onsite / hybrid / local payroll)
      b) 100% Worldwide Remote (hires internationally anywhere in the world as contractor / B2B / Employer of Record like Deel/Remote.com)
-   - REJECT any job that is US-only or Europe-only remote (e.g. requires US/EU residency, US tax nexus states, W-2, 401(k), US state-specific pay bands, or local work permits like 'Right to work in the UK', 'EU citizenship').
+   - STRICTLY REJECT any job that specifies or restricts hiring to a specific foreign country or region (e.g. US only, Europe only, UK only, Canada only, India only, UAE/United Arab Emirates only, Singapore only, Australia only, Latin America only) even if the title or text says 'Remote' or 'Contract'. A remote role restricted to UAE or India CANNOT be worked from Dhaka, Bangladesh!
 
 2. SENIORITY & EXPERIENCE LIMIT (MAX 4 YEARS EXP):
    - The candidate is a JUNIOR with 2 years of experience.
@@ -392,12 +392,12 @@ Respond in valid JSON only matching this schema:
 
     if (!raw) {
       return {
-        isBDEligible: true,
-        isSeniorityAppropriate: true,
+        isBDEligible: false,
+        isSeniorityAppropriate: false,
         detectedYearsRequired: null,
-        passed: true,
+        passed: false,
         confidence: "LOW",
-        reason: "AI check inconclusive (null response); permitted with caution"
+        reason: "AI check inconclusive (null response); rejected for safety"
       };
     }
 
@@ -419,12 +419,12 @@ Respond in valid JSON only matching this schema:
   } catch (err) {
     console.warn(`[Gemini Suitability Verifier] Error evaluating ${job.title} at ${job.company}:`, err);
     return {
-      isBDEligible: true,
-      isSeniorityAppropriate: true,
+      isBDEligible: false,
+      isSeniorityAppropriate: false,
       detectedYearsRequired: null,
-      passed: true,
+      passed: false,
       confidence: "LOW",
-      reason: "AI evaluation error; permitted by fallback"
+      reason: "AI evaluation error; rejected for safety"
     };
   }
 }

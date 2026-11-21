@@ -238,23 +238,53 @@ const US_STATE_LOCATION_REGEX =
 const US_STATE_NAMES_REGEX =
   /\b(california|texas|new york|washington|north carolina|florida|illinois|virginia|massachusetts|colorado|georgia|pennsylvania|ohio|michigan|new jersey|arizona|tennessee|indiana|maryland|missouri|wisconsin|minnesota|oregon|south carolina|alabama|louisiana|kentucky|oklahoma|connecticut|utah|iowa|nevada|arkansas|mississippi|kansas|new mexico|nebraska|idaho|west virginia|hawaii|new hampshire|maine|montana|rhode island|delaware|south dakota|north dakota|alaska|vermont|wyoming|united states|usa|u\.s\.a\.)\b/i;
 
-export function isUSRestrictedLocation(
+const FOREIGN_COUNTRY_NAMES_REGEX =
+  /\b(united states|usa|u\.s\.a\.|u\.s\.|canada|united kingdom|uk|u\.k\.|great britain|england|scotland|wales|ireland|germany|deutschland|france|netherlands|holland|spain|italy|portugal|poland|polska|ukraine|romania|czech|switzerland|austria|belgium|sweden|denmark|finland|norway|greece|hungary|bulgaria|croatia|estonia|latvia|lithuania|india|united arab emirates|uae|u\.a\.e\.|dubai|abu dhabi|saudi arabia|qatar|kuwait|bahrain|oman|israel|turkey|singapore|malaysia|indonesia|philippines|vietnam|thailand|japan|south korea|taiwan|hong kong|china|australia|new zealand|nigeria|kenya|egypt|south africa|ghana|brazil|brasil|argentina|colombia|mexico|chile|peru|uruguay|pakistan|sri lanka|nepal)\b/i;
+
+export function isNonBDCountryRestricted(
   location?: string | null,
   country?: string | null
 ): boolean {
   const locLower = (location || "").toLowerCase();
   const countryLower = (country || "").toLowerCase();
-  const combined = `${locLower} ${countryLower}`;
+  const combined = `${locLower} ${countryLower}`.trim();
 
+  if (!combined) return false;
+
+  // Worldwide or Bangladesh overrides
   if (
     combined.includes("worldwide") ||
     combined.includes("global") ||
-    combined.includes("anywhere")
+    combined.includes("anywhere") ||
+    combined.includes("all countries") ||
+    combined.includes("bangladesh") ||
+    combined.includes("dhaka") ||
+    combined.includes("chattogram") ||
+    combined.includes("chittagong") ||
+    combined.includes("sylhet") ||
+    combined.includes("rajshahi")
   ) {
     return false;
   }
 
-  return US_STATE_LOCATION_REGEX.test(location || "") || US_STATE_NAMES_REGEX.test(combined);
+  // 1. Check US state abbreviations (e.g. "Austin, TX", "San Francisco, CA")
+  if (US_STATE_LOCATION_REGEX.test(location || "")) {
+    return true;
+  }
+
+  // 2. Check foreign countries and US states
+  if (FOREIGN_COUNTRY_NAMES_REGEX.test(combined) || US_STATE_NAMES_REGEX.test(combined)) {
+    return true;
+  }
+
+  return false;
+}
+
+export function isUSRestrictedLocation(
+  location?: string | null,
+  country?: string | null
+): boolean {
+  return isNonBDCountryRestricted(location, country);
 }
 
 export function hasGeoExclusionPattern(text: string): boolean {
@@ -524,6 +554,23 @@ const NON_TECH_EXCLUSIONS = [
   "teller",
   "nurse",
   "receptionist",
+  "audio engineer",
+  "audio technician",
+  "sound engineer",
+  "sound technician",
+  "acoustic engineer",
+  "recording engineer",
+  "hardware engineer",
+  "chemical engineer",
+  "civil engineer",
+  "mechanical engineer",
+  "electrical technician",
+  "structural engineer",
+  "materials engineer",
+  "petroleum engineer",
+  "mining engineer",
+  "marine engineer",
+  "field service engineer",
 ];
 
 function isUnwantedRole(job: Job): boolean {
@@ -795,7 +842,7 @@ export async function runJobAlertScan() {
       msg += `🔗 <a href="${url}"><b>👉 Apply Direct Link</b></a>\n\n`;
     });
 
-    msg += `━━━━━━━━━━━━━━━━━━━━━\n<i>Next scan in 8 hours.</i>`;
+    msg += `━━━━━━━━━━━━━━━━━━━━━\n<i>Next scan in 6 hours.</i>`;
 
     console.log(`📤 Dispatching batch ${b + 1}/${totalBatches} (${batch.length} jobs) to Telegram...`);
     const sent = await sendTelegramMessage(msg);
