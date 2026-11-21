@@ -16,6 +16,7 @@ import { fetchWorkingNomadsJobs } from "./sources/workingnomads";
 import { fetchArcJobs } from "./sources/arc";
 import { fetchBDLocalJobs } from "./sources/bd_local";
 import { fetchBDJobs } from "./sources/bdjobs";
+import { fetchBDMncJobs } from "./sources/bd_mnc";
 import { normalizeDiscoveredJob } from "./normalizer";
 import { deduplicateJobs } from "./deduplicator";
 import { computeJobMatch } from "../ai/scorer";
@@ -225,6 +226,10 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
     // 14. BDJobs Official IT Portal (Leading Bangladesh Job Board)
     promises.push(fetchBDJobs({ skills: targetSkills, limit: 40, track }));
     sourceNames.push("Bdjobs");
+
+    // 15. Multinational Companies (MNC) in Bangladesh
+    promises.push(fetchBDMncJobs({ skills: targetSkills, limit: 30, track }));
+    sourceNames.push("Bangladesh MNC Careers");
   }
 
   // 14. Deep Web & Platform Search Crawler

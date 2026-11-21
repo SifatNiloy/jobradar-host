@@ -178,43 +178,78 @@ function saveNotifiedHashes(newEntries: NotifiedEntry[]) {
 
 // ─── FILTERS: GEO, SENIORITY, ROLE ───────────────────────────────────────────
 
-// Recognized Bangladesh tech companies and MNC offices
+// Recognized Bangladesh tech companies and 112+ MNCs operating in Bangladesh
 const BD_LOCAL_COMPANIES = [
-  "brain station 23",
-  "bjit",
-  "bkash",
-  "brac bank",
-  "british american tobacco",
-  "bat bangladesh",
-  "samsung r&d",
-  "samsung r&d institute bangladesh",
-  "cefalo",
-  "kaz software",
-  "tigerit",
-  "enosis",
-  "pathao",
-  "chaldal",
-  "shopup",
-  "therapies",
-  "selise",
-  "augmedix",
-  "monstarlab",
-  "craftsmen",
-  "leads corporation",
-  "datasoft",
-  "dynamic solution innovators",
-  "dsi",
-  "sheba",
-  "shikho",
-  "10 minute school",
-  "redx",
-  "nagad",
-  "city bank",
-  "ebl",
-  "eastern bank",
-  "banglalink",
-  "grameenphone",
-  "robi",
+  // Tech, Software & Startups
+  "brain station 23", "bjit", "bkash", "brac bank", "cefalo", "kaz software", "tigerit",
+  "enosis", "pathao", "chaldal", "shopup", "therapies", "therap bd", "selise", "augmedix",
+  "monstarlab", "craftsmen", "leads corporation", "datasoft", "dynamic solution innovators",
+  "dsi", "sheba", "shikho", "10 minute school", "redx", "nagad", "city bank", "ebl",
+  "eastern bank", "banglalink", "grameenphone", "robi", "teletalk", "vivasoft", "kona software",
+  "appscode", "orbitax", "relisource", "braincraft", "sharetrip", "gozayaan",
+
+  // 1. FMCG & Consumer Goods MNCs
+  "unilever", "unilever bangladesh", "reckitt", "reckitt benckiser", "rb bangladesh",
+  "procter & gamble", "p&g", "marico", "marico bangladesh", "hemas", "hemas consumer",
+  "emami", "emami bangladesh", "dabur", "dabur bangladesh", "rspl health", "rspl",
+  "himalaya bangladesh", "himalaya wellness", "pidilite", "nestle", "nestlé", "nestle bangladesh",
+  "perfetti van melle", "perfetti",
+
+  // 2. Pharmaceuticals & Healthcare MNCs
+  "glaxosmithkline", "gsk", "sanofi", "novartis", "nuvista", "nipro jmi", "nipro",
+  "sun pharma", "sun pharmaceutical", "astrazeneca", "evercare", "evercare hospital",
+  "roche", "bayer", "basf",
+
+  // 3. Energy, Oil & Power MNCs
+  "chevron", "chevron bangladesh", "shell", "shell bangladesh", "bp", "british petroleum",
+  "exxonmobil", "total", "totalenergies", "petromax", "petromax lpg", "linde", "linde bangladesh",
+
+  // 4. Electronics & Tech Multinationals
+  "siemens", "ericsson", "huawei", "samsung", "samsung r&d", "samsung r&d institute bangladesh",
+  "srbd", "samsung electronics", "oppo", "sony", "lg electronics", "panasonic", "philips",
+  "whirlpool", "mitsubishi electric", "daewoo",
+
+  // 5. IT & Software Giants
+  "microsoft", "oracle", "ibm", "intel", "dell", "dell technologies", "hp inc",
+  "hewlett packard", "accenture",
+
+  // 6. Cement & Construction MNCs
+  "lafargeholcim", "heidelberg", "heidelberg materials", "cemex",
+
+  // 7. Tobacco MNCs
+  "british american tobacco", "bat bangladesh", "batb", "japan tobacco", "jti", "philip morris", "pmi",
+
+  // 8. Logistics & Shipping MNCs
+  "msc", "mediterranean shipping", "maersk", "cma cgm", "cosco", "hapag-lloyd",
+  "dhl", "dhl express", "fedex", "ups",
+
+  // 9. Beverages & Food MNCs
+  "coca-cola", "coca cola", "pepsico", "pepsi", "arla", "arla foods",
+
+  // 10. Agriculture & Chemicals MNCs
+  "c.p. bangladesh", "cp bangladesh", "syngenta", "a&e bangladesh", "american & efird",
+
+  // 11. Paints & Coatings MNCs
+  "berger", "berger paints", "asian paints", "kansai nerolac", "nerolac", "nippon paint", "jotun",
+
+  // 12. Engineering & Construction EPC MNCs
+  "sumitomo", "marubeni", "hyundai engineering", "hyundai e&c", "itd", "italian-thai",
+  "l&t", "larsen & toubro", "sinohydro", "power china", "powerchina", "ihi", "jtccl",
+  "nippon koei", "tokyu", "obayashi", "shimizu", "jfe", "smec", "china major bridge",
+  "samsung c&t", "posco", "posco e&c",
+
+  // 13. Fashion & Retail MNCs
+  "bata", "bata shoe", "l'oreal", "loreal", "marks & spencer", "m&s", "uniqlo", "fast retailing",
+
+  // 14. Packaging & Textiles MNCs
+  "avery dennison", "sml", "sml bangladesh", "itl bangladesh", "amann", "amann bangladesh",
+  "r-pac", "jf&i packaging", "jfi packaging",
+
+  // 15. Consulting & Auditing MNCs
+  "kpmg", "ernst & young", "ey", "deloitte",
+
+  // 16. E-commerce & Marketplaces
+  "bikroy", "daraz", "saltside"
 ];
 
 export function isFastPathBDEligible(job: Job): boolean {
