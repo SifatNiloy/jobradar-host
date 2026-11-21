@@ -40,8 +40,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# scratch
-scratch/
+# python
+__pycache__/
+*.py[cod]
+*$py.class
 
 # local runtime data & user storage
 /data/*.json
