@@ -21,6 +21,7 @@ import { normalizeDiscoveredJob } from "./normalizer";
 import { deduplicateJobs } from "./deduplicator";
 import { computeJobMatch } from "../ai/scorer";
 import { isJobInTrack, getTrackTargetConfig } from "./track_matcher";
+import { isActualJobPosting } from "./job_verifier";
 
 const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000; // 60 days max
 
@@ -286,7 +287,11 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   for (const job of normalized) {
     const fullText = `${job.title} ${job.company} ${job.description}`.toLowerCase();
 
-    // 0. Reject non-job titles, Cloudflare screens, or directory collection pages
+    // 0. Reject non-job titles, articles, guides, software downloads, Cloudflare screens, or directory collection pages
+    if (!isActualJobPosting(job).isValid) {
+      continue;
+    }
+
     const titleLower = job.title.toLowerCase();
     const JUNK_TITLES = [
       "one moment", "just a moment", "oauth", "tutorial", "quick start",

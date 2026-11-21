@@ -17,6 +17,7 @@ export interface JobAIAssessment {
 }
 
 export interface JobSuitabilityResult {
+  isJobVacancy?: boolean;
   isBDEligible: boolean;
   isSeniorityAppropriate: boolean;
   detectedYearsRequired: number | null;
@@ -412,7 +413,21 @@ export async function verifyJobSuitabilityWithAI(job: {
 
   const prompt = `You are an expert technical recruiter assessing job postings for a Junior Software / AI / Data Engineer based in Dhaka, Bangladesh with ~2 years of experience.
 
-The candidate has TWO STRICT MANDATORY CRITERIA:
+The candidate has THREE STRICT MANDATORY CRITERIA:
+
+0. REAL JOB VACANCY CHECK (ABSOLUTE PREREQUISITE):
+   - You MUST first verify: Is this text an ACTUAL, ACTIVE JOB VACANCY where an employer is seeking to hire an employee or contractor for a specific position?
+   - STRICTLY REJECT:
+     a) Educational articles, blog posts, tutorials, guides, conceptual walkthroughs, or listicles (e.g. 'What is Backend Development - 5 Key Examples', 'How to use Next.js', 'Top 10 React Libraries', 'Guide to Database Design').
+     b) Software, tool, or driver download pages, installation portals, product announcements, or release notes (e.g. 'Software Download', 'Download Windows 11', 'Release Notes', 'Changelog').
+     c) Product marketing, sales landing pages, API documentation, or tech company showcase overviews.
+     d) Aggregator directories, candidate profiles, resume books, or freelance agency listings.
+   - If this is an article, guide, tutorial, product page, or software download, YOU MUST SET:
+     "isJobVacancy": false,
+     "isBDEligible": false,
+     "isSeniorityAppropriate": false,
+     "passed": false,
+     "reason": "Rejected: Content is an informational article/guide/download page, not an actual job vacancy."
 
 1. BANGLADESH ELIGIBILITY (GEO CHECK):
    - Candidate lives in Dhaka, Bangladesh without foreign work visas.
@@ -426,7 +441,7 @@ The candidate has TWO STRICT MANDATORY CRITERIA:
    - If the job explicitly requires MORE THAN 4 YEARS of experience (e.g. 5+ years, 6+ years, 7+ years, 8+ years, 10+ years), or is strictly a Senior / Lead / Principal / Staff level role: IT MUST BE REJECTED.
    - Only junior, entry-level, associate, or mid-level roles requiring 0 to 4 years of experience are acceptable.
 
-Analyze this job posting:
+Analyze this post:
 Job Title: ${job.title}
 Company: ${job.company}
 Location: ${job.location || "Remote"}
@@ -435,12 +450,13 @@ ${(job.description || "").slice(0, 5000)}
 
 Respond in valid JSON only matching this schema:
 {
+  "isJobVacancy": boolean,
   "isBDEligible": boolean,
   "isSeniorityAppropriate": boolean,
   "detectedYearsRequired": number | null,
   "passed": boolean,
   "confidence": "HIGH" | "MEDIUM" | "LOW",
-  "reason": "1-2 sentence concise explanation of why it passed or failed (mentioning geo and years of exp if relevant)"
+  "reason": "1-2 sentence concise explanation of why it passed or failed (mentioning whether it is a real job vacancy, geo eligibility, and seniority)"
 }`;
 
   try {
@@ -454,6 +470,7 @@ Respond in valid JSON only matching this schema:
 
     if (!raw) {
       return {
+        isJobVacancy: false,
         isBDEligible: false,
         isSeniorityAppropriate: false,
         detectedYearsRequired: null,
@@ -466,11 +483,18 @@ Respond in valid JSON only matching this schema:
     const clean = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
     const parsed = JSON.parse(clean);
 
+    const isJobVacancy = Boolean(parsed.isJobVacancy ?? true);
     const isBDEligible = Boolean(parsed.isBDEligible);
     const isSeniorityAppropriate = Boolean(parsed.isSeniorityAppropriate);
-    const passed = Boolean(parsed.passed ?? (isBDEligible && isSeniorityAppropriate));
+    const passed = Boolean(
+      (parsed.passed ?? (isJobVacancy && isBDEligible && isSeniorityAppropriate)) &&
+      isJobVacancy &&
+      isBDEligible &&
+      isSeniorityAppropriate
+    );
 
     return {
+      isJobVacancy,
       isBDEligible,
       isSeniorityAppropriate,
       detectedYearsRequired: typeof parsed.detectedYearsRequired === "number" ? parsed.detectedYearsRequired : null,

@@ -783,6 +783,29 @@ def is_homepage_or_directory_url(url: str) -> bool:
 
     return False
 
+# Non-job URL and title patterns (reject articles, guides, downloads, docs, pricing)
+NON_JOB_URL_PATTERN = re.compile(
+    r'(?:^|/|\.)(?:guides?|blogs?|articles?|news|press-releases?|downloads?|software-download|docs?|documentation|tutorials?|learn|resources?|features?|pricing|products?|case-stud(?:y|ies)|webinars?|events?|templates?|community|help|support|faq|knowledge-base)(?:/|$|\?|#)',
+    re.IGNORECASE
+)
+
+NON_JOB_TITLE_PATTERNS = [
+    re.compile(r'^(?:what is|what are|how to|how do|why you|why we|top \d+|\d+ (?:best|key|top|ways|tips|reasons|examples|tools|steps|rules)|guide to|a guide to|complete guide|ultimate guide|tutorial|introduction to|intro to|understanding|explained|overview of|difference between|vs\.? |comparison:)', re.IGNORECASE),
+    re.compile(r'\b\d+\s+(?:key examples|best practices|tips and tricks|examples|tools|reasons|steps|ways|rules)\b', re.IGNORECASE),
+    re.compile(r'\b(?:software download|free download|download (?:center|page|now|free)|release notes|changelog|installation guide|quick start guide|cheat sheet|getting started)\b', re.IGNORECASE),
+    re.compile(r'^(?:software download|download|downloads|home|homepage|index|documentation|docs|careers|jobs|welcome|about us|contact us|products?|pricing|features?)$', re.IGNORECASE)
+]
+
+VALID_JOB_ROLE_NOUN_PATTERN = re.compile(
+    r'\b(engineer|engineering|developer|development|architect|programmer|coder|sde|swe|specialist|analyst|scientist|administrator|admin|consultant|technician|officer|executive|intern|internship|trainee|lead|director|manager)\b',
+    re.IGNORECASE
+)
+
+HIRING_SIGNALS_PATTERN = re.compile(
+    r'\b(job description|responsibilities|qualifications|requirements|about the role|benefits|apply now|apply for this job|submit application|send cv|we are hiring|we\'re hiring|salary|compensation|experience required|employment type)\b',
+    re.IGNORECASE
+)
+
 def extract_text_from_html(raw_html: str, max_chars: int = 2000) -> str:
     """Strip HTML tags, unescape entities, and return clean readable text."""
     raw_html = html.unescape(raw_html)
@@ -805,6 +828,10 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
     """
     if not url or not url.startswith("http"):
         return {"is_valid": False, "reason": "Invalid URL"}
+
+    # Early rejection of non-job URL paths (guides, blogs, downloads, docs)
+    if NON_JOB_URL_PATTERN.search(url.lower()):
+        return {"is_valid": False, "reason": "Non-job URL path (guide/article/download/docs/pricing)"}
 
     if "facebook.com" in url.lower():
         return {
@@ -835,6 +862,19 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
             # 1. Closed & expired checks
             if is_job_closed_or_expired(html_lower):
                 return {"is_valid": False, "reason": "Job is closed, expired, or deadline has passed"}
+
+            # 1b. Check if page is an educational article or blog post without JobPosting schema
+            if re.search(r'<meta[^>]+property=["\']og:type["\'][^>]+content=["\']article["\']', html_content, re.IGNORECASE):
+                if not re.search(r'["\']@type["\']\s*:\s*["\']JobPosting["\']', html_content, re.IGNORECASE):
+                    return {"is_valid": False, "reason": "Live page is an educational/blog article, not a JobPosting"}
+
+            # 1c. Non-job download or doc text check
+            if "download windows" in html_lower or "download office" in html_lower or "software-download" in html_lower:
+                return {"is_valid": False, "reason": "Page is a software download portal"}
+
+            # 1d. Require genuine hiring intent keywords in page content
+            if not HIRING_SIGNALS_PATTERN.search(html_lower):
+                return {"is_valid": False, "reason": "Live page lacks job hiring/application signals"}
 
             # 2. Clearance / Ineligible check
             if is_restricted_for_bd_candidate(html_lower):
@@ -1364,6 +1404,20 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
 
     # 0. URL Type Filter (Reject non-job URLs)
     url_lower = url.lower().rstrip("/")
+
+    # 0a. Reject non-job URL paths (guides, blogs, articles, downloads, documentation, pricing)
+    if NON_JOB_URL_PATTERN.search(url_lower):
+        return None
+
+    # 0b. Reject non-job title patterns (articles, tutorials, software downloads)
+    clean_title_raw = title.strip()
+    if any(pat.search(clean_title_raw) for pat in NON_JOB_TITLE_PATTERNS):
+        return None
+
+    # 0c. Require recognized job role noun in title
+    if not VALID_JOB_ROLE_NOUN_PATTERN.search(clean_title_raw):
+        return None
+
     BAD_DOMAINS = [
         "clutch.co", "goodfirms.co", "g2.com", "trustpilot.com", "wikipedia.org",
         "youtube.com", "udemy.com", "coursera.org", "medium.com", "dev.to",
@@ -1729,6 +1783,13 @@ def process_candidate_verification(job: Dict[str, Any]) -> Optional[Dict[str, An
     if live_text and len(live_text) > 60:
         job["description"] = live_text[:1500]
 
+    # Final sanity check: verified job title must NOT be an article, guide, or software download
+    final_title = job.get("title", "")
+    if any(pat.search(final_title) for pat in NON_JOB_TITLE_PATTERNS):
+        return None
+    if not VALID_JOB_ROLE_NOUN_PATTERN.search(final_title):
+        return None
+
     return job
 
 def query_search_engine(q: str, max_results: int = 15) -> List[Dict[str, str]]:
@@ -1756,6 +1817,15 @@ def query_search_engine(q: str, max_results: int = 15) -> List[Dict[str, str]]:
     return []
 
 def is_job_in_track_py(title: str, description: str, skills: List[str], url: str, track: str) -> bool:
+    # Reject non-job URLs, articles, guides, and software downloads across all tracks
+    if url and NON_JOB_URL_PATTERN.search(url.lower()):
+        return False
+    clean_t = (title or "").strip()
+    if clean_t and any(pat.search(clean_t) for pat in NON_JOB_TITLE_PATTERNS):
+        return False
+    if clean_t and not VALID_JOB_ROLE_NOUN_PATTERN.search(clean_t):
+        return False
+
     t = (track or "all").lower().strip()
     if t in ["all", "all_tech"]:
         return True

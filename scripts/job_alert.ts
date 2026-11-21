@@ -34,6 +34,7 @@ import { runJobDiscovery } from "../src/services/jobs/fetcher";
 import { getStoredProfile } from "../src/lib/storage";
 import { Job, RoleCategory } from "@/types/job";
 import { verifyJobSuitabilityWithAI } from "../src/services/ai/gemini";
+import { isActualJobPosting } from "../src/services/jobs/job_verifier";
 
 // ─── CONFIGURATION & ENVIRONMENT ─────────────────────────────────────────────
 
@@ -178,8 +179,8 @@ function saveNotifiedHashes(newEntries: NotifiedEntry[]) {
 
 // ─── FILTERS: GEO, SENIORITY, ROLE ───────────────────────────────────────────
 
-// Recognized Bangladesh tech companies, 112+ MNCs, Telcos, Banks, and Conglomerates
-const BD_LOCAL_COMPANIES = [
+// 1. Domestic Bangladesh Tech Companies, Telcos, Banks, Fintechs & Conglomerates (inherently BD)
+export const BD_DOMESTIC_COMPANIES = [
   // 1. Tech, Software & Startups
   "brain station 23", "bjit", "bkash", "brac bank", "cefalo", "kaz software", "tigerit",
   "enosis", "pathao", "chaldal", "shopup", "therapies", "therap bd", "selise", "augmedix",
@@ -248,8 +249,11 @@ const BD_LOCAL_COMPANIES = [
   "summit group", "summit power", "concord group", "shanta holdings", "dbl group",
   "ha-meem", "envoy group", "apex", "apex footwear", "confidence group", "olympic industries",
   "united group", "united hospital", "labaid", "labaid group", "bsrm", "ksrm", "gph ispat",
-  "crown cement", "premier cement", "seven rings cement",
+  "crown cement", "premier cement", "seven rings cement"
+];
 
+// 2. Global Multinational Companies (MNCs)
+export const BD_GLOBAL_MNCS = [
   // 10. FMCG & Consumer Goods MNCs
   "unilever", "unilever bangladesh", "reckitt", "reckitt benckiser", "rb bangladesh",
   "procter & gamble", "p&g", "marico", "marico bangladesh", "hemas", "hemas consumer",
@@ -315,24 +319,48 @@ const BD_LOCAL_COMPANIES = [
   "bikroy", "daraz", "saltside"
 ];
 
+export const BD_LOCAL_COMPANIES = [...BD_DOMESTIC_COMPANIES, ...BD_GLOBAL_MNCS];
+
 export function isFastPathBDEligible(job: Job): boolean {
+  // Gate 0: MUST be a verified real job vacancy (reject articles, guides, software downloads)
+  if (!isActualJobPosting(job).isValid) {
+    return false;
+  }
+
   const loc = (job.location || "").toLowerCase();
   const country = (job.country || "").toLowerCase();
   const company = (job.company || "").toLowerCase();
 
-  if (
+  const isBDLocation =
     loc.includes("bangladesh") ||
     loc.includes("dhaka") ||
     loc.includes("chattogram") ||
     loc.includes("chittagong") ||
     loc.includes("sylhet") ||
     loc.includes("rajshahi") ||
-    country.includes("bangladesh")
+    country.includes("bangladesh");
+
+  // 1. Explicit Bangladesh geographic location
+  if (isBDLocation) {
+    return true;
+  }
+
+  // 2. Domestic Bangladesh entities (inherently operating in BD)
+  if (BD_DOMESTIC_COMPANIES.some((c) => company.includes(c))) {
+    return true;
+  }
+
+  // 3. Global Multinationals: ONLY approved if company explicitly mentions "bangladesh" or "bd"
+  // (e.g. "Microsoft Bangladesh", "Unilever Bangladesh", "BAT Bangladesh", "Samsung R&D Institute Bangladesh")
+  // Raw global brand names like "microsoft" or "oracle" with "Remote" location must NOT fast-path!
+  if (
+    BD_GLOBAL_MNCS.some((c) => company.includes(c)) &&
+    (company.includes("bangladesh") || company.includes("bd") || company.includes("dhaka"))
   ) {
     return true;
   }
 
-  return BD_LOCAL_COMPANIES.some((c) => company.includes(c));
+  return false;
 }
 
 // 1. GEO-ELIGIBILITY: "Remote does not mean Worldwide"
@@ -819,6 +847,13 @@ export async function runJobAlertScan() {
           continue;
         }
 
+        // Filter 0.5: Real Job Vacancy Verification (Reject articles, blogs, guides, software downloads, marketing)
+        const jobCheck = isActualJobPosting(job);
+        if (!jobCheck.isValid) {
+          console.log(`   🚫 [Non-Job Rejected] "${job.title}" at ${job.company} (${job.sourceUrl}) -> ${jobCheck.reason}`);
+          continue;
+        }
+
         // Filter 1: Govt / Teaching / Non-tech exclusions
         if (isUnwantedRole(job)) continue;
 
@@ -936,7 +971,7 @@ export async function runJobAlertScan() {
       description: fullDesc,
     });
 
-    if (!aiVerdict.passed || !aiVerdict.isBDEligible || !aiVerdict.isSeniorityAppropriate) {
+    if (!aiVerdict.passed || aiVerdict.isJobVacancy === false || !aiVerdict.isBDEligible || !aiVerdict.isSeniorityAppropriate) {
       console.log(`   🚫 [Gemini AI Rejection] "${job.title}" at ${job.company} -> ${aiVerdict.reason}`);
       continue;
     }
