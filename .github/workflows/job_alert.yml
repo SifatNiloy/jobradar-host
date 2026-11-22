@@ -2,8 +2,9 @@ name: JobRadar Telegram Alert
 
 on:
   schedule:
-    # Run every 6 hours (0:00, 6:00, 12:00, 18:00 UTC)
-    - cron: '0 */6 * * *'
+    # Run every 6 hours at minute 15 (00:15, 06:15, 12:15, 18:15 UTC -> 06:15 AM, 12:15 PM, 06:15 PM, 12:15 AM BST)
+    # Using minute 15 avoids GitHub's massive minute-0 top-of-the-hour queue delays
+    - cron: '15 */6 * * *'
   workflow_dispatch: # Manual trigger button in GitHub UI
 
 permissions:
