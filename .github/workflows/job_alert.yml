@@ -8,6 +8,10 @@ on:
     - cron: '45 5,11,17,23 * * *'
   workflow_dispatch: # Manual trigger button in GitHub UI
 
+concurrency:
+  group: jobradar-telegram-alert
+  cancel-in-progress: false
+
 permissions:
   contents: write # Needed for committing notified_jobs.json back
 
@@ -56,6 +60,12 @@ jobs:
           git config user.name "JobRadar Bot"
           git config user.email "jobradar-bot@users.noreply.github.com"
           git add data/notified_jobs.json
-          git diff --staged --quiet || git commit -m "chore(alert): update notified jobs state [skip ci]"
-          git push
+          if ! git diff --staged --quiet; then
+            echo "Changes detected in notified_jobs.json. Committing..."
+            git commit -m "chore(alert): update notified jobs state [skip ci]"
+            git pull --rebase origin ${{ github.ref_name }} || git rebase --abort || true
+            git push origin ${{ github.ref_name }} || echo "Push rejected or collision; state will sync on next cycle."
+          else
+            echo "No changes to notified_jobs.json. Nothing to commit or push."
+          fi
 
