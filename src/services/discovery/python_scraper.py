@@ -784,13 +784,49 @@ def is_homepage_or_directory_url(url: str) -> bool:
     return False
 
 # Non-job URL and title patterns (reject articles, guides, downloads, docs, pricing)
+BAD_DOMAINS = [
+    # Course platforms, bootcamps & online education
+    "udacity.com", "coursera.org", "edx.org", "codecademy.com", "simplilearn.com",
+    "springboard.com", "datacamp.com", "pluralsight.com", "khanacademy.org",
+    "upgrad.com", "scaler.com", "skillshare.com", "brainstation.io", "freecodecamp.org",
+    "geeksforgeeks.org", "w3schools.com", "tutorialspoint.com", "javatpoint.com",
+    "programiz.com", "guru99.com", "educative.io", "baeldung.com", "udemy.com",
+
+    # Career encyclopedias, guidance, salary guides & resume builders
+    "careerexplorer.com", "zippia.com", "techtarget.com", "investopedia.com",
+    "targetjobs.co.uk", "theforage.com", "careerfoundry.com", "jobhero.com",
+    "myperfectresume.com", "novoresume.com", "resumegenius.com", "zety.com",
+    "careerkarma.com", "courseroot.com",
+
+    # Articles, blogging, media, wikis & discussions
+    "medium.com", "dev.to", "substack.com", "wikipedia.org", "quora.com",
+    "reddit.com", "youtube.com", "vimeo.com", "clutch.co", "goodfirms.co",
+    "g2.com", "trustpilot.com", "capterra.com", "softwareadvice.com",
+    "builtin.com/articles", "builtin.com/learn",
+
+    # Interview practice & coding contest platforms
+    "interviewbit.com", "leetcode.com", "hackerrank.com", "roadmap.sh",
+    "topcoder.com", "codewars.com", "kaggle.com/learn", "kaggle.com/discussions",
+
+    # Social / auth noise
+    "facebook.com/login", "facebook.com/signup", "facebook.com/watch",
+    "facebook.com/messages", "facebook.com/ads", "facebook.com/people", "facebook.com/profile",
+    "react.dev", "reactjs.org", "stackoverflow.com", "developer.mozilla.org",
+    "npmjs.com", "github.com", "gitlab.com"
+]
+
 NON_JOB_URL_PATTERN = re.compile(
-    r'(?:^|/|\.)(?:guides?|blogs?|articles?|news|press-releases?|downloads?|software-download|docs?|documentation|tutorials?|learn|resources?|features?|pricing|products?|case-stud(?:y|ies)|webinars?|events?|templates?|community|help|support|faq|knowledge-base)(?:/|$|\?|#)',
+    r'(?:^|/|\.)(?:guides?|blogs?|articles?|news|press-releases?|downloads?|software-download|docs?|documentation|tutorials?|learn|resources?|features?|pricing|products?|case-stud(?:y|ies)|webinars?|events?|templates?|community|help|support|faq|knowledge-base|topics?|courses?|bootcamps?|degrees?|programs?|nanodegrees?|syllabus|curriculum|career-advice|career-paths?|career-profiles?|career-guide|careers-guide|what-is|what-does|how-to|salary|salaries|salary-guide|insights?|whitepapers?|ebooks?|podcasts?|handbook|handbooks)(?:/|$|\?|#)',
     re.IGNORECASE
 )
 
 NON_JOB_TITLE_PATTERNS = [
-    re.compile(r'^(?:what is|what are|how to|how do|why you|why we|top \d+|\d+ (?:best|key|top|ways|tips|reasons|examples|tools|steps|rules)|guide to|a guide to|complete guide|ultimate guide|tutorial|introduction to|intro to|understanding|explained|overview of|difference between|vs\.? |comparison:)', re.IGNORECASE),
+    re.compile(r'^(?:what does|what do|what is|what are|what will|how to|how do|how does|how can|why do|why does|why is|why are|why you|why we|why become|why choose|can you become|should (?:i|you) become|is .* a good (?:career|choice|job)|which is better|top \d+|\d+ (?:best|key|top|ways|tips|reasons|examples|tools|steps|rules)|guide to|a guide to|complete guide|ultimate guide|tutorial|introduction to|intro to|understanding|explained|overview of|difference between|vs\.? |comparison:)', re.IGNORECASE),
+    re.compile(r'\?\s*(?:[-|–—].*)?$', re.IGNORECASE),
+    re.compile(r'\b(?:guide|handbook|roadmap|cheat sheet|crash course|syllabus|curriculum)\b', re.IGNORECASE),
+    re.compile(r'\b(?:what they do and how to become one|what they do|how to become one|how to get hired as|how to land a job as|day in the life of|is .* a good career|should (?:i|you) become)\b', re.IGNORECASE),
+    re.compile(r'\b(?:career overview|career profile|career path|job outlook|job profile|career advice|career guide|career exploration|career tips)\b', re.IGNORECASE),
+    re.compile(r'\b(?:interview questions|interview prep|salary guide|average salary|how much does a .* make|job description template|sample job description)\b', re.IGNORECASE),
     re.compile(r'\b\d+\s+(?:key examples|best practices|tips and tricks|examples|tools|reasons|steps|ways|rules)\b', re.IGNORECASE),
     re.compile(r'\b(?:software download|free download|download (?:center|page|now|free)|release notes|changelog|installation guide|quick start guide|cheat sheet|getting started)\b', re.IGNORECASE),
     re.compile(r'^(?:software download|download|downloads|home|homepage|index|documentation|docs|careers|jobs|welcome|about us|contact us|products?|pricing|features?)$', re.IGNORECASE)
@@ -828,6 +864,10 @@ def verify_live_job_page(url: str, target_country: str = "Bangladesh") -> dict:
     """
     if not url or not url.startswith("http"):
         return {"is_valid": False, "reason": "Invalid URL"}
+
+    # Early rejection of known non-job educational, blog, career encyclopedia or forum domains
+    if any(b in url.lower() for b in BAD_DOMAINS):
+        return {"is_valid": False, "reason": "Non-job educational/career encyclopedia platform"}
 
     # Early rejection of non-job URL paths (guides, blogs, downloads, docs)
     if NON_JOB_URL_PATTERN.search(url.lower()):
@@ -1418,16 +1458,6 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
     if not VALID_JOB_ROLE_NOUN_PATTERN.search(clean_title_raw):
         return None
 
-    BAD_DOMAINS = [
-        "clutch.co", "goodfirms.co", "g2.com", "trustpilot.com", "wikipedia.org",
-        "youtube.com", "udemy.com", "coursera.org", "medium.com", "dev.to",
-        "quora.com", "reddit.com", "facebook.com/login", "facebook.com/signup",
-        "facebook.com/watch", "facebook.com/messages", "facebook.com/ads",
-        "facebook.com/people", "facebook.com/profile",
-        "react.dev", "reactjs.org", "w3schools.com", "geeksforgeeks.org",
-        "freecodecamp.org", "stackoverflow.com", "developer.mozilla.org",
-        "tutorialspoint.com", "javatpoint.com", "npmjs.com", "github.com", "gitlab.com"
-    ]
     if any(b in url_lower for b in BAD_DOMAINS):
         return None
 
@@ -1566,10 +1596,13 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
 
     BD_DOMAINS = ["careerjet.com.bd", "bdjobs.com", "bdtechjobs.com", "chakri.com", ".bd/"]
     is_bd = (
-        "bangladesh" in full_lower or
-        any(city in full_lower for city in BD_CITIES) or
-        any(src in full_lower for src in BD_DOMAINS) or
-        any(comp in full_lower for comp in BD_COMPANIES_SORTED)
+        any(src in url_lower for src in BD_DOMAINS) or
+        any(comp in full_lower for comp in BD_COMPANIES_SORTED) or
+        (
+            not any(bad in url_lower for bad in BAD_DOMAINS) and
+            ("bangladesh" in full_lower or any(city in full_lower for city in BD_CITIES)) and
+            ("dhaka" in full_lower or "bangladesh" in parsed_location.lower())
+        )
     )
 
     is_german = (

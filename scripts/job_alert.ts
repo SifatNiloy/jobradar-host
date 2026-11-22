@@ -330,6 +330,7 @@ export function isFastPathBDEligible(job: Job): boolean {
   const loc = (job.location || "").toLowerCase();
   const country = (job.country || "").toLowerCase();
   const company = (job.company || "").toLowerCase();
+  const url = (job.sourceUrl || "").toLowerCase();
 
   const isBDLocation =
     loc.includes("bangladesh") ||
@@ -340,8 +341,16 @@ export function isFastPathBDEligible(job: Job): boolean {
     loc.includes("rajshahi") ||
     country.includes("bangladesh");
 
-  // 1. Explicit Bangladesh geographic location
-  if (isBDLocation) {
+  const isBDDomain =
+    url.includes("bdjobs.com") ||
+    url.includes("careerjet.com.bd") ||
+    url.includes("bdtechjobs.com") ||
+    url.includes(".com.bd") ||
+    url.includes(".org.bd") ||
+    url.includes(".gov.bd");
+
+  // 1. Recognized Bangladesh official job boards with Bangladesh location
+  if (isBDDomain && isBDLocation) {
     return true;
   }
 
@@ -969,6 +978,7 @@ export async function runJobAlertScan() {
       company: job.company,
       location: job.location,
       description: fullDesc,
+      sourceUrl: job.sourceUrl,
     });
 
     if (!aiVerdict.passed || aiVerdict.isJobVacancy === false || !aiVerdict.isBDEligible || !aiVerdict.isSeniorityAppropriate) {

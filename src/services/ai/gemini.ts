@@ -1,3 +1,5 @@
+import { isActualJobPosting } from "../jobs/job_verifier";
+
 export interface GeminiGenerateOptions {
   prompt: string;
   systemPrompt?: string;
@@ -390,6 +392,7 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
 /**
  * Evaluates whether a job posting is suitable for a Junior Software / AI / Data Engineer (2 yrs exp)
  * living in Dhaka, Bangladesh:
+ * 0. Real Job Vacancy check: Deterministically and via AI rejects articles, guides, software downloads.
  * 1. Location / Geo check: Bangladesh local or genuine 100% worldwide remote.
  * 2. Seniority / Experience check: Max 4 years experience limit (rejects Senior, Lead, 5+ yrs exp).
  */
@@ -398,16 +401,37 @@ export async function verifyJobSuitabilityWithAI(job: {
   company: string;
   location?: string;
   description: string;
+  sourceUrl?: string;
 }): Promise<JobSuitabilityResult> {
+  // 0. Deterministic pre-filter: reject educational guides, questions, downloads immediately
+  const check = isActualJobPosting({
+    title: job.title,
+    company: job.company,
+    sourceUrl: job.sourceUrl,
+    description: job.description
+  });
+  if (!check.isValid) {
+    return {
+      isJobVacancy: false,
+      isBDEligible: false,
+      isSeniorityAppropriate: false,
+      detectedYearsRequired: null,
+      passed: false,
+      confidence: "HIGH",
+      reason: `Pre-check rejected non-job content: ${check.reason}`
+    };
+  }
+
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     return {
-      isBDEligible: true,
-      isSeniorityAppropriate: true,
+      isJobVacancy: false,
+      isBDEligible: false,
+      isSeniorityAppropriate: false,
       detectedYearsRequired: null,
-      passed: true,
+      passed: false,
       confidence: "LOW",
-      reason: "Gemini API key not configured; allowed by fallback"
+      reason: "Gemini API key not configured; rejected for safety (fail-closed)"
     };
   }
 
@@ -418,7 +442,14 @@ The candidate has THREE STRICT MANDATORY CRITERIA:
 0. REAL JOB VACANCY CHECK (ABSOLUTE PREREQUISITE):
    - You MUST first verify: Is this text an ACTUAL, ACTIVE JOB VACANCY where an employer is seeking to hire an employee or contractor for a specific position?
    - STRICTLY REJECT:
-     a) Educational articles, blog posts, tutorials, guides, conceptual walkthroughs, or listicles (e.g. 'What is Backend Development - 5 Key Examples', 'How to use Next.js', 'Top 10 React Libraries', 'Guide to Database Design').
+     a) Educational articles, career guides, career profiles, career overviews, or tutorials:
+        - Examples of NON-JOBS to reject:
+          * "AI Engineer Guide: What They Do and How to Become One" (Udacity)
+          * "What does a data engineer do? - CareerExplorer" (CareerExplorer)
+          * "What is Backend Development - 5 Key Examples" (Netlify)
+          * "How to Become an AI Engineer in 2026"
+          * "Data Scientist vs Data Engineer: Differences Explained"
+        - These are educational/informational articles explaining what a profession does or how to learn it, NOT an employer hiring for an open vacancy!
      b) Software, tool, or driver download pages, installation portals, product announcements, or release notes (e.g. 'Software Download', 'Download Windows 11', 'Release Notes', 'Changelog').
      c) Product marketing, sales landing pages, API documentation, or tech company showcase overviews.
      d) Aggregator directories, candidate profiles, resume books, or freelance agency listings.
