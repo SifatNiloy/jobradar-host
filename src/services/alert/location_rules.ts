@@ -2,7 +2,7 @@ import { normalizeForRules, RuleHit } from "./eligibility_rules";
 
 /**
  * The candidate cannot work outside Dhaka city, so a Bangladesh job is kept only when it can be
- * done from Dhaka or from home.
+ * done from Dhaka or from home. "Anywhere in Bangladesh" is kept: the placement may be in Dhaka.
  */
 
 // Dhaka city neighbourhoods as Bdjobs, LinkedIn and employers write them. Savar, Ashulia, Tongi,
@@ -45,21 +45,20 @@ const NO_PLACE = /\b(?:bangladesh|bd|dhaka division|on[- ]?site|hybrid|full[- ]?
 const ANYWHERE = /any ?where|all over|across (?:the )?country|nation ?wide|countrywide|সারাদেশ|সারা দেশ/;
 const REMOTE_WORDING = /\bremote\b|work(?:ing)? from home|home[- ]?based/;
 
+const REQUIREMENT =
+  "\\b(?:willing(?:ness)?|ready|able|eager|must|should|needs?|needed|required?|have to|expected|comfortable)\\b";
+// Places that always mean leaving Dhaka
+const AWAY = "(?:outside (?:of )?dhaka|different (?:districts|parts|locations)|district level)";
+// Travel to any of these leaves Dhaka too; a posting "anywhere" may still be in Dhaka, so it is not listed above
 const TRAVEL_SCOPE =
-  "(?:outside (?:of )?dhaka|any ?where|all over|across (?:the )?(?:country|bangladesh)|" +
-  "throughout (?:the )?(?:country|bangladesh)|any (?:part|district|location|place|branch)|" +
-  "different (?:districts|parts|locations)|district level)";
+  `(?:${AWAY}|any ?where|all over|across (?:the )?(?:country|bangladesh)|throughout (?:the )?(?:country|bangladesh))`;
 
-// Explicit requirements to be based, posted or travelling outside Dhaka
+// Explicit requirements to be based or travelling outside Dhaka
 const REQUIRES_OUTSIDE = [
-  new RegExp(
-    "\\b(?:willing(?:ness)?|ready|able|eager|must|should|needs?|needed|required?|have to|expected|comfortable)\\b" +
-      "[^.;]{0,60}?\\b(?:work|travel|relocat|post|serve|stay|move|visit)\\w*\\b[^.;]{0,60}?\\b" + TRAVEL_SCOPE
-  ),
-  new RegExp("\\b(?:travel|visit|work|post)\\w*\\b[^.;]{0,40}?\\boutside (?:of )?dhaka"),
-  /\bpost(?:ed|ing)\b[^.;]{0,30}?\bany ?where\b/,
-  /\b(?:job|work(?:ing)?|duty) (?:location|station|place)\s*(?:is|will be|[:\-])\s*(?:outside (?:of )?dhaka|any ?where)/,
-  /(?:যেকোন|যে কোন|যেকোনো|যে কোনো)\s*(?:স্থান|জায়গা|জেলা|শাখা)/,
+  new RegExp(`${REQUIREMENT}[^.;]{0,60}?\\b(?:travel|visit)\\w*\\b[^.;]{0,60}?\\b${TRAVEL_SCOPE}`),
+  new RegExp(`${REQUIREMENT}[^.;]{0,60}?\\b(?:work|relocat|post|serve|stay|move)\\w*\\b[^.;]{0,60}?\\b${AWAY}`),
+  /\b(?:travel|visit|work|post)\w*\b[^.;]{0,40}?\boutside (?:of )?dhaka/,
+  /\b(?:job|work(?:ing)?|duty) (?:location|station|place)\s*(?:is|will be|[:\-])\s*outside (?:of )?dhaka/,
   /ঢাকার বাইরে[^।.;]{0,40}(?:কাজ|থাকতে|যেতে)/,
 ];
 
@@ -67,14 +66,17 @@ const LOCATION_LINE = /\b(?:job location|work(?:ing)? (?:location|station|place)
 
 /** The first part of a location field that cannot be reached while living in Dhaka, if any. */
 export function findOutsideDhakaPlace(location: string): string | null {
-  const parts = normalizeForRules(location)
+  const normalized = normalizeForRules(location);
+  if (ANYWHERE.test(normalized)) return null;
+
+  const parts = normalized
     .replace(/[()[\]]/g, ",")
     .split(/[,;|/&]| - | and /)
     .map((p) => p.replace(NO_PLACE, " ").replace(/\d+/g, " ").replace(/\s+/g, " ").trim())
     .filter((p) => p.length > 1);
 
   for (const part of parts) {
-    if (ANYWHERE.test(part) || OUTSIDE_PLACE.test(part)) return part;
+    if (OUTSIDE_PLACE.test(part)) return part;
     if (!DHAKA_AREA.test(part) && !REMOTE_WORDING.test(part)) return part; // An area we do not know as Dhaka
   }
   return null;

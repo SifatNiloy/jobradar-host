@@ -55,7 +55,7 @@ ${describeCandidateForPrompt()}
 CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is; only these six checks matter.
 1. isJobVacancy: an employer is hiring for a real position (not an article, course, guide, listing page, or ad for a product).
 2. geoEligible: someone who lives in Dhaka city and CANNOT work outside it can get this job.
-   For jobs in Bangladesh: TRUE if the work is in Dhaka city or from home. Also TRUE when the location is "Not stated" and the description names no work place: never fail a job just because its location is missing. FALSE if the job must be based, posted or regularly travelled for outside Dhaka city (Gazipur, Narayanganj, Savar and Tongi count as outside), or posting may be "anywhere in Bangladesh".
+   For jobs in Bangladesh: TRUE if the work is in Dhaka city or from home. Also TRUE for "Anywhere in Bangladesh" / nationwide postings (the placement may be in Dhaka), and when the location is "Not stated" and the description names no work place: never fail a job just because its location is missing. FALSE if the job must be based, posted or regularly travelled for outside Dhaka city (Gazipur, Narayanganj, Savar and Tongi count as outside).
    For jobs outside Bangladesh, TRUE only when at least one of these holds:
    (a) the location names no specific country or city ("Remote", "Worldwide", "Anywhere", "Global") and the posting sets no country restriction;
    (b) the posting says it hires from anywhere / worldwide / in Asia or Bangladesh, or takes international contractors from any country;
