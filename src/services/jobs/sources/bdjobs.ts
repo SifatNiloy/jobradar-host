@@ -17,6 +17,7 @@ interface BDJobsApiItem {
   location?: string;
   jobDescription?: string;
   jobContext?: string;
+  eduRec?: string;
   experience?: string;
   JobType?: string;
   WorkPlace?: string;
@@ -132,6 +133,103 @@ const TRACK_KEYWORDS: Record<string, string[]> = {
   ]
 };
 
+const BDJOBS_SEARCH_ENDPOINT = "https://gateway.bdjobs.com/recruitment-account-test/api/JobSearch/GetJobSearch";
+
+function cleanBdjobsHtml(raw: string): string {
+  return raw
+    .replace(/<\/(?:li|p)>/gi, "; ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/`/g, "'")
+    .replace(/\s*;\s*(?:;\s*)+/g, "; ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function queryBdjobsSearch(params: Record<string, string | number>): Promise<{ items: BDJobsApiItem[]; total: number }> {
+  const qs = new URLSearchParams({ isPro: "1", ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) });
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`${BDJOBS_SEARCH_ENDPOINT}?${qs.toString()}`, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+      },
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return { items: [], total: 0 };
+    const data = await res.json();
+    const items = Array.isArray(data.data) ? (data.data as BDJobsApiItem[]) : [];
+    const total = Number(data?.common?.total_records_found) || items.length;
+    return { items, total };
+  } catch (err) {
+    console.warn(`[BDJobs Scraper] Query ${qs.toString()} failed:`, err instanceof Error ? err.message : err);
+    return { items: [], total: 0 };
+  }
+}
+
+/**
+ * Converts a Bdjobs API item into a RawDiscoveredJob. The description carries the
+ * education requirements, experience and deadline so downstream eligibility checks
+ * (CGPA cut-offs, degree restrictions, seniority) can see them.
+ */
+function mapBdjobsItem(item: BDJobsApiItem): RawDiscoveredJob | null {
+  if (!item.Jobid || !item.jobTitle || !item.companyName) return null;
+
+  const title = item.jobTitle.trim();
+  const company = item.companyName.trim();
+  const expMin = parseExperienceMin(item.experience);
+
+  const eduText = item.eduRec ? cleanBdjobsHtml(item.eduRec) : "";
+  const bodyText = cleanBdjobsHtml([item.jobDescription, item.jobContext].filter(Boolean).join("\n\n"));
+  const deadline = item.deadlineDB ? item.deadlineDB.slice(0, 10) : null;
+
+  const parts: string[] = [];
+  if (bodyText.length > 30 && bodyText !== eduText) parts.push(bodyText);
+  if (eduText) parts.push(`Educational Requirements: ${eduText}`);
+  parts.push(`Experience Requirements: ${item.experience && item.experience !== "NA" ? item.experience : "Not specified (freshers may apply)"}`);
+  parts.push(`Location: ${item.location || "Dhaka"}`);
+  if (deadline) parts.push(`Application Deadline: ${deadline}`);
+  const desc = parts.join("\n");
+
+  // Location & Workplace
+  const isRemote = (item.WorkPlace || "").toLowerCase().includes("remote");
+  const locText = item.location ? `${item.location}, Bangladesh` : "Dhaka, Bangladesh";
+
+  // Salary parsing (BDT)
+  const salaryMin = item.Salary?.MinSalary && item.Salary.MinSalary > 0 ? item.Salary.MinSalary : undefined;
+  const salaryMax = item.Salary?.MaxSalary && item.Salary.MaxSalary > 0 ? item.Salary.MaxSalary : undefined;
+
+  return {
+    title,
+    company,
+    companyLogo: item.logoUrl || null,
+    location: locText,
+    country: "Bangladesh",
+    remoteType: isRemote ? ("remote" as RemoteType) : ("onsite" as RemoteType),
+    employmentType: parseEmploymentType(item.JobType),
+    seniorityLevel: parseSeniority(title, expMin),
+    salaryMin,
+    salaryMax,
+    salaryCurrency: salaryMin || salaryMax ? "BDT" : undefined,
+    salaryPeriod: "monthly",
+    description: desc,
+    experienceMin: expMin,
+    postedAt: item.publishDate ? new Date(item.publishDate).toISOString() : new Date().toISOString(),
+    deadline,
+    sourceName: "Bdjobs",
+    sourceUrl: `https://jobs.bdjobs.com/jobdetails.asp?id=${item.Jobid}`,
+    sourceJobId: `bdjobs-${item.Jobid}`
+  };
+}
+
 export async function fetchBDJobs(options: BDJobsFetchOptions = {}): Promise<RawDiscoveredJob[]> {
   const track = options.track || "all";
   const limit = Math.max(options.limit || 40, 20);
@@ -142,107 +240,25 @@ export async function fetchBDJobs(options: BDJobsFetchOptions = {}): Promise<Raw
 
   // Fetch parallel queries (query top 8 keywords per track for comprehensive discovery)
   const targetKeywords = keywords.slice(0, 8);
-
-  const fetchPromises = targetKeywords.map(async (kw) => {
-    try {
-      const url = `https://gateway.bdjobs.com/recruitment-account-test/api/JobSearch/GetJobSearch?isPro=1&rpp=25&pg=1&keyword=${encodeURIComponent(
-        kw
-      )}`;
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
-
-      const res = await fetch(url, {
-        headers: {
-          Accept: "application/json",
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        },
-        signal: controller.signal
-      });
-      clearTimeout(timeout);
-
-      if (!res.ok) return [];
-      const data = await res.json();
-      return Array.isArray(data.data) ? (data.data as BDJobsApiItem[]) : [];
-    } catch (err) {
-      console.warn(`[BDJobs Scraper] Keyword "${kw}" query failed:`, err);
-      return [];
-    }
-  });
-
-  const queryResults = await Promise.allSettled(fetchPromises);
+  const queryResults = await Promise.allSettled(
+    targetKeywords.map((kw) => queryBdjobsSearch({ rpp: 25, pg: 1, keyword: kw }))
+  );
   const allItems: BDJobsApiItem[] = [];
-
   for (const r of queryResults) {
-    if (r.status === "fulfilled" && Array.isArray(r.value)) {
-      allItems.push(...r.value);
-    }
+    if (r.status === "fulfilled") allItems.push(...r.value.items);
   }
 
   for (const item of allItems) {
-    if (!item.Jobid || !item.jobTitle || !item.companyName) continue;
-    if (seenIds.has(item.Jobid)) continue;
+    if (!item.Jobid || seenIds.has(item.Jobid)) continue;
     seenIds.add(item.Jobid);
 
-    const title = item.jobTitle.trim();
-    const company = item.companyName.trim();
-    const expMin = parseExperienceMin(item.experience);
+    const jobObj = mapBdjobsItem(item);
+    if (!jobObj) continue;
 
     // Filter out jobs explicitly requiring > 4 years experience at source
-    if (expMin !== null && expMin > 4) {
+    if (jobObj.experienceMin !== null && jobObj.experienceMin !== undefined && jobObj.experienceMin > 4) {
       continue;
     }
-
-    // Clean description / requirements
-    const rawDesc = [item.jobDescription, item.jobContext].filter(Boolean).join("\n\n");
-    const cleanDesc = rawDesc
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&nbsp;/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    const desc = cleanDesc.length > 50
-      ? cleanDesc
-      : `Verified tech position at ${company}. Experience requirement: ${item.experience || "Not specified"}. Location: ${item.location || "Dhaka"}. Apply directly on Bdjobs.`;
-
-    // Location & Workplace
-    const isRemote = (item.WorkPlace || "").toLowerCase().includes("remote");
-    const locText = item.location ? `${item.location}, Bangladesh` : "Dhaka, Bangladesh";
-
-    // Salary parsing (BDT)
-    let salaryMin: number | undefined;
-    let salaryMax: number | undefined;
-    if (item.Salary?.MinSalary && item.Salary.MinSalary > 0) {
-      salaryMin = item.Salary.MinSalary;
-    }
-    if (item.Salary?.MaxSalary && item.Salary.MaxSalary > 0) {
-      salaryMax = item.Salary.MaxSalary;
-    }
-
-    const jobObj: RawDiscoveredJob = {
-      title,
-      company,
-      companyLogo: item.logoUrl || null,
-      location: locText,
-      country: "Bangladesh",
-      remoteType: isRemote ? ("remote" as RemoteType) : ("onsite" as RemoteType),
-      employmentType: parseEmploymentType(item.JobType),
-      seniorityLevel: parseSeniority(title, expMin),
-      salaryMin,
-      salaryMax,
-      salaryCurrency: salaryMin || salaryMax ? "BDT" : undefined,
-      salaryPeriod: "monthly",
-      description: desc,
-      experienceMin: expMin,
-      postedAt: item.publishDate ? new Date(item.publishDate).toISOString() : new Date().toISOString(),
-      sourceName: "Bdjobs",
-      sourceUrl: `https://jobs.bdjobs.com/jobdetails.asp?id=${item.Jobid}`,
-      sourceJobId: `bdjobs-${item.Jobid}`
-    };
 
     // Verify track relevance
     if (track !== "all" && !isJobInTrack(jobObj, track)) {
@@ -254,4 +270,87 @@ export async function fetchBDJobs(options: BDJobsFetchOptions = {}): Promise<Raw
   }
 
   return jobs;
+}
+
+export interface BDJobsSweepOptions {
+  /** Bdjobs functional category ids to sweep completely (e.g. 2 = Bank/NBFI, 4 = Education, 8 = IT & Telecom). */
+  categories?: number[];
+  /** Free-text keyword searches across all categories. */
+  keywords?: string[];
+  /** Keep only jobs published within this many days. */
+  sinceDays?: number;
+  /** Safety cap on pages fetched per category (100 jobs per page). */
+  maxPagesPerCategory?: number;
+}
+
+export interface BDJobsSweepResult {
+  job: RawDiscoveredJob;
+  /** Bdjobs functional category the job was found under (null for keyword hits). */
+  categoryId: number | null;
+}
+
+/**
+ * Exhaustive sweep of whole Bdjobs categories plus keyword searches.
+ * Unlike fetchBDJobs this applies no track filter: every recent job is returned so the
+ * caller can classify it against the candidate's own interests.
+ */
+export async function fetchBDJobsSweep(options: BDJobsSweepOptions = {}): Promise<BDJobsSweepResult[]> {
+  const categories = options.categories || [];
+  const keywords = options.keywords || [];
+  const sinceMs = Date.now() - (options.sinceDays ?? 14) * 24 * 60 * 60 * 1000;
+  const maxPages = Math.max(1, options.maxPagesPerCategory ?? 5);
+  const RPP = 100;
+
+  const collected: Array<{ item: BDJobsApiItem; categoryId: number | null }> = [];
+
+  // 1. Category sweeps (first page tells us how many pages exist)
+  await Promise.allSettled(
+    categories.map(async (cat) => {
+      const first = await queryBdjobsSearch({ rpp: RPP, pg: 1, category: cat });
+      collected.push(...first.items.map((item) => ({ item, categoryId: cat })));
+      const pages = Math.min(maxPages, Math.ceil(first.total / RPP));
+      for (let pg = 2; pg <= pages; pg++) {
+        const next = await queryBdjobsSearch({ rpp: RPP, pg, category: cat });
+        if (next.items.length === 0) break;
+        collected.push(...next.items.map((item) => ({ item, categoryId: cat })));
+      }
+    })
+  );
+
+  // 2. Keyword searches (cross-category)
+  for (let i = 0; i < keywords.length; i += 6) {
+    const chunk = keywords.slice(i, i + 6);
+    const settled = await Promise.allSettled(chunk.map((kw) => queryBdjobsSearch({ rpp: RPP, pg: 1, keyword: kw })));
+    for (const s of settled) {
+      if (s.status === "fulfilled") collected.push(...s.value.items.map((item) => ({ item, categoryId: null })));
+    }
+  }
+
+  const results: BDJobsSweepResult[] = [];
+  const seen = new Map<string, BDJobsSweepResult>();
+  for (const { item, categoryId } of collected) {
+    if (!item.Jobid) continue;
+    const existing = seen.get(item.Jobid);
+    if (existing) {
+      // Prefer the category-sweep hit, it carries the functional category hint
+      if (existing.categoryId === null && categoryId !== null) existing.categoryId = categoryId;
+      continue;
+    }
+    if (item.publishDate) {
+      const published = new Date(item.publishDate).getTime();
+      if (!isNaN(published) && published < sinceMs) continue;
+    }
+    if (item.deadlineDB) {
+      const deadline = new Date(item.deadlineDB).getTime();
+      if (!isNaN(deadline) && deadline < Date.now() - 24 * 60 * 60 * 1000) continue; // Deadline already passed
+    }
+    const job = mapBdjobsItem(item);
+    if (!job) continue;
+    const entry = { job, categoryId };
+    seen.set(item.Jobid, entry);
+    results.push(entry);
+  }
+
+  console.log(`[BDJobs Sweep] ${results.length} recent jobs from ${categories.length} categories + ${keywords.length} keyword searches.`);
+  return results;
 }

@@ -141,22 +141,26 @@ export function normalizeDiscoveredJob(raw: RawDiscoveredJob): Job {
   let experienceMin = raw.experienceMin ?? null;
   let experienceMax = raw.experienceMax ?? null;
 
-  // Extract explicit numeric experience from description (e.g. "4-8 years", "5+ years", "at least 3 years")
+  // Extract explicit numeric experience from description (e.g. "4-8 years", "5+ years", "at least 3 years").
+  // Structured experience supplied by the source wins. The "minimum / at least" form must mention
+  // experience, otherwise age limits such as "at least 22 years old" were read as 22 years of experience.
   const expRangeMatch = fullTextLower.match(/(?:experience|exp)[\s:]*(\d+)\s*(?:-|to)\s*(\d+)\s*(?:\+)?\s*years?/);
   const expPlusMatch = fullTextLower.match(/(?:experience|exp)[\s:]*(\d+)\s*\+\s*years?/);
-  const expMinMatch = fullTextLower.match(/(?:minimum|at least)[\s:]*(\d+)\s*years?/);
+  const expMinMatch = fullTextLower.match(/(?:minimum|at least)[\s:]*(\d+)\s*\+?\s*years?(?:\s+of)?(?:\s+[a-z/&-]+){0,3}\s+(?:experience|exp)\b/);
   const generalExpMatch = fullTextLower.match(/(\d+)\s*(?:-|to)\s*(\d+)\s*years?\s*(?:of\s*)?experience/);
 
-  if (expRangeMatch) {
-    experienceMin = Number(expRangeMatch[1]);
-    experienceMax = Number(expRangeMatch[2]);
-  } else if (generalExpMatch) {
-    experienceMin = Number(generalExpMatch[1]);
-    experienceMax = Number(generalExpMatch[2]);
-  } else if (expPlusMatch) {
-    experienceMin = Number(expPlusMatch[1]);
-  } else if (expMinMatch) {
-    experienceMin = Number(expMinMatch[1]);
+  if (experienceMin === null) {
+    if (expRangeMatch) {
+      experienceMin = Number(expRangeMatch[1]);
+      experienceMax = Number(expRangeMatch[2]);
+    } else if (generalExpMatch) {
+      experienceMin = Number(generalExpMatch[1]);
+      experienceMax = Number(generalExpMatch[2]);
+    } else if (expPlusMatch) {
+      experienceMin = Number(expPlusMatch[1]);
+    } else if (expMinMatch) {
+      experienceMin = Number(expMinMatch[1]);
+    }
   }
 
   // Infer seniorityLevel and fallback experienceMin from title
@@ -213,6 +217,7 @@ export function normalizeDiscoveredJob(raw: RawDiscoveredJob): Job {
     experienceMin,
     experienceMax,
     postedAt: raw.postedAt || null,
+    deadline: raw.deadline || null,
     discoveredAt: now,
     lastCheckedAt: now,
     status: "NEW" as JobFreshness,

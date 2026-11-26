@@ -110,10 +110,20 @@ export const NON_JOB_TITLE_REGEX: RegExp[] = [
   /^(?:software download|download|downloads|home|homepage|index|documentation|docs|careers|jobs|welcome|about us|contact us|products?|pricing|features?)$/i
 ];
 
-// 4. Recognized Tech Profession Job Role Nouns
-// A genuine tech job vacancy MUST have a recognized profession designation
+// 4. Recognized Profession Job Role Nouns
+// A genuine job vacancy MUST have a recognized profession designation
 export const VALID_JOB_ROLE_NOUN_REGEX =
-  /\b(engineer|engineering|developer|development|architect|programmer|coder|sde|swe|specialist|analyst|scientist|administrator|admin|consultant|technician|officer|executive|intern|internship|trainee|lead|director|manager)\b/i;
+  /\b(engineer|engineering|developer|development|architect|programmer|coder|sde|swe|specialist|analyst|scientist|administrator|admin|consultant|technician|officer|executive|intern|internship|trainee|lead|director|manager|teacher|teachers|lecturer|instructor|tutor|educator|faculty|annotator|annotators|annotation|labell?er|labell?ing|trainer|rater|evaluator|reviewer|transcriber|transcriptionist|transcription|moderator|associate|assistant|coordinator|researcher|writer|auditor|representative|expert|professional|apprentice|graduate|mto|operator|linguist|translator|tester|designer|strategist|agent|phd|ph\.d|doctoral|doctorate|predoctoral|studentship|fellowship|scholarship|scholarships)\b/i;
+
+// Bengali-script role nouns (JS \b does not work on Bengali script, so these are matched as substrings)
+export const BANGLA_JOB_ROLE_NOUN_REGEX =
+  /(শিক্ষক|শিক্ষিকা|প্রভাষক|প্রশিক্ষক|কর্মকর্তা|অফিসার|প্রশিক্ষণার্থী|নির্বাহী|এক্সিকিউটিভ|ইঞ্জিনিয়ার|প্রকৌশলী|প্রোগ্রামার|ডেভেলপার|সহকারী|সহযোগী|বিশ্লেষক|টিউটর|অপারেটর)/;
+
+// Recruitment circulars (common for Bangladeshi bank & institutional hiring) are genuine vacancies
+const CIRCULAR_TITLE_REGEX = /\b(job circular|recruitment circular|circular|vacancy announcement|recruitment notice)\b|নিয়োগ বিজ্ঞপ্তি/i;
+
+// Aggregated listing pages: "350+ Junior Python Developer Jobs", "Remote Python Developer Jobs", "Data Engineering Jobs in Dhaka"
+const LISTING_PAGE_TITLE_REGEX = /^\s*\d[\d,]*\+?\s+\S.*\bjobs?\b|\bjobs\b/i;
 
 export interface RealJobVerificationResult {
   isValid: boolean;
@@ -181,12 +191,19 @@ export function isActualJobPosting(job: {
     }
   }
 
-  // 4. Reject if Title does not contain a recognized job role noun
-  if (!VALID_JOB_ROLE_NOUN_REGEX.test(title)) {
+  const isCircular = CIRCULAR_TITLE_REGEX.test(title);
+
+  // 4. Reject aggregated listing / search-result pages (unless it is a recruitment circular)
+  if (!isCircular && LISTING_PAGE_TITLE_REGEX.test(title)) {
+    return { isValid: false, reason: `Title looks like an aggregated job listing page: "${title}"` };
+  }
+
+  // 5. Reject if Title does not contain a recognized job role noun
+  if (!isCircular && !VALID_JOB_ROLE_NOUN_REGEX.test(title) && !BANGLA_JOB_ROLE_NOUN_REGEX.test(title)) {
     return { isValid: false, reason: `Title lacks recognized professional job role noun: "${title}"` };
   }
 
-  // 5. Description content verification: reject obvious download, documentation, or tutorial text
+  // 6. Description content verification: reject obvious download, documentation, or tutorial text
   if (
     desc.includes("download windows") ||
     desc.includes("download office") ||

@@ -41,6 +41,8 @@ export interface Job {
   experienceMin?: number | null;
   experienceMax?: number | null;
   postedAt?: string | null;
+  /** Application deadline (YYYY-MM-DD) when the source publishes one. */
+  deadline?: string | null;
   discoveredAt: string;
   lastCheckedAt: string;
   status: JobFreshness;
@@ -95,6 +97,7 @@ export interface RawDiscoveredJob {
   experienceMin?: number | null;
   experienceMax?: number | null;
   postedAt?: string;
+  deadline?: string | null;
   sourceName: string;
   sourceUrl: string;
   sourceJobId?: string | null;

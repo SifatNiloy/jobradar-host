@@ -16,7 +16,7 @@ import re
 import html
 import argparse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FuturesTimeoutError
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 
@@ -833,14 +833,59 @@ NON_JOB_TITLE_PATTERNS = [
 ]
 
 VALID_JOB_ROLE_NOUN_PATTERN = re.compile(
-    r'\b(engineer|engineering|developer|development|architect|programmer|coder|sde|swe|specialist|analyst|scientist|administrator|admin|consultant|technician|officer|executive|intern|internship|trainee|lead|director|manager)\b',
+    r'\b(engineer|engineering|developer|development|architect|programmer|coder|sde|swe|specialist|analyst|scientist|administrator|admin|consultant|technician|officer|executive|intern|internship|trainee|lead|director|manager|teacher|teachers|lecturer|instructor|tutor|educator|faculty|annotator|annotators|annotation|labell?er|labell?ing|trainer|rater|evaluator|reviewer|transcriber|transcriptionist|transcription|moderator|associate|assistant|coordinator|researcher|writer|auditor|representative|expert|professional|apprentice|graduate|mto|operator|linguist|translator|tester|designer|strategist|agent|phd|ph\.d|doctoral|doctorate|predoctoral|studentship|fellowship|scholarship|scholarships)\b',
     re.IGNORECASE
 )
 
-HIRING_SIGNALS_PATTERN = re.compile(
-    r'\b(job description|responsibilities|qualifications|requirements|about the role|benefits|apply now|apply for this job|submit application|send cv|we are hiring|we\'re hiring|salary|compensation|experience required|employment type)\b',
+# Bengali-script role nouns (regex \b does not apply to Bengali script)
+BANGLA_JOB_ROLE_NOUN_PATTERN = re.compile(
+    r'(শিক্ষক|শিক্ষিকা|প্রভাষক|প্রশিক্ষক|কর্মকর্তা|অফিসার|প্রশিক্ষণার্থী|নির্বাহী|এক্সিকিউটিভ|ইঞ্জিনিয়ার|প্রকৌশলী|প্রোগ্রামার|ডেভেলপার|সহকারী|সহযোগী|বিশ্লেষক|টিউটর|অপারেটর)'
+)
+
+CIRCULAR_TITLE_PATTERN = re.compile(
+    r'\b(job circular|recruitment circular|circular|vacancy announcement|recruitment notice)\b|নিয়োগ বিজ্ঞপ্তি',
     re.IGNORECASE
 )
+
+
+def has_job_role_noun(title: str) -> bool:
+    """A genuine vacancy title names a role (English or Bengali) or is a recruitment circular."""
+    if not title:
+        return False
+    return bool(
+        VALID_JOB_ROLE_NOUN_PATTERN.search(title)
+        or BANGLA_JOB_ROLE_NOUN_PATTERN.search(title)
+        or CIRCULAR_TITLE_PATTERN.search(title)
+    )
+
+
+# Broad mode (set from --broad): accept non-tech roles such as teachers, bank officers,
+# management trainees and annotators for the personalized Telegram alert.
+BROAD_MODE = False
+
+HIRING_SIGNALS_PATTERN = re.compile(
+    r'\b(job description|responsibilities|qualifications|requirements|about the role|benefits|apply now|apply for this job|submit application|send cv|we are hiring|we\'re hiring|salary|compensation|experience required|employment type|how to apply|application deadline|educational requirements|eligibility)\b|আবেদন|নিয়োগ|যোগ্যতা|বেতন',
+    re.IGNORECASE
+)
+
+BROAD_ROLE_PHRASE_PATTERN = re.compile(
+    r'((?:[A-Z][\w&/.+#-]*\s+){0,4}(?:Teachers?|Lecturer|Instructor|Tutor|Engineer|Developer|Programmer|Officer|Executive|Analyst|Trainee|Annotator|Specialist|Associate|Assistant|Intern|Consultant|Coordinator|Trainer|Scientist|Administrator)(?:\s*\([^)]{1,40}\))?)'
+)
+
+
+def extract_role_phrase(text: str) -> str:
+    """Pull a role phrase such as "Physics Teacher" or "Management Trainee Officer" out of free text."""
+    if not text:
+        return ""
+    m = re.search(
+        r'(?:hiring|looking for|need(?:ed)?|wanted|vacancy|opening|position|post|recruiting)\s*(?:for|of|:|-)?\s*(?:an?\s+)?' + BROAD_ROLE_PHRASE_PATTERN.pattern,
+        text,
+        re.IGNORECASE,
+    )
+    if m:
+        return m.group(1).strip()
+    m2 = BROAD_ROLE_PHRASE_PATTERN.search(text)
+    return m2.group(1).strip() if m2 else ""
 
 def extract_text_from_html(raw_html: str, max_chars: int = 2000) -> str:
     """Strip HTML tags, unescape entities, and return clean readable text."""
@@ -1164,9 +1209,14 @@ def extract_accurate_company_and_title(raw_title: str, snippet: str, url: str) -
                 company = comp_cand
         if not company or company.lower() in NON_COMPANY_WORDS:
             t_clean = re.sub(r'\s*[\-\|]\s*Facebook.*$', '', raw_title, flags=re.IGNORECASE).strip()
-            company = t_clean if (t_clean and len(t_clean) < 30) else "CSE Community Hiring"
+            company = t_clean if (t_clean and len(t_clean) < 30) else ("Facebook Job Post" if BROAD_MODE else "CSE Community Hiring")
+        if BROAD_MODE and (not m_fb or not has_job_role_noun(clean_title)):
+            # Group/page names make poor titles: prefer the role named inside the post
+            role_phrase = extract_role_phrase(cleaned_snip) or extract_role_phrase(raw_title)
+            if role_phrase:
+                clean_title = role_phrase
         if not clean_title or clean_title == "GENERIC_COLLECTION_PAGE":
-            clean_title = "Software Engineer / Developer"
+            clean_title = "Job Opening (see post)" if BROAD_MODE else "Software Engineer / Developer"
         location = "Dhaka, Bangladesh" if any(w in full_text_lower for w in BD_CITIES + ["bangladesh"]) else "Remote"
         return company, clean_title, location
 
@@ -1454,19 +1504,24 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
     if any(pat.search(clean_title_raw) for pat in NON_JOB_TITLE_PATTERNS):
         return None
 
-    # 0c. Require recognized job role noun in title
-    if not VALID_JOB_ROLE_NOUN_PATTERN.search(clean_title_raw):
-        return None
+    is_facebook = "facebook.com" in url_lower
+
+    # 0c. Require recognized job role noun in title (Facebook post titles are usually the
+    # group/page name, so in broad mode the role may come from the post snippet instead)
+    if not has_job_role_noun(clean_title_raw):
+        if not (BROAD_MODE and is_facebook and has_job_role_noun(snippet)):
+            return None
 
     if any(b in url_lower for b in BAD_DOMAINS):
         return None
 
     # Facebook validation: accept genuine hiring posts in groups/feeds
-    if "facebook.com" in url_lower:
+    if is_facebook:
         if any(b in url_lower for b in ["/login", "/signup", "/watch", "/ads", "/messages", "/reel", "/story", "/policies"]):
             return None
         is_job_post = any(w in full_lower for w in [
-            "hiring", "job", "vacancy", "circular", "developer", "engineer", "apply", "intern", "send cv", "salary", "bdt", "tk", "analyst", "specialist"
+            "hiring", "job", "vacancy", "circular", "developer", "engineer", "apply", "intern", "send cv", "salary", "bdt", "tk", "analyst", "specialist",
+            "teacher", "lecturer", "officer", "trainee", "recruitment", "নিয়োগ", "চাকরি", "শিক্ষক", "আবেদন"
         ])
         if not is_job_post:
             return None
@@ -1552,8 +1607,9 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
 
     clean_lower = clean_title.lower()
 
-    # Reject non-tech titles (e.g. HR, legal, sales, finance)
-    if any(bad in clean_lower for bad in [
+    # Reject non-tech titles (e.g. HR, legal, sales, finance). Broad mode leaves the decision
+    # to the alert's own category & eligibility rules.
+    if not BROAD_MODE and any(bad in clean_lower for bad in [
         "learning & development", "human resources", "hr ", "recruiter", "talent acquisition",
         "accountant", "accounting", "sales executive", "marketing specialist", "office assistant",
         "administrative assistant", "customer service", "receptionist", "legal counsel"
@@ -1573,13 +1629,16 @@ def parse_job_item_initial(title: str, snippet: str, url: str, target_country: s
         "data warehouse", "bi developer", "database", "web developer", "mobile developer",
         "ios", "android", "flutter", "react", "node", "python", "golang", "rust"
     ]
-    if not any(kw in clean_lower for kw in JOB_ROLE_KEYWORDS):
+    if not BROAD_MODE and not any(kw in clean_lower for kw in JOB_ROLE_KEYWORDS):
         return None
 
     # Filter out tutorial, directory, category, or promotional titles
+    # ("group" / "community" are legitimate in broad mode: "Akij Group", Facebook job groups)
+    if not BROAD_MODE and any(bad in clean_lower for bad in ["community", "learner", "group", "discussion"]):
+        return None
     if any(bad in clean_lower for bad in [
         "tutorial", "quick start", "oauth", "one moment", "just a moment",
-        "community", "learner", "group", "discussion", "career guide", "career path",
+        "career guide", "career path",
         "a javascript library", "introduction to", "documentation", "hire freelance",
         "hire ", "developers | toptal", "developers |", "pick the account", "redefining global",
         "job section", "remote developer jobs", "remote in bangladesh", "largest job portal",
@@ -1802,11 +1861,20 @@ def process_candidate_verification(job: Dict[str, Any]) -> Optional[Dict[str, An
         "next ventures", "overview", "our practices", "services", "job details"
     }
 
+    live_company = html.unescape(live_company)
+    live_title = html.unescape(live_title)
+
     if live_company and live_company.lower() not in NON_COMPANY_WORDS and len(live_company) > 2:
         job["company"] = live_company
 
     if live_title and len(live_title) > 4:
         clean_live_title = re.sub(r'\s*[\|\-]\s*(LinkedIn|Next Ventures|Indeed|Glassdoor|Jobicy|RemoteOK|Bdjobs).*$', '', live_title, flags=re.IGNORECASE).strip()
+        clean_live_title = re.sub(r'\s*\|\s*$', '', clean_live_title).strip()
+        # Bdjobs-style "<Title> : <Company>" — keep the title part
+        if " : " in clean_live_title:
+            head = clean_live_title.split(" : ")[0].strip()
+            if has_job_role_noun(head):
+                clean_live_title = head
         if clean_live_title and len(clean_live_title) > 4 and clean_live_title.lower() not in GENERIC_TITLES:
             job["title"] = clean_live_title
 
@@ -1820,7 +1888,7 @@ def process_candidate_verification(job: Dict[str, Any]) -> Optional[Dict[str, An
     final_title = job.get("title", "")
     if any(pat.search(final_title) for pat in NON_JOB_TITLE_PATTERNS):
         return None
-    if not VALID_JOB_ROLE_NOUN_PATTERN.search(final_title):
+    if not has_job_role_noun(final_title):
         return None
 
     return job
@@ -1856,7 +1924,7 @@ def is_job_in_track_py(title: str, description: str, skills: List[str], url: str
     clean_t = (title or "").strip()
     if clean_t and any(pat.search(clean_t) for pat in NON_JOB_TITLE_PATTERNS):
         return False
-    if clean_t and not VALID_JOB_ROLE_NOUN_PATTERN.search(clean_t):
+    if clean_t and not has_job_role_noun(clean_t):
         return False
 
     t = (track or "all").lower().strip()
@@ -1956,7 +2024,8 @@ def is_job_in_track_py(title: str, description: str, skills: List[str], url: str
 
     return True
 
-def discover_jobs(skills: List[str], countries: List[str], domains: List[str], limit: int = 60, track: str = "all") -> List[Dict[str, Any]]:
+def discover_jobs(skills: List[str], countries: List[str], domains: List[str], limit: int = 60, track: str = "all",
+                  custom_queries: Optional[List[str]] = None, budget_sec: Optional[float] = None) -> List[Dict[str, Any]]:
     if not DDGS:
         return []
 
@@ -2269,15 +2338,30 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
                 queries.append(f"AI Engineer {c_clean} hiring 2026")
                 queries.append(f"Software Engineer {c_clean} hiring 2026")
 
+    # Caller-supplied queries (personalized alert sweeps) replace the built-in matrix
+    if custom_queries:
+        queries = list(custom_queries)
+
     unique_queries = list(dict.fromkeys(queries))
+
+    # Optional soft time budget: ~65% for searching, the rest for live page verification.
+    # When it runs out we stop waiting and return what has been collected so far.
+    import time as _time
+    started = _time.monotonic()
+    search_deadline = started + budget_sec * 0.65 if budget_sec else None
+    final_deadline = started + budget_sec if budget_sec else None
+
+    def _remaining(deadline):
+        return None if deadline is None else max(0.0, deadline - _time.monotonic())
 
     # Parallel Execution across all search targets
     candidate_jobs = []
     seen_urls = set()
 
-    with ThreadPoolExecutor(max_workers=4) as search_executor:
-        future_to_query = {search_executor.submit(query_search_engine, q, 12): q for q in unique_queries}
-        for future in as_completed(future_to_query):
+    search_executor = ThreadPoolExecutor(max_workers=4)
+    future_to_query = {search_executor.submit(query_search_engine, q, 12): q for q in unique_queries}
+    try:
+        for future in as_completed(future_to_query, timeout=_remaining(search_deadline)):
             try:
                 search_items = future.result()
                 for item in search_items:
@@ -2301,16 +2385,29 @@ def discover_jobs(skills: List[str], countries: List[str], domains: List[str], l
                     candidate_jobs.append(job_obj)
             except Exception:
                 continue
+    except FuturesTimeoutError:
+        print(f"[python_scraper] Search budget reached; continuing with {len(candidate_jobs)} candidates.", file=sys.stderr)
+    finally:
+        search_executor.shutdown(wait=False, cancel_futures=True)
 
     # Parallel Deep Live Page Verification & Text Extraction
     verified_results = []
-    with ThreadPoolExecutor(max_workers=16) as verify_executor:
-        verified_candidates = list(verify_executor.map(process_candidate_verification, candidate_jobs))
-        for v in verified_candidates:
+    verify_executor = ThreadPoolExecutor(max_workers=16)
+    verify_futures = [verify_executor.submit(process_candidate_verification, c) for c in candidate_jobs]
+    try:
+        for future in as_completed(verify_futures, timeout=_remaining(final_deadline)):
+            try:
+                v = future.result()
+            except Exception:
+                continue
             if v is not None and is_job_in_track_py(v.get("title", ""), v.get("description", ""), v.get("requiredSkills", []), v.get("sourceUrl", ""), track_lower):
                 verified_results.append(v)
             if len(verified_results) >= limit:
                 break
+    except FuturesTimeoutError:
+        print(f"[python_scraper] Verification budget reached with {len(verified_results)} verified jobs.", file=sys.stderr)
+    finally:
+        verify_executor.shutdown(wait=False, cancel_futures=True)
 
     # If verification yielded fewer than expected, include high-confidence parsed candidates matching track
     if len(verified_results) < limit:
@@ -2333,13 +2430,24 @@ def main():
     parser.add_argument("--domains", type=str, default="", help="Comma separated allowed domains list")
     parser.add_argument("--limit", type=int, default=60, help="Max jobs to return")
     parser.add_argument("--track", type=str, default="all", help="Job track / category")
+    parser.add_argument("--queries", type=str, default="", help="'||'-separated search queries that replace the track matrix")
+    parser.add_argument("--broad", action="store_true", help="Accept non-tech roles (teaching, banking, trainee, annotation)")
+    parser.add_argument("--budget", type=float, default=0, help="Soft time budget in seconds (0 = unlimited)")
     args = parser.parse_args()
+
+    global BROAD_MODE
+    BROAD_MODE = bool(args.broad)
 
     skills_list = [s.strip() for s in args.skills.split(",") if s.strip()]
     countries_list = [c.strip() for c in args.countries.split(",") if c.strip()]
     domains_list = [d.strip().lower() for d in args.domains.split(",") if d.strip()]
+    queries_list = [q.strip() for q in args.queries.split("||") if q.strip()]
 
-    jobs = discover_jobs(skills_list, countries_list, domains_list, args.limit, args.track)
+    jobs = discover_jobs(
+        skills_list, countries_list, domains_list, args.limit, args.track,
+        custom_queries=queries_list or None,
+        budget_sec=args.budget if args.budget and args.budget > 0 else None,
+    )
     print(json.dumps(jobs, indent=2))
 
 if __name__ == "__main__":

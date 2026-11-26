@@ -221,6 +221,12 @@ export async function generateWithGeminiDetails(
       }
     }
 
+    // Only hold for a quota reset when every key was rate limited. Timeouts, 4xx and
+    // unknown-model errors will not recover by waiting, so fail fast instead of sleeping 2 minutes.
+    if (!allKeysHitRateLimits) {
+      break;
+    }
+
     // If all configured keys hit rate limits and we have cycles remaining, hold state for 60s
     if (cycle < MAX_QUOTA_RESET_CYCLES) {
       console.log(

@@ -30,11 +30,28 @@ if (!process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY_1) {
   process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY_1;
 }
 
-import { runJobDiscovery } from "../src/services/jobs/fetcher";
-import { getStoredProfile } from "../src/lib/storage";
+import { runJobDiscovery, validateNormalizedJobs } from "../src/services/jobs/fetcher";
+import { normalizeDiscoveredJob } from "../src/services/jobs/normalizer";
 import { Job, RoleCategory } from "@/types/job";
-import { verifyJobSuitabilityWithAI } from "../src/services/ai/gemini";
 import { isActualJobPosting } from "../src/services/jobs/job_verifier";
+import { buildAlertUserProfile, matchCandidateSkills } from "../src/services/alert/candidate_profile";
+import {
+  ALERT_CATEGORIES,
+  AlertCategoryId,
+  classifyAlertCategory,
+  getCategoryMeta,
+  hasAnyBackgroundSignal,
+  isRelocationCategory,
+} from "../src/services/alert/alert_categories";
+import {
+  findCgpaBlock,
+  findDegreeMismatch,
+  findExperienceBlock,
+  findSeniorTitle,
+  RuleHit,
+} from "../src/services/alert/eligibility_rules";
+import { runPersonalizedSweeps } from "../src/services/alert/alert_sources";
+import { screenJobsWithAI } from "../src/services/alert/ai_screening";
 
 // ─── CONFIGURATION & ENVIRONMENT ─────────────────────────────────────────────
 
@@ -45,13 +62,26 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "";
 const DATA_DIR = path.join(process.cwd(), "data");
 const NOTIFIED_FILE = path.join(DATA_DIR, "notified_jobs.json");
 
-// Target tracks requested by the user
-const TARGET_TRACKS: RoleCategory[] = [
+// `--dry-run` (or ALERT_DRY_RUN=1): scan and print the Telegram messages, but send nothing and save no state
+const DRY_RUN = process.argv.includes("--dry-run") || process.env.ALERT_DRY_RUN === "1";
+// `--skip-tech`: skip the tech-track discovery engine (faster local testing of the personalized sweeps)
+const SKIP_TECH_TRACKS = process.argv.includes("--skip-tech");
+
+// Tech tracks scanned through the shared discovery engine (LinkedIn, ATS boards, remote boards, web search)
+const TECH_TRACKS: RoleCategory[] = [
   "software_engineering",
   "ai_engineering",
   "machine_learning",
   "data_engineering",
+  "devops",
+  "annotation",
 ];
+const TECH_TRACK_CONCURRENCY = 2;
+
+// Time budget: GitHub Actions kills the job at 30 minutes, so discovery + screening must finish well before
+const RUN_STARTED_AT = Date.now();
+const SCREENING_DEADLINE_MS = 22 * 60 * 1000;
+const SEARCH_BUDGET_SEC = 150;
 
 interface NotifiedEntry {
   hash: string;
@@ -59,6 +89,7 @@ interface NotifiedEntry {
   company: string;
   sourceUrl: string;
   notifiedAt: string;
+  status?: "rejected"; // screened out; absent for jobs that were actually sent
 }
 
 // ─── PERSISTENT DEDUPLICATION STORAGE ────────────────────────────────────────
@@ -81,13 +112,30 @@ export function normalizeCompany(c?: string | null): string {
   return (c || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+// Query parameters that only track the visit; everything else (id=, jobId=, gh_jid=...) identifies the job
+const TRACKING_PARAM = /^(utm_.*|ref|refid|ref_id|trk|trackingid|src|source|position|pagenum|fbclid|gclid|lipi|originalsubdomain|ln|lang|msockid|from|campaign|medium)$/i;
+
 export function normalizeCleanUrl(rawUrl?: string | null): string {
   if (!rawUrl) return "";
+  const lower = rawUrl.toLowerCase();
+
+  // Same job, different URL shapes: jobdetails.asp?id=123 vs /h/details/123, bd.linkedin.com vs www.linkedin.com
+  const bdjobsId = lower.match(/bdjobs\.com\/.*?(?:[?&]id=|\/details\/)(\d{5,9})/);
+  if (bdjobsId) return `bdjobs.com/job/${bdjobsId[1]}`;
+  const linkedInId = lower.match(/linkedin\.com\/jobs\/view\/(?:[^/?#]*?-)?(\d{8,12})/);
+  if (linkedInId) return `linkedin.com/jobs/view/${linkedInId[1]}`;
+
   try {
     const u = new URL(rawUrl);
-    return `${u.protocol}//${u.host}${u.pathname}`.toLowerCase().replace(/\/+$/, "");
+    const kept = Array.from(u.searchParams.entries())
+      .filter(([k]) => !TRACKING_PARAM.test(k))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}=${v}`)
+      .join("&");
+    const base = `${u.protocol}//${u.host}${u.pathname}`.toLowerCase().replace(/\/+$/, "");
+    return kept ? `${base}?${kept.toLowerCase()}` : base;
   } catch {
-    return (rawUrl || "").split("?")[0].split("#")[0].toLowerCase().trim().replace(/\/+$/, "");
+    return (rawUrl || "").split("#")[0].toLowerCase().trim().replace(/\/+$/, "");
   }
 }
 
@@ -125,6 +173,8 @@ export function loadNotifiedDatabase(): NotifiedDatabase {
         if (!isNaN(age) && age > MAX_HASH_AGE_MS) continue; // Prune entries >30 days
       }
       if (item.hash) seenHashes.add(item.hash);
+      // A screened-out posting hides only itself: the same role listed elsewhere is still checked
+      if (item.status === "rejected") continue;
       if (item.sourceUrl) {
         const clean = normalizeCleanUrl(item.sourceUrl);
         if (clean) seenUrls.add(clean);
@@ -369,6 +419,27 @@ export function isFastPathBDEligible(job: Job): boolean {
     return true;
   }
 
+  return false;
+}
+
+/**
+ * True when the job is located in Bangladesh: BD location, BD job board, or a domestic
+ * BD employer, unless the location explicitly names another country (e.g. BRAC International, Uganda).
+ */
+export function isBangladeshJob(job: Job): boolean {
+  const loc = `${job.location || ""} ${job.country || ""}`.toLowerCase();
+  if (/bangladesh|dhaka|chattogram|chittagong|sylhet|rajshahi|khulna|barishal|rangpur|mymensingh|gazipur|narayanganj|cumilla|comilla|bogura/.test(loc)) {
+    return true;
+  }
+  if (isNonBDCountryRestricted(job.location, job.country)) return false;
+
+  const url = (job.sourceUrl || "").toLowerCase();
+  if (/bdjobs\.com|teletalk\.com\.bd|careerjet\.com\.bd|bdtechjobs\.com|\.com\.bd|\.org\.bd|\.gov\.bd|\.edu\.bd/.test(url)) {
+    return true;
+  }
+  const company = (job.company || "").toLowerCase();
+  if (BD_DOMESTIC_COMPANIES.some((c) => c.length > 3 && company.includes(c))) return true;
+  if (BD_GLOBAL_MNCS.some((c) => company.includes(c)) && /bangladesh|\bbd\b|dhaka/.test(company)) return true;
   return false;
 }
 
@@ -663,103 +734,91 @@ export async function enrichJobDescriptionIfNeeded(job: Job): Promise<string> {
   return currentDesc;
 }
 
-// 2. SENIORITY FILTER (Candidate is a Junior / 2 yrs experience, Max 4 years allowed)
-const SENIOR_TITLE_KEYWORDS = [
-  "senior",
-  "sr.",
-  "sr ",
-  "lead",
-  "principal",
-  "staff",
-  "architect",
-  "director",
-  "head of",
-  "vice president",
-  "vp ",
-  "manager",
-  "chief",
-];
+// Job boards that re-post employers' vacancies on LinkedIn under their own name, e.g.
+// "Officer - ICT - For SOS Children's Village International - Job ID - 1560556" by "Bdjobs.com"
+const AGGREGATOR_POSTER = /^(?:bdjobs(?:\.com)?|nextjobz|jobs?\s?bd|chakri(?:\.com)?|bdjobs today|job circular bd)$/i;
+const ORG_MARKER = /\b(?:ltd|limited|plc|bank|school|college|university|group|foundation|international|bangladesh|company|corporation|institute|academy|hospital|organization|organisation|trust|society|services|technologies|solutions|industries)\b/i;
 
-const SENIOR_EXPERIENCE_PATTERNS = [
-  // 5+ years, 6+ yrs, 10+ years with optional intervening words: 'professional', 'relevant', 'hands-on', 'industry', 'engineering'
-  /\b([5-9]|\d{2})\+?\s*(?:-\s*\d+\s*)?years?(?:\s+of)?(?:\s+[a-z/&-]+){0,4}\s+(?:experience|exp|background)\b/i,
-  // minimum of 5 years / at least 5 years
-  /\b(?:minimum|at least)\s+(?:of\s+)?([5-9]|\d{2})\+?\s*years?\b/i,
-  // 5+ years in / working with / building
-  /\b([5-9]|\d{2})\+?\s*years?\s+(?:in|with|building|working with|developing)\b/i,
-  // Ranges starting from 4+ or 5+: 4-6 years, 5-7 years, 5 to 8 years
-  /\b(?:[5-9]|\d{2})\s*(?:to|-)\s*\d+\s*years?(?:\s+of)?\s*(?:experience|exp)?\b/i,
-  /\b4\s*(?:to|-)\s*(?:[6-9]|\d{2})\s*years?(?:\s+of)?\s*(?:experience|exp)?\b/i,
-  // Explicit senior roles in text
-  /\b(senior|lead|principal|staff)\s+(?:software|ai|data|ml|frontend|backend|fullstack|systems?)\s+(?:engineer|developer|scientist)\b/i,
-];
+/** Restores the real employer and title for aggregator re-posts so they dedupe against the original. */
+export function unwrapAggregatorRepost(job: Job): void {
+  if (!AGGREGATOR_POSTER.test((job.company || "").trim())) return;
 
-export function isTooSenior(job: Job): boolean {
-  const titleLower = (job.title || "").toLowerCase();
+  const title = job.title.replace(/\s*[-–|,]?\s*job\s*id\s*[:#-]?\s*\d{5,9}\s*$/i, "").trim();
 
-  // Explicit senior keywords in title
-  if (SENIOR_TITLE_KEYWORDS.some((kw) => titleLower.includes(kw))) {
-    return true;
+  const forMatch =
+    title.match(/^(.*?)\s*(?:[-–]\s*|\(\s*)for\s+(.+?)\)?\s*$/i) || title.match(/^(.*?)\s+for\s+(.+)$/i);
+  if (forMatch && forMatch[1].trim().length > 3 && ORG_MARKER.test(forMatch[2])) {
+    job.title = forMatch[1].replace(/[\s\-–(]+$/, "").trim();
+    job.company = forMatch[2].replace(/[\s.]+$/, "").trim();
+  } else {
+    job.title = title;
   }
-
-  // Explicit experience requirement of 4+ or 5+ years in metadata
-  if (job.experienceMin !== null && job.experienceMin !== undefined && job.experienceMin >= 4) {
-    return true;
-  }
-
-  // Check description against experience patterns
-  const desc = job.description || "";
-  if (SENIOR_EXPERIENCE_PATTERNS.some((pat) => pat.test(desc))) {
-    return true;
-  }
-
-  return false;
 }
 
-// 3. ROLE FILTER (Exclude Govt, Teaching, Non-Tech)
-const NON_TECH_EXCLUSIONS = [
-  "teacher",
-  "lecturer",
-  "professor",
-  "faculty",
-  "instructor",
-  "bcs",
-  "govt",
-  "government",
-  "ministry",
-  "directorate",
-  "cadre",
-  "accountant",
-  "marketing",
-  "sales executive",
-  "customer support",
-  "customer service",
-  "cashier",
-  "teller",
-  "nurse",
-  "receptionist",
-  "audio engineer",
-  "audio technician",
-  "sound engineer",
-  "sound technician",
-  "acoustic engineer",
-  "recording engineer",
-  "hardware engineer",
-  "chemical engineer",
-  "civil engineer",
-  "mechanical engineer",
-  "electrical technician",
-  "structural engineer",
-  "materials engineer",
-  "petroleum engineer",
-  "mining engineer",
-  "marine engineer",
-  "field service engineer",
-];
+// 2. PERSONALIZED ELIGIBILITY (see src/services/alert/*)
+//    Seniority, experience, CGPA and degree rules live in eligibility_rules.ts;
+//    the candidate's categories live in alert_categories.ts.
 
-function isUnwantedRole(job: Job): boolean {
-  const titleLower = job.title.toLowerCase();
-  return NON_TECH_EXCLUSIONS.some((kw) => titleLower.includes(kw));
+/** Runs every deterministic blocker over the job text; returns the first one that fires. */
+export function findDeterministicBlocker(job: Job, category?: AlertCategoryId): RuleHit | null {
+  const senior = findSeniorTitle(job.title);
+  if (senior.blocked) return senior;
+
+  const text = `${job.title}\n${job.description || ""}`;
+  // PhD / Master's posts state contract lengths ("a 4-year position"), not required experience
+  const checks = category === "europe_study" ? [findCgpaBlock, findDegreeMismatch] : [findExperienceBlock, findCgpaBlock, findDegreeMismatch];
+  for (const check of checks) {
+    const hit = check(text);
+    if (hit.blocked) return hit;
+  }
+  return null;
+}
+
+// Wording that suggests a job listed under a foreign country may still take applicants from Dhaka
+const OPEN_TO_ABROAD_EVIDENCE =
+  /from anywhere|anywhere in the world|world[- ]?wide|globally|global(?:ly)?[- ,(]+remote|remote[- ,(]+global|any (?:country|location|time ?zone)|all countries|fully distributed|bangla|bengali|asia|apac|visa sponsor|sponsorship (?:is )?(?:available|provided|offered)|international (?:applicants|candidates|contractors)|relocation (?:support|assistance|package)|independent contractor/i;
+
+/** True when a fully fetched posting is tied to a foreign place and never hints that it hires from abroad. */
+export function isForeignOnlyListing(job: Job): boolean {
+  const description = job.description || "";
+  if (description.length < 600) return false; // Too thin to judge: leave it to the AI
+  if (!isNonBDCountryRestricted(job.location, "")) return false;
+  return !OPEN_TO_ABROAD_EVIDENCE.test(`${job.title} ${job.location} ${description}`);
+}
+
+function isRemoteFriendly(job: Job): boolean {
+  const locLower = (job.location || "").toLowerCase();
+  const countryLower = (job.country || "").toLowerCase();
+  return (
+    job.remoteType === "remote" ||
+    locLower.includes("remote") ||
+    locLower.includes("worldwide") ||
+    locLower.includes("anywhere") ||
+    locLower.includes("global") ||
+    countryLower.includes("worldwide") ||
+    countryLower.includes("remote") ||
+    job.title.toLowerCase().includes("remote")
+  );
+}
+
+/** Personal note used when the AI could not write one (e.g. Gemini unavailable for a Bangladesh job). */
+function fallbackNote(job: Job, category: AlertCategoryId): string {
+  const openToAll = hasAnyBackgroundSignal(`${job.title} ${job.description || ""}`) ? "It is open to any academic background, so your degrees count fully. " : "";
+  const notes: Record<AlertCategoryId, string> = {
+    ai_ml: "This puts your hands-on LLM, RAG and Python work at the centre of the job, in the fastest-growing and best-paid part of tech. AI engineering experience compounds quickly, so every year here raises your value at home and abroad.",
+    software_it: "Your Python, TypeScript and API experience applies from day one here. Strong engineering work in Dhaka is also your springboard to remote and international roles later.",
+    cyber_infra: "Security and enterprise IT are short of skilled people in Bangladesh, and your technical background is a strong base. SOC and infrastructure skills stay in demand and well paid worldwide.",
+    data_analytics: "Your Pandas, scikit-learn and SQL skills fit this analytics work directly. Data roles are a natural bridge into data science and AI, and every industry is hiring for them.",
+    mto_trainee: "MTO and graduate programs are the fast track to leadership in Bangladesh's top banks, telecoms and MNCs, with structured training and steep pay growth. A CS master's with real tech experience stands out in these intakes.",
+    banking: "Banking gives you stability, good benefits and a clear promotion ladder, and banks are investing heavily in digital services. Your tech background becomes an edge as banking goes digital.",
+    teaching: "Teaching fits your background. It gives steady, respected income while you keep growing your tech skills alongside.",
+    revenue_growth: "Revenue skills like paid ads, SEO / GEO and B2B sales are rare among engineers and pay very well. With your AI background you can market and sell technical products better than most.",
+    trade_commerce: "Bangladesh's export economy is huge, and people who understand both trade and technology are valuable in it. This builds international business experience that can grow into your own venture.",
+    remote_gig: "This is a low-barrier way to earn with your STEM, coding or Bengali skills. AI-training and evaluation work also keeps you close to how modern models are built.",
+    europe_study: "A salaried PhD or funded master's pays you to do research in AI, CS or Physics and opens an international career in Europe. Your M.Sc. in CS and practical AI engineering are what research groups look for.",
+    open_background: "This is a solid way to earn and gain corporate experience while you keep targeting your main tech goals.",
+  };
+  return `${openToAll}${notes[category]}`.trim();
 }
 
 // ─── TELEGRAM NOTIFICATION SENDER (HTML FORMATTING) ──────────────────────────
@@ -769,6 +828,10 @@ function escapeHtml(str: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+function escapeAttr(str: string): string {
+  return escapeHtml(str).replace(/"/g, "&quot;");
 }
 
 async function sendTelegramMessage(htmlText: string): Promise<boolean> {
@@ -808,283 +871,561 @@ async function sendTelegramMessage(htmlText: string): Promise<boolean> {
   }
 }
 
+export interface ApprovedJob {
+  job: Job;
+  hash: string;
+  category: AlertCategoryId;
+  isBD: boolean;
+  /** 2–3 sentence personal "why apply" note. */
+  note: string;
+}
+
+function formatDeadline(deadline?: string | null): string {
+  if (!deadline) return "";
+  const d = new Date(deadline);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
+}
+
+const SKILL_MATCH_CATEGORIES: AlertCategoryId[] = ["ai_ml", "software_it", "data_analytics", "cyber_infra", "remote_gig", "europe_study"];
+
+function formatJobEntry(entry: ApprovedJob, num: number): string {
+  const { job, note, category } = entry;
+  const lines: string[] = [];
+  lines.push(`<b>${num}. ${escapeHtml(job.title)}</b>`);
+  const loc = job.location || (job.remoteType === "remote" ? "Remote" : "Bangladesh");
+  lines.push(`🏢 ${escapeHtml(job.company)} · 📍 ${escapeHtml(loc)}`);
+
+  const meta: string[] = [];
+  const deadline = formatDeadline(job.deadline);
+  if (deadline) meta.push(`⏳ Deadline: ${deadline}`);
+  if (job.salaryMin || job.salaryMax) {
+    const cur = job.salaryCurrency || "$";
+    const range = [job.salaryMin, job.salaryMax].filter(Boolean).join(" - ");
+    meta.push(`💰 ${escapeHtml(`${cur} ${range}${job.salaryPeriod === "monthly" ? "/month" : ""}`)}`);
+  }
+  meta.push(`🌐 ${escapeHtml(job.sourceName || "Job Board")}`);
+  lines.push(meta.join(" · "));
+
+  if (note) lines.push(`💡 <i>${escapeHtml(note)}</i>`);
+  if (SKILL_MATCH_CATEGORIES.includes(category)) {
+    const skills = matchCandidateSkills(`${job.title} ${job.description || ""}`, 4);
+    if (skills.length > 0) lines.push(`🧩 Matches: ${escapeHtml(skills.join(", "))}`);
+  }
+  lines.push(`🔗 <a href="${escapeAttr(job.sourceUrl || "#")}"><b>Apply / View post</b></a>`);
+  return lines.join("\n");
+}
+
+const TELEGRAM_SAFE_LENGTH = 3800; // Telegram hard limit is 4096 characters
+
+const LOCATION_GROUPS = [
+  { id: "bd", banner: "🇧🇩 <b>BANGLADESH JOBS</b>", label: "🇧🇩 Bangladesh", match: (a: ApprovedJob) => a.isBD },
+  { id: "intl", banner: "🌍 <b>REMOTE &amp; WORLDWIDE</b>", label: "🌍 Remote &amp; Worldwide", match: (a: ApprovedJob) => !a.isBD },
+];
+
+function categoryCounts(jobs: ApprovedJob[]): string {
+  return ALERT_CATEGORIES.map((m) => ({ m, n: jobs.filter((a) => a.category === m.id).length }))
+    .filter((x) => x.n > 0)
+    .map(({ m, n }) => `${m.emoji} ${n}`)
+    .join(" · ");
+}
+
+/**
+ * Bangladesh jobs come first, then Remote & Worldwide (always starting a new message).
+ * Within each group jobs are grouped by category; messages are packed up to the length limit.
+ */
+export function buildTelegramMessages(
+  approved: ApprovedJob[],
+  options: { queuedForNextRun?: number } = {}
+): Array<{ text: string; jobs: ApprovedJob[] }> {
+  const groups = LOCATION_GROUPS.map((g) => {
+    const jobs: ApprovedJob[] = [];
+    for (const meta of ALERT_CATEGORIES) {
+      jobs.push(
+        ...approved
+          .filter((a) => g.match(a) && a.category === meta.id)
+          .sort((a, b) => new Date(b.job.postedAt || 0).getTime() - new Date(a.job.postedAt || 0).getTime())
+      );
+    }
+    return { ...g, jobs };
+  }).filter((g) => g.jobs.length > 0);
+
+  const summary = groups.map((g) => `${g.label}: <b>${g.jobs.length}</b>  (${categoryCounts(g.jobs)})`).join("\n");
+  const legend = ALERT_CATEGORIES.filter((m) => approved.some((a) => a.category === m.id))
+    .map((m) => `${m.emoji} ${escapeHtml(m.label)}`)
+    .join("\n");
+  const header =
+    `🎯 <b>JobRadar: ${approved.length} new job${approved.length === 1 ? "" : "s"} you can apply for</b>\n` +
+    `━━━━━━━━━━━━━━━━━━━━━\n${summary}\n━━━━━━━━━━━━━━━━━━━━━\n${legend}\n━━━━━━━━━━━━━━━━━━━━━\n`;
+
+  const messages: Array<{ text: string; jobs: ApprovedJob[] }> = [];
+  let current = { text: header, jobs: [] as ApprovedJob[] };
+  let num = 0;
+
+  groups.forEach((group, gi) => {
+    // The Remote & Worldwide group always starts a fresh message
+    if (gi > 0 && current.jobs.length > 0) {
+      messages.push(current);
+      current = { text: "", jobs: [] };
+    }
+    current.text += `\n${group.banner} (${group.jobs.length})\n`;
+    let currentCategory: AlertCategoryId | null = null;
+
+    for (const entry of group.jobs) {
+      num++;
+      const meta = getCategoryMeta(entry.category);
+      const block = formatJobEntry(entry, num);
+      const heading = `\n${meta.emoji} <b>${escapeHtml(meta.label.toUpperCase())}</b>\n\n`;
+
+      if (current.jobs.length > 0 && current.text.length + heading.length + block.length + 2 > TELEGRAM_SAFE_LENGTH) {
+        messages.push(current);
+        current = { text: `${group.banner} <i>(cont.)</i>\n`, jobs: [] };
+        currentCategory = null;
+      }
+      if (entry.category !== currentCategory) {
+        current.text += heading;
+        currentCategory = entry.category;
+      }
+      current.text += `${block}\n\n`;
+      current.jobs.push(entry);
+    }
+  });
+  if (current.jobs.length > 0) messages.push(current);
+
+  const queued = options.queuedForNextRun || 0;
+  const footer =
+    `\n━━━━━━━━━━━━━━━━━━━━━\n` +
+    (queued > 0 ? `⏭️ <i>${queued} more matching job${queued === 1 ? " is" : "s are"} queued for the next scan.</i>\n` : "") +
+    `<i>Next scan in 12 hours.</i>`;
+
+  const total = messages.length;
+  return messages.map((m, i) => ({
+    jobs: m.jobs,
+    text:
+      (i > 0 ? `🎯 <b>JobRadar</b> <i>(part ${i + 1}/${total})</i>\n` : "") +
+      m.text.trimEnd() +
+      (i === total - 1 ? footer : ""),
+  }));
+}
+
+// ─── DISCOVERY ───────────────────────────────────────────────────────────────
+
+interface PoolJob {
+  job: Job;
+  origin: string;
+  hint?: AlertCategoryId;
+}
+
+async function collectTechTrackJobs(): Promise<PoolJob[]> {
+  if (SKIP_TECH_TRACKS) {
+    console.log("⏭️  --skip-tech: tech-track discovery skipped.");
+    return [];
+  }
+  const profile = buildAlertUserProfile();
+  const out: PoolJob[] = [];
+
+  for (let i = 0; i < TECH_TRACKS.length; i += TECH_TRACK_CONCURRENCY) {
+    const chunk = TECH_TRACKS.slice(i, i + TECH_TRACK_CONCURRENCY);
+    const settled = await Promise.allSettled(
+      chunk.map((track) =>
+        runJobDiscovery({
+          track,
+          countries: ["Bangladesh", "Worldwide", "Remote"],
+          limitPerSource: 50,
+          profile,
+          searchBudgetSec: SEARCH_BUDGET_SEC,
+        })
+      )
+    );
+    settled.forEach((s, idx) => {
+      const track = chunk[idx];
+      if (s.status === "fulfilled") {
+        console.log(`   [Tech track] ${track}: ${s.value.jobs.length} jobs`);
+        out.push(...s.value.jobs.map((job) => ({ job, origin: `Tech track: ${track}` })));
+      } else {
+        console.error(`   [Tech track] ${track} failed:`, s.reason);
+      }
+    });
+  }
+  return out;
+}
+
+async function collectPersonalizedJobs(): Promise<PoolJob[]> {
+  const sweeps = await runPersonalizedSweeps({ sinceDays: 14, searchBudgetSec: SEARCH_BUDGET_SEC });
+  const out: PoolJob[] = [];
+  for (const s of sweeps) {
+    const normalized = validateNormalizedJobs([normalizeDiscoveredJob(s.raw)]);
+    if (normalized.length > 0) out.push({ job: normalized[0], origin: s.origin, hint: s.hint });
+  }
+  return out;
+}
+
+async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 // ─── MAIN SCAN & ALERT RUNNER ────────────────────────────────────────────────
+
+interface Candidate {
+  job: Job;
+  hash: string;
+  category: AlertCategoryId;
+  isBD: boolean;
+  origin: string;
+}
+
+// At most this many jobs are sent per run; the rest stay unsaved and are picked up by the next run.
+// Each location group has its own quota so Bangladesh jobs (which carry deadlines and therefore
+// sort first) cannot crowd out remote / worldwide ones. Unused quota passes to the other group.
+const MAX_ALERTS_PER_RUN = 60;
+const GROUP_QUOTA = { bd: 40, intl: 20 };
+const SCREEN_SLICE = 25;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Nearest deadlines first, then oldest postings first so nothing ages out of the 14-day window. */
+function priorityCompare(a: Candidate, b: Candidate): number {
+  const now = Date.now();
+  const deadline = (c: Candidate) => (c.job.deadline ? new Date(c.job.deadline).getTime() : NaN);
+  const urgent = (c: Candidate) => {
+    const d = deadline(c);
+    return !isNaN(d) && d - now < 5 * DAY_MS;
+  };
+  const ua = urgent(a);
+  const ub = urgent(b);
+  if (ua !== ub) return ua ? -1 : 1;
+  if (ua && ub) return deadline(a) - deadline(b);
+  const posted = (c: Candidate) => {
+    const p = c.job.postedAt ? new Date(c.job.postedAt).getTime() : NaN;
+    return isNaN(p) ? now : p;
+  };
+  return posted(a) - posted(b);
+}
 
 export async function runJobAlertScan() {
   console.log("=================================================");
-  console.log("⚡ Starting JobRadar Deep Job Scan & Alert Engine");
-  console.log(`🕒 Timestamp: ${new Date().toISOString()}`);
+  console.log("⚡ Starting JobRadar Personalized Scan & Telegram Alert");
+  console.log(`🕒 Timestamp: ${new Date().toISOString()}${DRY_RUN ? "  (DRY RUN: nothing will be sent or saved)" : ""}`);
   console.log("=================================================");
 
-  const profile = await getStoredProfile();
   const { seenHashes, seenUrls, seenContentKeys } = loadNotifiedDatabase();
   console.log(
     `📦 Loaded ${seenHashes.size} hashes, ${seenUrls.size} URLs, and ${seenContentKeys.size} content keys from history.`
   );
 
-  const candidatePool: Array<{ job: Job; hash: string; preApproved: boolean }> = [];
-  const candidateHashesInCurrentRun = new Set<string>();
-  const candidateUrlsInCurrentRun = new Set<string>();
-  const candidateContentKeysInCurrentRun = new Set<string>();
+  // ── Phase 1: discovery. Personalized sweeps run first: running them alongside the tech tracks
+  // made LinkedIn throttle the personalized queries (0 results in testing).
+  console.log("\n🔎 [Phase 1a] Personalized sweeps (Bdjobs, LinkedIn, Teletalk, EURAXESS, web & Facebook)...");
+  const personal = await collectPersonalizedJobs();
+  console.log("\n🔎 [Phase 1b] Tech-track discovery...");
+  const tech = await collectTechTrackJobs();
+  // Personalized hits first: they carry category hints and richer education text
+  const pool = [...personal, ...tech];
+  console.log(`   Pool: ${personal.length} personalized + ${tech.length} tech-track jobs.`);
 
-  for (const track of TARGET_TRACKS) {
-    console.log(`\n🔎 [Phase 1] Scanning track: "${track}" across 15+ platforms...`);
-    try {
-      const discovery = await runJobDiscovery({
-        track,
-        countries: ["Bangladesh", "Worldwide", "Remote"],
-        limitPerSource: 50,
-        profile,
-      });
+  // Aggregators (e.g. nextjobz) also re-post a direct vacancy under their own name with the bare
+  // title; drop those copies when the same title is already in the pool from a real employer.
+  const directBdTitles = new Set(
+    pool.filter((p) => !AGGREGATOR_POSTER.test(p.job.company.trim()) && isBangladeshJob(p.job)).map((p) => normalizeTitle(p.job.title))
+  );
 
-      console.log(`   Found ${discovery.jobs.length} raw jobs in track "${track}".`);
+  const rejections = new Map<string, number>();
+  const reject = (reason: string, job: Job, verbose = false) => {
+    const key = reason.replace(/\(.*?\)|"[^"]*"|\d+(?:\.\d+)?/g, "").replace(/\s+/g, " ").trim();
+    rejections.set(key, (rejections.get(key) || 0) + 1);
+    if (verbose) console.log(`   🚫 [${reason}] "${job.title}" at ${job.company}`);
+  };
 
-      for (const job of discovery.jobs) {
-        // Filter 0: Triple-Fingerprint Deduplication check (Never notify same job within 30 days)
-        const hash = computeJobHash(job);
-        const cleanUrl = normalizeCleanUrl(job.sourceUrl);
-        const contentKey = computeContentFingerprint(job);
+  const candidates: Candidate[] = [];
+  const runHashes = new Set<string>();
+  const runUrls = new Set<string>();
+  const runContentKeys = new Set<string>();
 
-        if (
-          seenHashes.has(hash) ||
-          candidateHashesInCurrentRun.has(hash) ||
-          (cleanUrl && seenUrls.has(cleanUrl)) ||
-          (cleanUrl && candidateUrlsInCurrentRun.has(cleanUrl)) ||
-          seenContentKeys.has(contentKey) ||
-          candidateContentKeysInCurrentRun.has(contentKey)
-        ) {
-          continue;
-        }
-
-        // Filter 0.5: Real Job Vacancy Verification (Reject articles, blogs, guides, software downloads, marketing)
-        const jobCheck = isActualJobPosting(job);
-        if (!jobCheck.isValid) {
-          console.log(`   🚫 [Non-Job Rejected] "${job.title}" at ${job.company} (${job.sourceUrl}) -> ${jobCheck.reason}`);
-          continue;
-        }
-
-        // Filter 1: Govt / Teaching / Non-tech exclusions
-        if (isUnwantedRole(job)) continue;
-
-        // Filter 2: Seniority exclusion (reject Senior / Lead / 4+ yrs)
-        if (isTooSenior(job)) continue;
-
-        // Filter 3: Strict Age Check — reject any job posted > 14 days ago (2 weeks)
-        if (job.postedAt) {
-          const postedMs = new Date(job.postedAt).getTime();
-          if (!isNaN(postedMs)) {
-            const ageMs = Date.now() - postedMs;
-            if (ageMs > TWO_WEEKS_MS) continue; // Skip stale jobs older than 2 weeks
-          }
-        }
-
-        // Filter 4: Bangladesh Fast-Path (Guaranteed BD local, 0 AI tokens)
-        if (isFastPathBDEligible(job)) {
-          candidateHashesInCurrentRun.add(hash);
-          if (cleanUrl) candidateUrlsInCurrentRun.add(cleanUrl);
-          candidateContentKeysInCurrentRun.add(contentKey);
-          candidatePool.push({ job, hash, preApproved: true });
-          continue;
-        }
-
-        // Filter 5: Fast Deterministic Geo Exclusion
-        // Rejects US-restricted locations (e.g. Charlotte, NC; San Francisco, CA; United States)
-        if (isUSRestrictedLocation(job.location, job.country)) {
-          continue;
-        }
-
-        // Rejects explicit exclusion patterns in title/location/initial snippet
-        const initText = `${job.title} ${job.location} ${job.country} ${(job.description || "").slice(0, 1500)}`;
-        if (hasGeoExclusionPattern(initText)) {
-          continue;
-        }
-
-        // Must be marked Remote, Worldwide, Anywhere, Global, or have no restriction
-        const locLower = (job.location || "").toLowerCase();
-        const countryLower = (job.country || "").toLowerCase();
-        const isRemote =
-          job.remoteType === "remote" ||
-          locLower.includes("remote") ||
-          locLower.includes("worldwide") ||
-          locLower.includes("anywhere") ||
-          locLower.includes("global") ||
-          countryLower.includes("worldwide") ||
-          countryLower.includes("remote") ||
-          job.title.toLowerCase().includes("remote");
-
-        if (!isRemote) {
-          continue;
-        }
-
-        // Candidate passed fast filters! Add to evaluation pool
-        candidateHashesInCurrentRun.add(hash);
-        if (cleanUrl) candidateUrlsInCurrentRun.add(cleanUrl);
-        candidateContentKeysInCurrentRun.add(contentKey);
-        candidatePool.push({ job, hash, preApproved: false });
-      }
-    } catch (err) {
-      console.error(`Error scanning track ${track}:`, err);
+  for (const { job, origin, hint } of pool) {
+    if (AGGREGATOR_POSTER.test(job.company.trim()) && directBdTitles.has(normalizeTitle(job.title))) {
+      continue; // Aggregator copy of a vacancy we already have from the employer
     }
-  }
+    unwrapAggregatorRepost(job);
 
-  console.log("\n=================================================");
-  console.log(`🧠 [Phase 2] Evaluating ${candidatePool.length} candidates for Bangladesh eligibility...`);
-  console.log("=================================================");
-
-  const qualifyingJobs: Job[] = [];
-  const newHashesToSave: NotifiedEntry[] = [];
-  const successfullySentEntries: NotifiedEntry[] = [];
-
-  for (const candidate of candidatePool) {
-    const { job, hash, preApproved } = candidate;
-
-    if (preApproved) {
-      console.log(`   ⚡ [Fast-Path BD] Approved: "${job.title}" at ${job.company} (${job.location})`);
-      seenHashes.add(hash);
-      const cleanUrl = normalizeCleanUrl(job.sourceUrl);
-      if (cleanUrl) seenUrls.add(cleanUrl);
-      seenContentKeys.add(computeContentFingerprint(job));
-      qualifyingJobs.push(job);
-      newHashesToSave.push({
-        hash,
-        title: job.title,
-        company: job.company,
-        sourceUrl: job.sourceUrl,
-        notifiedAt: new Date().toISOString(),
-      });
-      continue;
-    }
-
-    // 1. Fetch full description if LinkedIn or short boilerplate
-    const fullDesc = await enrichJobDescriptionIfNeeded(job);
-    job.description = fullDesc;
-
-    // 2a. Re-check regex geo exclusion on full description
-    if (hasGeoExclusionPattern(fullDesc)) {
-      console.log(`   🚫 [Geo Regex Rejection] "${job.title}" at ${job.company} -> contains US/EU geo restriction`);
-      continue;
-    }
-
-    // 2b. Re-check seniority on full description (Max 4 years allowed)
-    if (isTooSenior(job)) {
-      console.log(`   🚫 [Seniority Regex Rejection] "${job.title}" at ${job.company} -> requires >4 years experience`);
-      continue;
-    }
-
-    // 3. Gemini AI Deep Verification (Both Geo BD-eligibility AND Seniority <= 4 yrs)
-    console.log(`   🤖 [Gemini AI Evaluating] "${job.title}" at ${job.company}...`);
-    const aiVerdict = await verifyJobSuitabilityWithAI({
-      title: job.title,
-      company: job.company,
-      location: job.location,
-      description: fullDesc,
-      sourceUrl: job.sourceUrl,
-    });
-
-    if (!aiVerdict.passed || aiVerdict.isJobVacancy === false || !aiVerdict.isBDEligible || !aiVerdict.isSeniorityAppropriate) {
-      console.log(`   🚫 [Gemini AI Rejection] "${job.title}" at ${job.company} -> ${aiVerdict.reason}`);
-      continue;
-    }
-
-    console.log(`   ✅ [Gemini AI Approved] "${job.title}" at ${job.company} -> ${aiVerdict.reason}`);
-    seenHashes.add(hash);
+    // Filter 0: triple-fingerprint dedup (never notify the same job within 30 days)
+    const hash = computeJobHash(job);
     const cleanUrl = normalizeCleanUrl(job.sourceUrl);
-    if (cleanUrl) seenUrls.add(cleanUrl);
-    seenContentKeys.add(computeContentFingerprint(job));
-    qualifyingJobs.push(job);
-    newHashesToSave.push({
-      hash,
-      title: job.title,
-      company: job.company,
-      sourceUrl: job.sourceUrl,
-      notifiedAt: new Date().toISOString(),
-    });
+    const contentKey = computeContentFingerprint(job);
+    if (
+      seenHashes.has(hash) || runHashes.has(hash) ||
+      (cleanUrl && (seenUrls.has(cleanUrl) || runUrls.has(cleanUrl))) ||
+      seenContentKeys.has(contentKey) || runContentKeys.has(contentKey)
+    ) {
+      continue;
+    }
 
-    // Small rate-limit delay between AI evaluations (200ms)
-    await new Promise((r) => setTimeout(r, 200));
+    // Filter 1: genuine vacancy (no articles, guides, listing pages, downloads)
+    const jobCheck = isActualJobPosting(job);
+    if (!jobCheck.isValid) {
+      reject("Not a job posting", job);
+      continue;
+    }
+
+    // Filter 2: freshness (posted within the last 14 days)
+    if (job.postedAt) {
+      const postedMs = new Date(job.postedAt).getTime();
+      if (!isNaN(postedMs) && Date.now() - postedMs > TWO_WEEKS_MS) {
+        reject("Older than 14 days", job);
+        continue;
+      }
+    }
+    if (job.deadline) {
+      const deadlineMs = new Date(job.deadline).getTime();
+      if (!isNaN(deadlineMs) && deadlineMs < Date.now() - DAY_MS) {
+        reject("Deadline passed", job);
+        continue;
+      }
+    }
+
+    // Filter 3: one of the candidate's categories
+    const decision = classifyAlertCategory(job, hint);
+    if (!decision.category) {
+      reject(decision.rejection || "No category", job);
+      continue;
+    }
+
+    // Filter 4: geography: Bangladesh, remote open to Bangladesh, or a Europe PhD / Master's
+    const isBD = isBangladeshJob(job);
+    if (!isBD && !isRelocationCategory(decision.category)) {
+      if (isUSRestrictedLocation(job.location, job.country)) {
+        reject("Location restricted to another country", job);
+        continue;
+      }
+      const initText = `${job.title} ${job.location} ${job.country} ${(job.description || "").slice(0, 1500)}`;
+      if (hasGeoExclusionPattern(initText)) {
+        reject("Geo restriction in description", job);
+        continue;
+      }
+      if (!isRemoteFriendly(job)) {
+        reject("Onsite outside Bangladesh", job);
+        continue;
+      }
+    }
+
+    // Filter 5: deterministic blockers (seniority, >4 yrs experience, CGPA ≥ 3.00, degree mismatch)
+    const blocker = findDeterministicBlocker(job, decision.category);
+    if (blocker) {
+      reject(blocker.reason || "Ineligible", job, true);
+      continue;
+    }
+
+    runHashes.add(hash);
+    if (cleanUrl) runUrls.add(cleanUrl);
+    runContentKeys.add(contentKey);
+    candidates.push({ job, hash, category: decision.category, isBD, origin });
   }
 
+  const byCat = ALERT_CATEGORIES.map((m) => `${m.emoji} ${candidates.filter((c) => c.category === m.id).length}`).join("  ");
+  console.log(`\n🧮 ${candidates.length} candidates after rule filters  [${byCat}]`);
+
+  // ── Phase 2 + 3: in priority order, enrich thin descriptions, re-check rules and run the AI
+  // eligibility screen (which also writes the personal note), until MAX_ALERTS_PER_RUN are approved.
+  // BD jobs fail open when the AI is unavailable; remote / Europe jobs fail closed (deferred).
+  const screeningDeadline = RUN_STARTED_AT + SCREENING_DEADLINE_MS;
+  const queues = {
+    bd: candidates.filter((c) => c.isBD).sort(priorityCompare),
+    intl: candidates.filter((c) => !c.isBD).sort(priorityCompare),
+  };
+  const offsets = { bd: 0, intl: 0 };
+  const approved: ApprovedJob[] = [];
+  let screened = 0;
+  let aiDeferred = 0;
+  const rejectedEntries: NotifiedEntry[] = [];
+  // Remember screened-out jobs so later runs spend their AI budget on new ones. A thin description
+  // (failed fetch) is not trusted, so those jobs are checked again next run.
+  const rememberRejection = (c: Candidate) => {
+    const structured = /^(Bdjobs|Teletalk)/.test(c.job.sourceName || "");
+    if (!structured && (c.job.description || "").length < 400) return;
+    rejectedEntries.push({
+      hash: c.hash,
+      title: c.job.title,
+      company: c.job.company,
+      sourceUrl: c.job.sourceUrl || "",
+      notifiedAt: new Date().toISOString(),
+      status: "rejected",
+    });
+  };
+  const approvedIn = (g: "bd" | "intl") => approved.filter((a) => (g === "bd" ? a.isBD : !a.isBD)).length;
+  const hasMore = (g: "bd" | "intl") => offsets[g] < queues[g].length;
+  // A group's quota grows by whatever the other group can no longer use
+  const quotaFor = (g: "bd" | "intl") => {
+    const other = g === "bd" ? "intl" : "bd";
+    const spare = hasMore(other) ? 0 : Math.max(0, GROUP_QUOTA[other] - approvedIn(other));
+    return GROUP_QUOTA[g] + spare;
+  };
+  const nextGroup = (): "bd" | "intl" | null => {
+    const open = (["bd", "intl"] as const).filter((g) => hasMore(g) && approvedIn(g) < quotaFor(g));
+    if (open.length === 0) return null;
+    // Work on the group furthest from its quota first
+    return open.sort((a, b) => approvedIn(a) / quotaFor(a) - approvedIn(b) / quotaFor(b))[0];
+  };
+
+  console.log(
+    `\n🧠 [Phase 2] Enriching + AI screening in priority order (max ${MAX_ALERTS_PER_RUN} alerts: ${GROUP_QUOTA.bd} Bangladesh + ${GROUP_QUOTA.intl} remote/worldwide)...`
+  );
+  // The quotas add up to the cap, so nextGroup() ends the loop; a group that overshot must not take the other group's slots
+  for (let group = nextGroup(); group && Date.now() < screeningDeadline; group = nextGroup()) {
+    const room = Math.max(1, quotaFor(group) - approvedIn(group));
+    const slice = queues[group].slice(offsets[group], offsets[group] + Math.min(SCREEN_SLICE, Math.ceil(room * 1.6)));
+    offsets[group] += slice.length;
+    screened += slice.length;
+
+    await mapWithConcurrency(slice, 4, async (c) => {
+      if (/^(Bdjobs|Teletalk)/.test(c.job.sourceName || "")) return; // structured sources already carry requirements
+      try {
+        const full = await enrichJobDescriptionIfNeeded(c.job);
+        if (full && full.length > (c.job.description || "").length) c.job.description = full;
+      } catch {}
+    });
+
+    const ready: Candidate[] = [];
+    for (const c of slice) {
+      if (!c.isBD && !isRelocationCategory(c.category) && hasGeoExclusionPattern(c.job.description || "")) {
+        reject("Geo restriction in full description", c.job, true);
+        rememberRejection(c);
+        continue;
+      }
+      if (!c.isBD && !isRelocationCategory(c.category) && isForeignOnlyListing(c.job)) {
+        reject("Listed in another country with no sign it hires from abroad", c.job, true);
+        rememberRejection(c);
+        continue;
+      }
+      const blocker = findDeterministicBlocker(c.job, c.category);
+      if (blocker) {
+        reject(blocker.reason || "Ineligible", c.job, true);
+        rememberRejection(c);
+        continue;
+      }
+      ready.push(c);
+    }
+
+    const verdicts = await screenJobsWithAI(
+      ready.map((c) => ({
+        key: c.hash,
+        title: c.job.title,
+        company: c.job.company,
+        location: c.job.location,
+        category: c.category,
+        isBangladesh: c.isBD,
+        description: c.job.description || "",
+      })),
+      { batchSize: 5, deadlineAt: screeningDeadline, delayMs: 300 }
+    );
+
+    for (const c of ready) {
+      const v = verdicts.get(c.hash) ?? null;
+      if (v === null) {
+        if (c.isBD) {
+          approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: true, note: fallbackNote(c.job, c.category) });
+        } else {
+          aiDeferred++; // Not saved: re-evaluated next run once the AI is available again
+          console.log(`   ⏸️  [AI unavailable, deferred] "${c.job.title}" at ${c.job.company}`);
+        }
+        continue;
+      }
+      if (!v.passed) {
+        reject(`AI: ${v.reason}`, c.job, true);
+        rememberRejection(c);
+        continue;
+      }
+      approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: c.isBD, note: v.note || fallbackNote(c.job, c.category) });
+    }
+  }
+
+  // Enforce the per-group quotas (a slice can overshoot slightly) and the overall cap
+  const bdApproved = approved.filter((a) => a.isBD);
+  const intlApproved = approved.filter((a) => !a.isBD);
+  const bdTake = Math.min(bdApproved.length, quotaFor("bd"), MAX_ALERTS_PER_RUN);
+  const intlTake = Math.min(intlApproved.length, quotaFor("intl"), MAX_ALERTS_PER_RUN - bdTake);
+  const toSend = [...bdApproved.slice(0, bdTake), ...intlApproved.slice(0, intlTake)];
+  const notScreened = candidates.length - screened;
+  const queuedForNextRun = notScreened + (approved.length - toSend.length) + aiDeferred;
+
   console.log("\n=================================================");
-  console.log(`🎯 Scan Summary: ${qualifyingJobs.length} NEW eligible jobs found.`);
+  console.log(
+    `🎯 Scan Summary: ${toSend.length} NEW eligible jobs to send (${toSend.filter((a) => a.isBD).length} Bangladesh, ${toSend.filter((a) => !a.isBD).length} remote/worldwide); ` +
+      `${screened} screened, ${queuedForNextRun} queued for the next run.`
+  );
+  for (const meta of ALERT_CATEGORIES) {
+    const n = toSend.filter((a) => a.category === meta.id).length;
+    if (n > 0) console.log(`   ${meta.emoji} ${meta.label}: ${n}`);
+  }
+  const topRejections = Array.from(rejections.entries()).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  if (topRejections.length > 0) {
+    console.log("   Top rejection reasons:");
+    for (const [reason, n] of topRejections) console.log(`     - ${reason}: ${n}`);
+  }
+  console.log(`   Elapsed: ${((Date.now() - RUN_STARTED_AT) / 60000).toFixed(1)} min`);
   console.log("=================================================");
 
-  // If NO new jobs found: Stay silent (User's explicit choice)
-  if (qualifyingJobs.length === 0) {
+  if (toSend.length === 0) {
     console.log("🔇 No new qualifying jobs found this cycle. Remaining silent.");
+    if (!DRY_RUN && rejectedEntries.length > 0) saveNotifiedHashes(rejectedEntries);
     return;
   }
 
-  // Sort newest first
-  qualifyingJobs.sort(
-    (a, b) =>
-      new Date(b.postedAt || "1970-01-01").getTime() -
-      new Date(a.postedAt || "1970-01-01").getTime()
-  );
+  // ── Phase 4: deliver grouped Telegram messages (Bangladesh first); persist only what was delivered
+  const messages = buildTelegramMessages(toSend, { queuedForNextRun });
+  const successfullySentEntries: NotifiedEntry[] = [];
 
-  // Send in batches of 10 jobs per message to respect Telegram's 4096 character limit
-  const BATCH_SIZE = 10;
-  const totalBatches = Math.ceil(qualifyingJobs.length / BATCH_SIZE);
-
-  for (let b = 0; b < totalBatches; b++) {
-    const batch = qualifyingJobs.slice(b * BATCH_SIZE, (b + 1) * BATCH_SIZE);
-    const startIdx = b * BATCH_SIZE + 1;
-
-    let msg = `🎯 <b>JobRadar Alert: ${qualifyingJobs.length} New Job${
-      qualifyingJobs.length > 1 ? "s" : ""
-    } Found!</b>`;
-    if (totalBatches > 1) {
-      msg += ` <i>(Batch ${b + 1}/${totalBatches})</i>`;
+  for (let i = 0; i < messages.length; i++) {
+    const { text, jobs } = messages[i];
+    if (DRY_RUN) {
+      console.log(`\n────────── Telegram message ${i + 1}/${messages.length} (${text.length} chars, ${jobs.length} jobs) ──────────\n${text}`);
+      continue;
     }
-    msg += `\n━━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `🏷️ <b>Tracks:</b> SWE • AI • ML • Data Eng\n`;
-    msg += `📍 <b>Geo:</b> Bangladesh & Worldwide Remote\n`;
-    msg += `━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-    batch.forEach((job, idx) => {
-      const num = startIdx + idx;
-      const title = escapeHtml(job.title);
-      const company = escapeHtml(job.company);
-      const loc = escapeHtml(job.location || (job.remoteType === "remote" ? "Remote" : "Bangladesh"));
-      const source = escapeHtml(job.sourceName || "Job Board");
-      const url = job.sourceUrl || "#";
-
-      msg += `<b>${num}. ${title}</b>\n`;
-      msg += `🏢 <b>Company:</b> ${company}\n`;
-      msg += `📍 <b>Location:</b> ${loc}\n`;
-      if (job.salaryMin || job.salaryMax) {
-        msg += `💰 <b>Salary:</b> ${job.salaryCurrency || "$"}${job.salaryMin || ""}${
-          job.salaryMax ? ` - ${job.salaryMax}` : ""
-        } /yr\n`;
-      }
-      msg += `🌐 <b>Source:</b> ${source}\n`;
-      msg += `🔗 <a href="${url}"><b>👉 Apply Direct Link</b></a>\n\n`;
-    });
-
-    msg += `━━━━━━━━━━━━━━━━━━━━━\n<i>Next scan in 6 hours.</i>`;
-
-    console.log(`📤 Dispatching batch ${b + 1}/${totalBatches} (${batch.length} jobs) to Telegram...`);
-    const sent = await sendTelegramMessage(msg);
+    console.log(`📤 Dispatching message ${i + 1}/${messages.length} (${jobs.length} jobs) to Telegram...`);
+    const sent = await sendTelegramMessage(text);
     if (sent) {
-      // Only register hashes as notified if successfully sent to Telegram
-      for (const job of batch) {
-        const hash = computeJobHash(job);
-        const match = newHashesToSave.find((h) => h.hash === hash);
-        if (match) successfullySentEntries.push(match);
+      for (const a of jobs) {
+        successfullySentEntries.push({
+          hash: a.hash,
+          title: a.job.title,
+          company: a.job.company,
+          sourceUrl: a.job.sourceUrl,
+          notifiedAt: new Date().toISOString(),
+        });
       }
     } else {
-      console.warn(`⚠️ Telegram dispatch failed for batch ${b + 1}. Check bot token / chat ID.`);
+      console.warn(`⚠️ Telegram dispatch failed for message ${i + 1}. Check bot token / chat ID.`);
     }
 
-    // Small delay between batches to respect rate limits
-    if (b < totalBatches - 1) {
+    // Small delay between messages to respect rate limits
+    if (i < messages.length - 1) {
       await new Promise((r) => setTimeout(r, 1500));
     }
   }
 
-  // Persist updated hash list to disk ONLY for actually notified jobs
-  if (successfullySentEntries.length > 0) {
-    saveNotifiedHashes(successfullySentEntries);
-    console.log(`💾 Successfully saved ${successfullySentEntries.length} new job hashes to notified_jobs.json.`);
+  if (DRY_RUN) {
+    const previewFile = process.env.ALERT_PREVIEW_FILE;
+    if (previewFile) {
+      fs.writeFileSync(previewFile, messages.map((m) => m.text).join("\n\n════════════════════\n\n"), "utf-8");
+      console.log(`\n📝 Preview written to ${previewFile}`);
+    }
+    console.log("\n🧪 Dry run: no messages sent, notified_jobs.json unchanged.");
+    return;
+  }
+
+  // Persist jobs that were actually delivered, plus screened-out ones so they are not re-checked
+  if (successfullySentEntries.length > 0 || rejectedEntries.length > 0) {
+    saveNotifiedHashes([...successfullySentEntries, ...rejectedEntries]);
+    console.log(
+      `💾 Saved ${successfullySentEntries.length} sent and ${rejectedEntries.length} screened-out job hashes to notified_jobs.json.`
+    );
   } else {
     console.log("ℹ️ No new hashes saved (messages were not delivered or TELEGRAM_CHAT_ID not configured).");
   }

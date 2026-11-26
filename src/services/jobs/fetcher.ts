@@ -85,6 +85,76 @@ export interface DiscoveryOptions {
   limitPerSource?: number;
   existingJobs?: Job[];
   profile?: UserProfile;
+  /** Soft time budget (seconds) for the Python web-search worker. Unlimited when omitted. */
+  searchBudgetSec?: number;
+}
+
+const JUNK_TITLES = [
+  "one moment", "just a moment", "oauth", "tutorial", "quick start",
+  "hire freelance", "pick the account", "job section", "redefining global",
+  "checking your browser", "security check", "we work remotely |",
+  "developers | toptal", "hire ", "interview questions", "interview: questions",
+  "job description template", "openings)", "learning & development",
+  "help me choose", "talent pool", "resume of", "candidate profile",
+  "now hiring:", "jobs, employment", ", employment in", "job openings in"
+];
+
+/**
+ * Shared post-normalization checks applied to every discovered job:
+ * non-job content, junk titles, closed/expired postings, stale (> 60 days) postings,
+ * and company names that are really tech-stack words.
+ */
+export function validateNormalizedJobs(normalized: Job[]): Job[] {
+  const now = Date.now();
+  const validJobs: Job[] = [];
+
+  for (const job of normalized) {
+    const fullText = `${job.title} ${job.company} ${job.description}`.toLowerCase();
+
+    // 0. Reject non-job titles, articles, guides, software downloads, Cloudflare screens, or directory collection pages
+    if (!isActualJobPosting(job).isValid) {
+      continue;
+    }
+
+    const titleLower = job.title.toLowerCase();
+    if (JUNK_TITLES.some((b) => titleLower.includes(b))) {
+      continue;
+    }
+
+    // 1. Closed Check & Expired Deadline Check
+    if (CLOSED_PHRASES.some((phrase) => fullText.includes(phrase))) {
+      continue;
+    }
+    if (isExpiredFromDescription(fullText)) {
+      continue; // Discard expired job with deadline in past years
+    }
+
+    // 2. Age Check (< 60 days)
+    if (job.postedAt) {
+      const postedMs = new Date(job.postedAt).getTime();
+      if (!isNaN(postedMs)) {
+        const ageMs = now - postedMs;
+        if (ageMs > MAX_AGE_MS || ageMs < - (7 * 24 * 60 * 60 * 1000)) {
+          continue; // Discard stale job older than 60 days
+        }
+      }
+    }
+
+    // 3. Company Name Verification
+    if (NON_COMPANY_WORDS.has(job.company.toLowerCase().trim())) {
+      // Re-extract from description if pattern "... at <Company> in ..." exists
+      const match = job.description.match(/at\s+([A-Za-z0-9\s,\.\(\)&-]+?)\s+in\s+([A-Za-z\s,\.-]+)/i);
+      if (match && match[1] && !NON_COMPANY_WORDS.has(match[1].toLowerCase().trim())) {
+        job.company = match[1].trim();
+      } else {
+        job.company = "Tech Enterprise";
+      }
+    }
+
+    validJobs.push(job);
+  }
+
+  return validJobs;
 }
 
 export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
@@ -240,7 +310,8 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
       countries,
       domains: ["*"],
       limit: 100,
-      track
+      track,
+      budgetSec: options.searchBudgetSec
     })
   );
   sourceNames.push("Deep Platform Search");
@@ -254,7 +325,8 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
         countries,
         domains: customDomains,
         limit: 30,
-        track
+        track,
+        budgetSec: options.searchBudgetSec
       })
     );
     sourceNames.push("Custom Target Sites");
@@ -281,63 +353,7 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   // - Filter out any closed jobs
   // - Filter out any jobs older than 60 days
   // - Fix company names if mistakenly classified as tech stack
-  const now = Date.now();
-  const validJobs: Job[] = [];
-
-  for (const job of normalized) {
-    const fullText = `${job.title} ${job.company} ${job.description}`.toLowerCase();
-
-    // 0. Reject non-job titles, articles, guides, software downloads, Cloudflare screens, or directory collection pages
-    if (!isActualJobPosting(job).isValid) {
-      continue;
-    }
-
-    const titleLower = job.title.toLowerCase();
-    const JUNK_TITLES = [
-      "one moment", "just a moment", "oauth", "tutorial", "quick start",
-      "hire freelance", "pick the account", "job section", "redefining global",
-      "checking your browser", "security check", "we work remotely |",
-      "developers | toptal", "hire ", "interview questions", "interview: questions",
-      "job description template", "openings)", "learning & development",
-      "help me choose", "talent pool", "resume of", "candidate profile",
-      "now hiring:", "jobs, employment", ", employment in", "job openings in"
-    ];
-    if (JUNK_TITLES.some((b) => titleLower.includes(b))) {
-      continue;
-    }
-
-    // 1. Closed Check & Expired Deadline Check
-    if (CLOSED_PHRASES.some((phrase) => fullText.includes(phrase))) {
-      continue;
-    }
-    if (isExpiredFromDescription(fullText)) {
-      continue; // Discard expired job with deadline in past years
-    }
-
-    // 2. Age Check (< 60 days)
-    if (job.postedAt) {
-      const postedMs = new Date(job.postedAt).getTime();
-      if (!isNaN(postedMs)) {
-        const ageMs = now - postedMs;
-        if (ageMs > MAX_AGE_MS || ageMs < - (7 * 24 * 60 * 60 * 1000)) {
-          continue; // Discard stale job older than 60 days
-        }
-      }
-    }
-
-    // 3. Company Name Verification
-    if (NON_COMPANY_WORDS.has(job.company.toLowerCase().trim())) {
-      // Re-extract from description if pattern "... at <Company> in ..." exists
-      const match = job.description.match(/at\s+([A-Za-z0-9\s,\.\(\)&-]+?)\s+in\s+([A-Za-z\s,\.-]+)/i);
-      if (match && match[1] && !NON_COMPANY_WORDS.has(match[1].toLowerCase().trim())) {
-        job.company = match[1].trim();
-      } else {
-        job.company = "Tech Enterprise";
-      }
-    }
-
-    validJobs.push(job);
-  }
+  const validJobs = validateNormalizedJobs(normalized);
 
   // 1. Strictly filter all discovered jobs to the chosen track (zero cross-track pollution)
   const trackValidJobs = track !== "all"
