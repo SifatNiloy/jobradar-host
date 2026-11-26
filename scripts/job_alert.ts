@@ -47,6 +47,7 @@ import {
   findCgpaBlock,
   findDegreeMismatch,
   findExperienceBlock,
+  findFemaleOnlyBlock,
   findSeniorTitle,
   RuleHit,
 } from "../src/services/alert/eligibility_rules";
@@ -55,8 +56,7 @@ import { screenJobsWithAI } from "../src/services/alert/ai_screening";
 
 // ─── CONFIGURATION & ENVIRONMENT ─────────────────────────────────────────────
 
-const TELEGRAM_BOT_TOKEN =
-  process.env.TELEGRAM_BOT_TOKEN || "REDACTED_TOKEN";
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || ""; // GitHub Secrets or .env.local; never hardcode it
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -764,6 +764,9 @@ export function findDeterministicBlocker(job: Job, category?: AlertCategoryId): 
   const senior = findSeniorTitle(job.title);
   if (senior.blocked) return senior;
 
+  const femaleOnly = findFemaleOnlyBlock(job.title, job.description || "");
+  if (femaleOnly.blocked) return femaleOnly;
+
   const text = `${job.title}\n${job.description || ""}`;
   // PhD / Master's posts state contract lengths ("a 4-year position"), not required experience
   const checks = category === "europe_study" ? [findCgpaBlock, findDegreeMismatch] : [findExperienceBlock, findCgpaBlock, findDegreeMismatch];
@@ -776,13 +779,30 @@ export function findDeterministicBlocker(job: Job, category?: AlertCategoryId): 
 
 // Wording that suggests a job listed under a foreign country may still take applicants from Dhaka
 const OPEN_TO_ABROAD_EVIDENCE =
-  /from anywhere|anywhere in the world|world[- ]?wide|globally|global(?:ly)?[- ,(]+remote|remote[- ,(]+global|any (?:country|location|time ?zone)|all countries|fully distributed|bangla|bengali|asia|apac|visa sponsor|sponsorship (?:is )?(?:available|provided|offered)|international (?:applicants|candidates|contractors)|relocation (?:support|assistance|package)|independent contractor/i;
+  /from anywhere|anywhere in the world|world[- ]?wide|\bglobally\b|\bglobal(?:ly)?[- ,(]+remote|\bremote[- ,(]+global|any (?:country|location|time ?zone)|all countries|fully distributed|bangla|bengali|\basia\b|\bapac\b|visa sponsor|sponsorship (?:is )?(?:available|provided|offered)|international (?:applicants|candidates|contractors)|relocation (?:support|assistance|package)|independent contractor/i;
+
+// Locations that name no particular country or city
+const OPEN_LOCATION =
+  /remote|worldwide|anywhere|global|distributed|home[- ]?based|work from home|\basia\b|\bapac\b|bangladesh|dhaka/i;
+
+// Shorter than this, a description cannot show whether applicants from abroad are accepted
+const MIN_CHARS_TO_JUDGE_LOCATION = 600;
+
+/** A named foreign country, or any other specific place ("Mumbai Metropolitan Region"). */
+function isSpecificForeignPlace(location?: string | null): boolean {
+  const loc = (location || "").trim();
+  return !!loc && (isNonBDCountryRestricted(loc, "") || !OPEN_LOCATION.test(loc));
+}
+
+/** True when a posting is tied to a foreign place but its description could not be loaded. */
+export function isUnverifiedForeignListing(job: Job): boolean {
+  return (job.description || "").length < MIN_CHARS_TO_JUDGE_LOCATION && isSpecificForeignPlace(job.location);
+}
 
 /** True when a fully fetched posting is tied to a foreign place and never hints that it hires from abroad. */
 export function isForeignOnlyListing(job: Job): boolean {
   const description = job.description || "";
-  if (description.length < 600) return false; // Too thin to judge: leave it to the AI
-  if (!isNonBDCountryRestricted(job.location, "")) return false;
+  if (description.length < MIN_CHARS_TO_JUDGE_LOCATION || !isSpecificForeignPlace(job.location)) return false;
   return !OPEN_TO_ABROAD_EVIDENCE.test(`${job.title} ${job.location} ${description}`);
 }
 
@@ -1116,6 +1136,11 @@ export async function runJobAlertScan() {
   console.log(`🕒 Timestamp: ${new Date().toISOString()}${DRY_RUN ? "  (DRY RUN: nothing will be sent or saved)" : ""}`);
   console.log("=================================================");
 
+  // Fail before scanning: a run that cannot deliver should show up as failed in GitHub Actions
+  if (!DRY_RUN && (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID)) {
+    throw new Error("Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in GitHub Secrets or .env.local");
+  }
+
   const { seenHashes, seenUrls, seenContentKeys } = loadNotifiedDatabase();
   console.log(
     `📦 Loaded ${seenHashes.size} hashes, ${seenUrls.size} URLs, and ${seenContentKeys.size} content keys from history.`
@@ -1296,6 +1321,11 @@ export async function runJobAlertScan() {
       if (!c.isBD && !isRelocationCategory(c.category) && hasGeoExclusionPattern(c.job.description || "")) {
         reject("Geo restriction in full description", c.job, true);
         rememberRejection(c);
+        continue;
+      }
+      if (!c.isBD && !isRelocationCategory(c.category) && isUnverifiedForeignListing(c.job)) {
+        aiDeferred++; // Not saved: checked again next run, when the description may load
+        console.log(`   ⏸️  [Location unverified, deferred] "${c.job.title}" at ${c.job.company}`);
         continue;
       }
       if (!c.isBD && !isRelocationCategory(c.category) && isForeignOnlyListing(c.job)) {

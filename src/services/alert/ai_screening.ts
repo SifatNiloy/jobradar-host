@@ -19,6 +19,7 @@ export interface AiScreenVerdict {
   experienceOk: boolean;
   educationOk: boolean;
   cgpaOk: boolean;
+  genderOk: boolean;
   passed: boolean;
   /** 2–3 sentence personal note: why apply, how it fits, why it is good now / for the future (shown in Telegram). */
   note: string;
@@ -72,7 +73,7 @@ Only fail a job for a concrete, explicit blocker written in the posting.
 CANDIDATE
 ${describeCandidateForPrompt()}
 
-CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is; only these five checks matter.
+CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is; only these six checks matter.
 1. isJobVacancy: an employer is hiring for a real position (not an article, course, guide, listing page, or ad for a product).
 2. geoEligible: someone living in Dhaka can get this job. TRUE for jobs located in Bangladesh. For jobs outside Bangladesh, TRUE only when at least one of these holds:
    (a) the location names no specific country or city ("Remote", "Worldwide", "Anywhere", "Global") and the posting sets no country restriction;
@@ -87,7 +88,8 @@ CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is
    TRUE for: any discipline; any Bachelor's/Master's; science / STEM / "Science or Mathematics" (Physics IS a science); Physics; CSE / CS / IT / ICT / Software / EEE / ETE / "Computer Science & Engineering", including "B.Sc. in CSE" or "Bachelor's in CSE/EEE" (the candidate's M.Sc. in Computer Science is accepted for these by most employers; say so in fit); "or related / equivalent field".
 5. cgpaOk: FALSE only if a MANDATORY minimum CGPA of ${ALERT_CANDIDATE.education.bachelorCgpaBelow.toFixed(2)} or higher (4.00 scale), or First Class / First Division, is required for the Bachelor's degree specifically or for ALL academic levels / every exam.
    TRUE for: SSC/HSC GPA rules (5.00 scale); Master's-only CGPA rules; "no third class/division"; "at least one / two first divisions" (the candidate's SSC/HSC results can satisfy these); "preferred" CGPA; a CGPA below ${ALERT_CANDIDATE.education.bachelorCgpaBelow.toFixed(2)} (e.g. 2.50, 2.75).
-passed = all five are TRUE.
+6. genderOk: FALSE only if the posting accepts female applicants only. "Male/Female", "female candidates are encouraged / preferred" or no mention → TRUE.
+passed = all six are TRUE.
 reason = one short sentence naming the blocker, or "Eligible".
 
 note (only when passed; empty string otherwise) = a personal note to the candidate, written as "you", 2-3 sentences, at most 60 words:
@@ -102,7 +104,7 @@ JOBS
 ${JSON.stringify(jobs, null, 1)}
 
 Respond with a JSON array only, one object per job in the same order:
-[{"id":1,"isJobVacancy":true,"geoEligible":true,"experienceOk":true,"educationOk":true,"cgpaOk":true,"passed":true,"reason":"Eligible","note":"..."}]`;
+[{"id":1,"isJobVacancy":true,"geoEligible":true,"experienceOk":true,"educationOk":true,"cgpaOk":true,"genderOk":true,"passed":true,"reason":"Eligible","note":"..."}]`;
 }
 
 function parseVerdicts(raw: string, size: number): Array<AiScreenVerdict | null> {
@@ -129,13 +131,15 @@ function parseVerdicts(raw: string, size: number): Array<AiScreenVerdict | null>
     const experienceOk = bool(item.experienceOk);
     const educationOk = bool(item.educationOk);
     const cgpaOk = bool(item.cgpaOk);
-    const passed = isJobVacancy && geoEligible && experienceOk && educationOk && cgpaOk && bool(item.passed);
+    const genderOk = bool(item.genderOk);
+    const passed = isJobVacancy && geoEligible && experienceOk && educationOk && cgpaOk && genderOk && bool(item.passed);
     out[idx] = {
       isJobVacancy,
       geoEligible,
       experienceOk,
       educationOk,
       cgpaOk,
+      genderOk,
       passed,
       note: typeof item.note === "string" ? trimNote(item.note) : "",
       reason: typeof item.reason === "string" ? item.reason.trim().slice(0, 240) : passed ? "Eligible" : "Not eligible",
@@ -152,7 +156,7 @@ export function applyExperienceLimit(verdict: AiScreenVerdict, description: stri
   if (verdict.experienceOk) return verdict;
   const required = detectRequiredExperienceYears(description);
   if (!required || required.years > ALERT_CANDIDATE.maxRequiredExperienceYears) return verdict;
-  const passed = verdict.isJobVacancy && verdict.geoEligible && verdict.educationOk && verdict.cgpaOk;
+  const passed = verdict.isJobVacancy && verdict.geoEligible && verdict.educationOk && verdict.cgpaOk && verdict.genderOk;
   return { ...verdict, experienceOk: true, passed, reason: passed ? "Eligible" : verdict.reason };
 }
 

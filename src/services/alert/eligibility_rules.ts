@@ -200,6 +200,41 @@ const SENIOR_TITLE =
 const JUNIOR_GRADE_EXCEPTIONS =
   /\b(?:senior|sr\.?)\s+(?:officer|executive|associate)\b|\bassistant manager\b|\bjunior manager\b|\btrainee manager\b|\brelationship (?:manager|officer)\b|\bassociate (?:product|project) manager\b|\b(?:assistant|junior) project manager\b|lead generation|\bteam member\b/i;
 
+// ─── Female-only postings ────────────────────────────────────────────────────
+
+const BOTH_GENDERS = /\bmales?\b|পুরুষ/;
+const FEMALE_AS_TOPIC = /\b(?:female|women'?s?)[\s-]+(?:empowerment|entrepreneur\w*|rights|development|education program\w*)/g;
+const FEMALE_TITLE = /\bfemales?\b|\blady\b|\bonly (?:for )?(?:women|ladies)\b|\bwomen only\b|[([]\s*(?:women|মহিলা|নারী)\s*[)\]]|(?:শুধু(?:মাত্র)?|কেবল)\s*(?:মহিলা|নারী)/;
+// Explicit restrictions only: "female candidates are encouraged / preferred" must not match
+const FEMALE_ONLY_TEXT = [
+  /\bonly\s+(?:the\s+)?(?:female|women|woman)s?(?:\s+(?:candidates?|applicants?))?\s+(?:can|may|should|need|are|is|will|to)\b[^.;]{0,40}?\b(?:appl\w*|eligible|allowed)/,
+  /\b(?:female|women)(?:\s+(?:candidates?|applicants?))?\s+only\b/,
+  /\bonly\s+(?:female|women)\s+(?:candidates?|applicants?)\b/,
+  /\bgender\s*[:\-]\s*(?:only\s+)?females?\b(?!\s*(?:\/|&|,|and|or)\s*male)/,
+  /(?:শুধু(?:মাত্র)?|কেবল)\s*(?:মহিলা|নারী)\s*(?:প্রার্থী|আবেদন)/,
+];
+
+/** True for postings that accept female applicants only. */
+export function findFemaleOnlyBlock(title: string, description = ""): RuleHit {
+  const hit = (evidence: string): RuleHit => ({ blocked: true, reason: "Female applicants only", evidence });
+
+  const t = normalizeForRules(title).replace(FEMALE_AS_TOPIC, " ");
+  if (!BOTH_GENDERS.test(t)) {
+    // শিক্ষিকা is a female teacher; "শিক্ষক / শিক্ষিকা" is open to both
+    if (FEMALE_TITLE.test(t) || (t.includes("শিক্ষিকা") && !t.includes("শিক্ষক"))) return hit(title);
+  }
+
+  const text = normalizeForRules(description);
+  for (const pattern of FEMALE_ONLY_TEXT) {
+    const m = text.match(pattern);
+    if (!m) continue;
+    const before = text.slice(Math.max(0, (m.index ?? 0) - 20), m.index ?? 0);
+    if (/\bmale\s*(?:\/|&|,|and|or)\s*$/.test(before)) continue; // "male and female only"
+    return hit(m[0]);
+  }
+  return { blocked: false };
+}
+
 export function findSeniorTitle(title: string): RuleHit {
   const t = title || "";
   const stripped = t.replace(JUNIOR_GRADE_EXCEPTIONS, " ");
