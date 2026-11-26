@@ -1902,5 +1902,19 @@
     "company": "YipitData",
     "sourceUrl": "https://job-boards.greenhouse.io/yipitdata/jobs/8327847",
     "notifiedAt": "2026-11-26T01:12:39.769Z"
+  },
+  {
+    "hash": "27f1ec4ec9ec3afc7d924732a6352f8ba86fc14767a87c51c73568497ec6f711",
+    "title": "Data Engineer",
+    "company": "Element Solutions",
+    "sourceUrl": "https://jobs.lever.co/elementsolutions/71c360be-2853-4bf8-bf07-c41cdf2e91a9",
+    "notifiedAt": "2026-11-26T15:51:34.084Z"
+  },
+  {
+    "hash": "4223e6aa8d3719a450de980243db57b581e6b864d753a494ae6eaabcee2c385b",
+    "title": "Data Engineer",
+    "company": "Xcimer Energy",
+    "sourceUrl": "https://jobs.lever.co/xcimer/badde656-9f50-4839-a9c4-cefb019acd09",
+    "notifiedAt": "2026-11-26T15:51:35.613Z"
   }
 ]
