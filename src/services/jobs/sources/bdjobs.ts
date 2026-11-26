@@ -30,6 +30,17 @@ interface BDJobsApiItem {
   logoUrl?: string;
 }
 
+/** The public page of a Bdjobs posting. */
+function bdjobsJobUrl(id: string): string {
+  return `https://bdjobs.com/h/details/${id}`;
+}
+
+/** Bdjobs retired jobdetails.asp (it returns 404), so old-style links found elsewhere are rewritten. */
+export function toWorkingBdjobsUrl(url: string): string {
+  const m = url.match(/bdjobs\.com\/jobdetails(?:\.asp)?\/?\?(?:[^#]*&)?id=(\d+)/i);
+  return m ? bdjobsJobUrl(m[1]) : url;
+}
+
 function parseExperienceMin(expStr?: string | null): number | null {
   if (!expStr || expStr.toLowerCase() === "na") return 0;
   const lower = expStr.toLowerCase();
@@ -200,7 +211,10 @@ function mapBdjobsItem(item: BDJobsApiItem): RawDiscoveredJob | null {
   const desc = parts.join("\n");
 
   // Location & Workplace
-  const isRemote = (item.WorkPlace || "").toLowerCase().includes("remote");
+  // WorkPlace is "Office", "Home" or "Office,Home"
+  const workPlace = (item.WorkPlace || "").toLowerCase();
+  const atHome = /home|remote/.test(workPlace);
+  const remoteType: RemoteType = !atHome ? "onsite" : workPlace.includes("office") ? "hybrid" : "remote";
   const locText = item.location ? `${item.location}, Bangladesh` : "Dhaka, Bangladesh";
 
   // Salary parsing (BDT)
@@ -213,7 +227,7 @@ function mapBdjobsItem(item: BDJobsApiItem): RawDiscoveredJob | null {
     companyLogo: item.logoUrl || null,
     location: locText,
     country: "Bangladesh",
-    remoteType: isRemote ? ("remote" as RemoteType) : ("onsite" as RemoteType),
+    remoteType,
     employmentType: parseEmploymentType(item.JobType),
     seniorityLevel: parseSeniority(title, expMin),
     salaryMin,
@@ -225,7 +239,7 @@ function mapBdjobsItem(item: BDJobsApiItem): RawDiscoveredJob | null {
     postedAt: item.publishDate ? new Date(item.publishDate).toISOString() : new Date().toISOString(),
     deadline,
     sourceName: "Bdjobs",
-    sourceUrl: `https://jobs.bdjobs.com/jobdetails.asp?id=${item.Jobid}`,
+    sourceUrl: bdjobsJobUrl(item.Jobid),
     sourceJobId: `bdjobs-${item.Jobid}`
   };
 }

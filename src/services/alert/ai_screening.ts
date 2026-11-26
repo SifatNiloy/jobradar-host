@@ -21,38 +21,16 @@ export interface AiScreenVerdict {
   cgpaOk: boolean;
   genderOk: boolean;
   passed: boolean;
-  /** 2–3 sentence personal note: why apply, how it fits, why it is good now / for the future (shown in Telegram). */
-  note: string;
   reason: string;
 }
 
 // Requirements and location rules often sit at the end of a posting, so long ones keep both ends
 const DESC_HEAD_CHARS = 3200;
 const DESC_TAIL_CHARS = 1200;
-const MAX_NOTE_CHARS = 480;
-const MAX_NOTE_SENTENCES = 3;
 
 function clipDescription(description: string): string {
   if (description.length <= DESC_HEAD_CHARS + DESC_TAIL_CHARS) return description;
   return `${description.slice(0, DESC_HEAD_CHARS)} [...] ${description.slice(-DESC_TAIL_CHARS)}`;
-}
-
-/** Keeps a note to at most three whole sentences, never cutting it mid-word. */
-export function trimNote(note: string): string {
-  const flat = note.replace(/\s+/g, " ").trim();
-  // Shield the dots of common abbreviations so "B.Sc. CSE" is not read as a sentence end
-  const shielded = flat.replace(/\b(?:[BM]\.\s?Sc|Ph\.\s?D|e\.g|i\.e|Sr|Jr|Ltd|Inc|St|Dr)\./gi, (m) => m.replace(/\./g, "\u0001"));
-  const sentences = shielded.split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.replace(/\u0001/g, "."));
-
-  let out = "";
-  for (const sentence of sentences.slice(0, MAX_NOTE_SENTENCES)) {
-    const next = out ? `${out} ${sentence}` : sentence;
-    if (next.length > MAX_NOTE_CHARS) break;
-    out = next;
-  }
-  if (out || !flat) return out;
-  // A single over-long sentence: cut at the last word boundary
-  return `${flat.slice(0, MAX_NOTE_CHARS).replace(/\s+\S*$/, "")}…`;
 }
 
 function buildPrompt(batch: AiScreenInput[]): string {
@@ -60,7 +38,8 @@ function buildPrompt(batch: AiScreenInput[]): string {
     id: i + 1,
     title: j.title,
     company: j.company,
-    location: j.location,
+    // A bare "Bangladesh" is a missing location; left as is, the model reads it as "anywhere in the country"
+    location: j.isBangladesh && /^\s*(?:bangladesh|বাংলাদেশ)\s*$/i.test(j.location) ? "Not stated" : j.location,
     category: getCategoryMeta(j.category).label,
     based_in_bangladesh: j.isBangladesh,
     description: clipDescription(j.description || ""),
@@ -75,7 +54,9 @@ ${describeCandidateForPrompt()}
 
 CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is; only these six checks matter.
 1. isJobVacancy: an employer is hiring for a real position (not an article, course, guide, listing page, or ad for a product).
-2. geoEligible: someone living in Dhaka can get this job. TRUE for jobs located in Bangladesh. For jobs outside Bangladesh, TRUE only when at least one of these holds:
+2. geoEligible: someone who lives in Dhaka city and CANNOT work outside it can get this job.
+   For jobs in Bangladesh: TRUE if the work is in Dhaka city or from home. Also TRUE when the location is "Not stated" and the description names no work place: never fail a job just because its location is missing. FALSE if the job must be based, posted or regularly travelled for outside Dhaka city (Gazipur, Narayanganj, Savar and Tongi count as outside), or posting may be "anywhere in Bangladesh".
+   For jobs outside Bangladesh, TRUE only when at least one of these holds:
    (a) the location names no specific country or city ("Remote", "Worldwide", "Anywhere", "Global") and the posting sets no country restriction;
    (b) the posting says it hires from anywhere / worldwide / in Asia or Bangladesh, or takes international contractors from any country;
    (c) it explicitly requires Bengali / Bangla speakers, or explicitly offers visa sponsorship to international applicants.
@@ -85,26 +66,18 @@ CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is
    Examples: "2 years" → TRUE, "3 years" → TRUE, "at least 3 years" → TRUE, "3-5 years" → TRUE (minimum 3), "4+ years" → TRUE, "5+ years" → FALSE, "6-8 years" → FALSE.
    Age limits are not experience. "Preferred" experience never fails.
 4. educationOk: FALSE only if the posting REQUIRES a field the candidate clearly lacks and leaves no room for Physics or Computer Science (e.g. "BBA/MBA in Finance", "B.Pharm", "MBBS", "B.Sc. in Civil Engineering", "LLB", "CA/ACCA", "Diploma in Engineering only", "Hifz").
-   TRUE for: any discipline; any Bachelor's/Master's; science / STEM / "Science or Mathematics" (Physics IS a science); Physics; CSE / CS / IT / ICT / Software / EEE / ETE / "Computer Science & Engineering", including "B.Sc. in CSE" or "Bachelor's in CSE/EEE" (the candidate's M.Sc. in Computer Science is accepted for these by most employers; say so in fit); "or related / equivalent field".
+   TRUE for: any discipline; any Bachelor's/Master's; science / STEM / "Science or Mathematics" (Physics IS a science); Physics; CSE / CS / IT / ICT / Software / EEE / ETE / "Computer Science & Engineering", including "B.Sc. in CSE" or "Bachelor's in CSE/EEE" (the candidate's M.Sc. in Computer Science is accepted for these by most employers); "or related / equivalent field".
 5. cgpaOk: FALSE only if a MANDATORY minimum CGPA of ${ALERT_CANDIDATE.education.bachelorCgpaBelow.toFixed(2)} or higher (4.00 scale), or First Class / First Division, is required for the Bachelor's degree specifically or for ALL academic levels / every exam.
    TRUE for: SSC/HSC GPA rules (5.00 scale); Master's-only CGPA rules; "no third class/division"; "at least one / two first divisions" (the candidate's SSC/HSC results can satisfy these); "preferred" CGPA; a CGPA below ${ALERT_CANDIDATE.education.bachelorCgpaBelow.toFixed(2)} (e.g. 2.50, 2.75).
 6. genderOk: FALSE only if the posting accepts female applicants only. "Male/Female", "female candidates are encouraged / preferred" or no mention → TRUE.
 passed = all six are TRUE.
 reason = one short sentence naming the blocker, or "Eligible".
 
-note (only when passed; empty string otherwise) = a personal note to the candidate, written as "you", 2-3 sentences, at most 60 words:
-- Why this specific job is worth applying for, tied to the candidate's own skills, degrees, interests or situation (name the concrete overlap: e.g. their RAG/FastAPI work, Physics degree, Bengali fluency).
-- Why it is good right now AND for the future: growth of the field or industry, pay potential (e.g. dollar income, MNC/bank pay scales, European PhD salaries), skills or credentials it builds, stability, international exposure.
-- Motivating and energetic, but honest. Most of the note is about WHY it is worth it and what it builds, not about eligibility: do not re-explain that the candidate meets the requirements. Use at most one short clause for a real caveat (e.g. "it asks for B.Sc. CSE, but your M.Sc. CS is usually accepted", "it is outside Dhaka", "contract role").
-- If the posting asks for 3-4 years of experience, call it a stretch worth trying; never claim the candidate already meets it.
-- Never invent salary numbers, company facts or benefits that are not in the posting. Do not say THIS job pays well, pays in dollars or foreign currency, or can be done from Dhaka unless the posting says so; general, well-known pay and growth trends of the field are fine. Never mention CGPA. No emojis, no hashtags.
-- Every note must be different; do not reuse sentence templates across jobs.
-
 JOBS
 ${JSON.stringify(jobs, null, 1)}
 
 Respond with a JSON array only, one object per job in the same order:
-[{"id":1,"isJobVacancy":true,"geoEligible":true,"experienceOk":true,"educationOk":true,"cgpaOk":true,"genderOk":true,"passed":true,"reason":"Eligible","note":"..."}]`;
+[{"id":1,"isJobVacancy":true,"geoEligible":true,"experienceOk":true,"educationOk":true,"cgpaOk":true,"genderOk":true,"passed":true,"reason":"Eligible"}]`;
 }
 
 function parseVerdicts(raw: string, size: number): Array<AiScreenVerdict | null> {
@@ -141,7 +114,6 @@ function parseVerdicts(raw: string, size: number): Array<AiScreenVerdict | null>
       cgpaOk,
       genderOk,
       passed,
-      note: typeof item.note === "string" ? trimNote(item.note) : "",
       reason: typeof item.reason === "string" ? item.reason.trim().slice(0, 240) : passed ? "Eligible" : "Not eligible",
     };
   });

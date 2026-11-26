@@ -34,13 +34,13 @@ import { runJobDiscovery, validateNormalizedJobs } from "../src/services/jobs/fe
 import { normalizeDiscoveredJob } from "../src/services/jobs/normalizer";
 import { Job, RoleCategory } from "@/types/job";
 import { isActualJobPosting } from "../src/services/jobs/job_verifier";
+import { toWorkingBdjobsUrl } from "../src/services/jobs/sources/bdjobs";
 import { buildAlertUserProfile, matchCandidateSkills } from "../src/services/alert/candidate_profile";
 import {
   ALERT_CATEGORIES,
   AlertCategoryId,
   classifyAlertCategory,
   getCategoryMeta,
-  hasAnyBackgroundSignal,
   isRelocationCategory,
 } from "../src/services/alert/alert_categories";
 import {
@@ -51,6 +51,7 @@ import {
   findSeniorTitle,
   RuleHit,
 } from "../src/services/alert/eligibility_rules";
+import { findOutsideDhakaBlock } from "../src/services/alert/location_rules";
 import { runPersonalizedSweeps } from "../src/services/alert/alert_sources";
 import { screenJobsWithAI } from "../src/services/alert/ai_screening";
 
@@ -767,6 +768,12 @@ export function findDeterministicBlocker(job: Job, category?: AlertCategoryId): 
   const femaleOnly = findFemaleOnlyBlock(job.title, job.description || "");
   if (femaleOnly.blocked) return femaleOnly;
 
+  // Bangladesh jobs must be workable from Dhaka city or from home
+  if (isBangladeshJob(job)) {
+    const outsideDhaka = findOutsideDhakaBlock(job);
+    if (outsideDhaka.blocked) return outsideDhaka;
+  }
+
   const text = `${job.title}\n${job.description || ""}`;
   // PhD / Master's posts state contract lengths ("a 4-year position"), not required experience
   const checks = category === "europe_study" ? [findCgpaBlock, findDegreeMismatch] : [findExperienceBlock, findCgpaBlock, findDegreeMismatch];
@@ -819,26 +826,6 @@ function isRemoteFriendly(job: Job): boolean {
     countryLower.includes("remote") ||
     job.title.toLowerCase().includes("remote")
   );
-}
-
-/** Personal note used when the AI could not write one (e.g. Gemini unavailable for a Bangladesh job). */
-function fallbackNote(job: Job, category: AlertCategoryId): string {
-  const openToAll = hasAnyBackgroundSignal(`${job.title} ${job.description || ""}`) ? "It is open to any academic background, so your degrees count fully. " : "";
-  const notes: Record<AlertCategoryId, string> = {
-    ai_ml: "This puts your hands-on LLM, RAG and Python work at the centre of the job, in the fastest-growing and best-paid part of tech. AI engineering experience compounds quickly, so every year here raises your value at home and abroad.",
-    software_it: "Your Python, TypeScript and API experience applies from day one here. Strong engineering work in Dhaka is also your springboard to remote and international roles later.",
-    cyber_infra: "Security and enterprise IT are short of skilled people in Bangladesh, and your technical background is a strong base. SOC and infrastructure skills stay in demand and well paid worldwide.",
-    data_analytics: "Your Pandas, scikit-learn and SQL skills fit this analytics work directly. Data roles are a natural bridge into data science and AI, and every industry is hiring for them.",
-    mto_trainee: "MTO and graduate programs are the fast track to leadership in Bangladesh's top banks, telecoms and MNCs, with structured training and steep pay growth. A CS master's with real tech experience stands out in these intakes.",
-    banking: "Banking gives you stability, good benefits and a clear promotion ladder, and banks are investing heavily in digital services. Your tech background becomes an edge as banking goes digital.",
-    teaching: "Teaching fits your background. It gives steady, respected income while you keep growing your tech skills alongside.",
-    revenue_growth: "Revenue skills like paid ads, SEO / GEO and B2B sales are rare among engineers and pay very well. With your AI background you can market and sell technical products better than most.",
-    trade_commerce: "Bangladesh's export economy is huge, and people who understand both trade and technology are valuable in it. This builds international business experience that can grow into your own venture.",
-    remote_gig: "This is a low-barrier way to earn with your STEM, coding or Bengali skills. AI-training and evaluation work also keeps you close to how modern models are built.",
-    europe_study: "A salaried PhD or funded master's pays you to do research in AI, CS or Physics and opens an international career in Europe. Your M.Sc. in CS and practical AI engineering are what research groups look for.",
-    open_background: "This is a solid way to earn and gain corporate experience while you keep targeting your main tech goals.",
-  };
-  return `${openToAll}${notes[category]}`.trim();
 }
 
 // ─── TELEGRAM NOTIFICATION SENDER (HTML FORMATTING) ──────────────────────────
@@ -896,8 +883,6 @@ export interface ApprovedJob {
   hash: string;
   category: AlertCategoryId;
   isBD: boolean;
-  /** 2–3 sentence personal "why apply" note. */
-  note: string;
 }
 
 function formatDeadline(deadline?: string | null): string {
@@ -910,7 +895,7 @@ function formatDeadline(deadline?: string | null): string {
 const SKILL_MATCH_CATEGORIES: AlertCategoryId[] = ["ai_ml", "software_it", "data_analytics", "cyber_infra", "remote_gig", "europe_study"];
 
 function formatJobEntry(entry: ApprovedJob, num: number): string {
-  const { job, note, category } = entry;
+  const { job, category } = entry;
   const lines: string[] = [];
   lines.push(`<b>${num}. ${escapeHtml(job.title)}</b>`);
   const loc = job.location || (job.remoteType === "remote" ? "Remote" : "Bangladesh");
@@ -927,12 +912,11 @@ function formatJobEntry(entry: ApprovedJob, num: number): string {
   meta.push(`🌐 ${escapeHtml(job.sourceName || "Job Board")}`);
   lines.push(meta.join(" · "));
 
-  if (note) lines.push(`💡 <i>${escapeHtml(note)}</i>`);
   if (SKILL_MATCH_CATEGORIES.includes(category)) {
     const skills = matchCandidateSkills(`${job.title} ${job.description || ""}`, 4);
     if (skills.length > 0) lines.push(`🧩 Matches: ${escapeHtml(skills.join(", "))}`);
   }
-  lines.push(`🔗 <a href="${escapeAttr(job.sourceUrl || "#")}"><b>Apply / View post</b></a>`);
+  lines.push(`🔗 <a href="${escapeAttr(toWorkingBdjobsUrl(job.sourceUrl || "#"))}"><b>Apply / View post</b></a>`);
   return lines.join("\n");
 }
 
@@ -1257,7 +1241,7 @@ export async function runJobAlertScan() {
   console.log(`\n🧮 ${candidates.length} candidates after rule filters  [${byCat}]`);
 
   // ── Phase 2 + 3: in priority order, enrich thin descriptions, re-check rules and run the AI
-  // eligibility screen (which also writes the personal note), until MAX_ALERTS_PER_RUN are approved.
+  // eligibility screen, until MAX_ALERTS_PER_RUN are approved.
   // BD jobs fail open when the AI is unavailable; remote / Europe jobs fail closed (deferred).
   const screeningDeadline = RUN_STARTED_AT + SCREENING_DEADLINE_MS;
   const queues = {
@@ -1359,7 +1343,7 @@ export async function runJobAlertScan() {
       const v = verdicts.get(c.hash) ?? null;
       if (v === null) {
         if (c.isBD) {
-          approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: true, note: fallbackNote(c.job, c.category) });
+          approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: true });
         } else {
           aiDeferred++; // Not saved: re-evaluated next run once the AI is available again
           console.log(`   ⏸️  [AI unavailable, deferred] "${c.job.title}" at ${c.job.company}`);
@@ -1371,7 +1355,7 @@ export async function runJobAlertScan() {
         rememberRejection(c);
         continue;
       }
-      approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: c.isBD, note: v.note || fallbackNote(c.job, c.category) });
+      approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: c.isBD });
     }
   }
 

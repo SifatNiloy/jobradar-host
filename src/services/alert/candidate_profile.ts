@@ -18,7 +18,7 @@ export const ALERT_CANDIDATE = {
   /** Postings that require MORE than this many years of experience are skipped. */
   maxRequiredExperienceYears: 4,
   languages: ["English (fluent)", "Bengali (native)"],
-  /** Career interests: the AI uses these to write the personal "why apply" note for each job. */
+  /** Career interests, included in the AI screening prompt. */
   interests: [
     "AI / LLM engineering (RAG, agents, LangChain, multi-provider LLM apps) and AI security",
     "Machine learning, data science and analytics",
