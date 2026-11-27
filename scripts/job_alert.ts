@@ -927,13 +927,6 @@ const LOCATION_GROUPS = [
   { id: "intl", banner: "🌍 <b>REMOTE &amp; WORLDWIDE</b>", label: "🌍 Remote &amp; Worldwide", match: (a: ApprovedJob) => !a.isBD },
 ];
 
-function categoryCounts(jobs: ApprovedJob[]): string {
-  return ALERT_CATEGORIES.map((m) => ({ m, n: jobs.filter((a) => a.category === m.id).length }))
-    .filter((x) => x.n > 0)
-    .map(({ m, n }) => `${m.emoji} ${n}`)
-    .join(" · ");
-}
-
 /**
  * Bangladesh jobs come first, then Remote & Worldwide (always starting a new message).
  * Within each group jobs are grouped by category; messages are packed up to the length limit.
@@ -954,13 +947,10 @@ export function buildTelegramMessages(
     return { ...g, jobs };
   }).filter((g) => g.jobs.length > 0);
 
-  const summary = groups.map((g) => `${g.label}: <b>${g.jobs.length}</b>  (${categoryCounts(g.jobs)})`).join("\n");
-  const legend = ALERT_CATEGORIES.filter((m) => approved.some((a) => a.category === m.id))
-    .map((m) => `${m.emoji} ${escapeHtml(m.label)}`)
-    .join("\n");
+  const summary = groups.map((g) => `${g.label}: <b>${g.jobs.length}</b>`).join("\n");
   const header =
     `🎯 <b>JobRadar: ${approved.length} new job${approved.length === 1 ? "" : "s"} you can apply for</b>\n` +
-    `━━━━━━━━━━━━━━━━━━━━━\n${summary}\n━━━━━━━━━━━━━━━━━━━━━\n${legend}\n━━━━━━━━━━━━━━━━━━━━━\n`;
+    `━━━━━━━━━━━━━━━━━━━━━\n${summary}\n━━━━━━━━━━━━━━━━━━━━━\n`;
 
   const messages: Array<{ text: string; jobs: ApprovedJob[] }> = [];
   let current = { text: header, jobs: [] as ApprovedJob[] };
