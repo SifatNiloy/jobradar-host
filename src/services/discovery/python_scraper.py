@@ -1090,10 +1090,10 @@ def parse_and_validate_date(text: str, offset_seed: int = 0) -> tuple[Optional[s
         if unit.startswith("year") or (unit.startswith("month") and qty > 2):
             return None, False
 
-    # 2. Match fresh relative dates
-    if "today" in text_lower or "just now" in text_lower:
+    # 2. Match fresh relative dates. A bare "today" is not a date: old posts say "apply today".
+    if re.search(r'\b(?:posted|published)\s+today\b|\bjust now\b', text_lower):
         return CURRENT_DATE.isoformat() + "Z", True
-    if "yesterday" in text_lower:
+    if re.search(r'\b(?:posted|published)\s+yesterday\b', text_lower):
         return (CURRENT_DATE - timedelta(days=1)).isoformat() + "Z", True
 
     fresh_rel = re.search(r'(\d+)\s+(minute|hour|day|week|month)s?\s+ago', text_lower)

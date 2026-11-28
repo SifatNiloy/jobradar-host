@@ -52,6 +52,7 @@ import {
   RuleHit,
 } from "../src/services/alert/eligibility_rules";
 import { findOutsideDhakaBlock } from "../src/services/alert/location_rules";
+import { findStaleBlock } from "../src/services/alert/freshness_rules";
 import { runPersonalizedSweeps } from "../src/services/alert/alert_sources";
 import { screenJobsWithAI } from "../src/services/alert/ai_screening";
 
@@ -97,7 +98,6 @@ interface NotifiedEntry {
 
 // Keep hashes for 30 days to guarantee zero duplicate alerts while preventing file bloat
 const MAX_HASH_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;    // 14 days max job age
 
 export interface NotifiedDatabase {
   seenHashes: Set<string>;
@@ -1173,20 +1173,11 @@ export async function runJobAlertScan() {
       continue;
     }
 
-    // Filter 2: freshness (posted within the last 14 days)
-    if (job.postedAt) {
-      const postedMs = new Date(job.postedAt).getTime();
-      if (!isNaN(postedMs) && Date.now() - postedMs > TWO_WEEKS_MS) {
-        reject("Older than 14 days", job);
-        continue;
-      }
-    }
-    if (job.deadline) {
-      const deadlineMs = new Date(job.deadline).getTime();
-      if (!isNaN(deadlineMs) && deadlineMs < Date.now() - DAY_MS) {
-        reject("Deadline passed", job);
-        continue;
-      }
+    // Filter 2: freshness (recently posted, deadline not passed, and a date we can trust)
+    const stale = findStaleBlock(job);
+    if (stale.blocked) {
+      reject(stale.reason || "Stale", job);
+      continue;
     }
 
     // Filter 3: one of the candidate's categories
@@ -1307,7 +1298,9 @@ export async function runJobAlertScan() {
         rememberRejection(c);
         continue;
       }
-      const blocker = findDeterministicBlocker(c.job, c.category);
+      // The full description may state a deadline that the search snippet did not
+      const expired = findStaleBlock(c.job);
+      const blocker = expired.blocked ? expired : findDeterministicBlocker(c.job, c.category);
       if (blocker) {
         reject(blocker.reason || "Ineligible", c.job, true);
         rememberRejection(c);
