@@ -53,6 +53,8 @@ import {
 } from "../src/services/alert/eligibility_rules";
 import { findOutsideDhakaBlock } from "../src/services/alert/location_rules";
 import { findStaleBlock } from "../src/services/alert/freshness_rules";
+import { CLOSED_POSTING, findUnwantedBlock } from "../src/services/alert/preference_rules";
+import { SeenJobs } from "../src/services/alert/duplicate_rules";
 import { runPersonalizedSweeps } from "../src/services/alert/alert_sources";
 import { screenJobsWithAI } from "../src/services/alert/ai_screening";
 
@@ -96,13 +98,21 @@ interface NotifiedEntry {
 
 // ─── PERSISTENT DEDUPLICATION STORAGE ────────────────────────────────────────
 
-// Keep hashes for 30 days to guarantee zero duplicate alerts while preventing file bloat
-const MAX_HASH_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+// A sent job is remembered for months so it is never alerted twice; screened-out ones for 30 days
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+const MAX_SENT_AGE_MS = 180 * DAY_IN_MS;
+const MAX_REJECTED_AGE_MS = 30 * DAY_IN_MS;
+
+function isForgotten(entry: NotifiedEntry, now: number): boolean {
+  const age = now - new Date(entry.notifiedAt).getTime();
+  return !isNaN(age) && age > (entry.status === "rejected" ? MAX_REJECTED_AGE_MS : MAX_SENT_AGE_MS);
+}
 
 export interface NotifiedDatabase {
   seenHashes: Set<string>;
   seenUrls: Set<string>;
   seenContentKeys: Set<string>;
+  seenJobs: SeenJobs;
 }
 
 export function normalizeTitle(t?: string | null): string {
@@ -158,9 +168,10 @@ export function loadNotifiedDatabase(): NotifiedDatabase {
   const seenHashes = new Set<string>();
   const seenUrls = new Set<string>();
   const seenContentKeys = new Set<string>();
+  const seenJobs = new SeenJobs();
 
   if (!fs.existsSync(NOTIFIED_FILE)) {
-    return { seenHashes, seenUrls, seenContentKeys };
+    return { seenHashes, seenUrls, seenContentKeys, seenJobs };
   }
 
   try {
@@ -169,10 +180,7 @@ export function loadNotifiedDatabase(): NotifiedDatabase {
     const now = Date.now();
 
     for (const item of list) {
-      if (item.notifiedAt) {
-        const age = now - new Date(item.notifiedAt).getTime();
-        if (!isNaN(age) && age > MAX_HASH_AGE_MS) continue; // Prune entries >30 days
-      }
+      if (isForgotten(item, now)) continue;
       if (item.hash) seenHashes.add(item.hash);
       // A screened-out posting hides only itself: the same role listed elsewhere is still checked
       if (item.status === "rejected") continue;
@@ -181,12 +189,16 @@ export function loadNotifiedDatabase(): NotifiedDatabase {
         if (clean) seenUrls.add(clean);
       }
       if (item.company && item.title) {
-        seenContentKeys.add(`${normalizeCompany(item.company)}|${normalizeTitle(item.title)}`);
+        // A title without Latin letters (Bangla) would make the key match every job of that employer
+        if (normalizeTitle(item.title)) {
+          seenContentKeys.add(`${normalizeCompany(item.company)}|${normalizeTitle(item.title)}`);
+        }
+        seenJobs.add(item.company, item.title);
       }
     }
   } catch {}
 
-  return { seenHashes, seenUrls, seenContentKeys };
+  return { seenHashes, seenUrls, seenContentKeys, seenJobs };
 }
 
 export function loadNotifiedHashes(): Set<string> {
@@ -210,13 +222,9 @@ function saveNotifiedHashes(newEntries: NotifiedEntry[]) {
   const now = Date.now();
   const existingMap = new Map<string, NotifiedEntry>();
 
-  // 1. Prune entries older than 30 days automatically on every run
+  // 1. Drop entries that are old enough to forget
   for (const item of existing) {
-    if (item.notifiedAt) {
-      const age = now - new Date(item.notifiedAt).getTime();
-      if (!isNaN(age) && age > MAX_HASH_AGE_MS) continue; // Prune old hash
-    }
-    existingMap.set(item.hash, item);
+    if (!isForgotten(item, now)) existingMap.set(item.hash, item);
   }
 
   // 2. Add new entries
@@ -548,6 +556,43 @@ export function hasGeoExclusionPattern(text: string): boolean {
   return GEO_EXCLUSION_PATTERNS.some((pat) => pat.test(text));
 }
 
+// Whether each LinkedIn page seen this run still takes applications
+const linkedInOpen = new Map<string, boolean>();
+
+function rememberLinkedInStatus(url: string, html: string) {
+  linkedInOpen.set(url, !(/closed-job__flavor--closed/i.test(html) || CLOSED_POSTING.test(html)));
+}
+
+export type ApplicationStatus = "open" | "closed" | "unknown";
+
+/** LinkedIn keeps closed postings online, so each one is checked before it is sent. */
+export async function checkApplicationStatus(url: string): Promise<ApplicationStatus> {
+  if (!/linkedin\.com\/(?:jobs\/view|posts|feed\/update)/i.test(url)) return "open";
+  const jobId = /linkedin\.com\/jobs\/view\//i.test(url) ? url.match(/(\d{8,12})/)?.[1] : undefined;
+  const target = jobId ? `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${jobId}` : url;
+
+  for (let attempt = 0; attempt < 3 && !linkedInOpen.has(url); attempt++) {
+    try {
+      const res = await fetch(target, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.status === 404 || res.status === 410) return "closed";
+      if (res.ok) {
+        rememberLinkedInStatus(url, await res.text());
+        await new Promise((r) => setTimeout(r, 700));
+        break;
+      }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 3000 * (attempt + 1))); // Throttled: wait and try again
+  }
+  const open = linkedInOpen.get(url);
+  return open === undefined ? "unknown" : open ? "open" : "closed";
+}
+
 export async function fetchLinkedInFullDescription(url: string): Promise<string | null> {
   const m = url.match(/(\d{8,12})/);
   if (!m) return null;
@@ -566,6 +611,7 @@ export async function fetchLinkedInFullDescription(url: string): Promise<string 
     clearTimeout(timeout);
     if (!res.ok) return null;
     const html = await res.text();
+    rememberLinkedInStatus(url, html);
     const markupMatch = html.match(
       /<div class="show-more-less-html__markup[^"]*"[^>]*>([\s\S]*?)<\/div>/
     );
@@ -767,6 +813,10 @@ export function findDeterministicBlocker(job: Job, category?: AlertCategoryId): 
 
   const femaleOnly = findFemaleOnlyBlock(job.title, job.description || "");
   if (femaleOnly.blocked) return femaleOnly;
+
+  // Industries, role types and closed postings the candidate does not want
+  const unwanted = findUnwantedBlock(job, category);
+  if (unwanted.blocked) return unwanted;
 
   // Bangladesh jobs must be workable from Dhaka city or from home
   if (isBangladeshJob(job)) {
@@ -1115,7 +1165,7 @@ export async function runJobAlertScan() {
     throw new Error("Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in GitHub Secrets or .env.local");
   }
 
-  const { seenHashes, seenUrls, seenContentKeys } = loadNotifiedDatabase();
+  const { seenHashes, seenUrls, seenContentKeys, seenJobs } = loadNotifiedDatabase();
   console.log(
     `📦 Loaded ${seenHashes.size} hashes, ${seenUrls.size} URLs, and ${seenContentKeys.size} content keys from history.`
   );
@@ -1147,6 +1197,7 @@ export async function runJobAlertScan() {
   const runHashes = new Set<string>();
   const runUrls = new Set<string>();
   const runContentKeys = new Set<string>();
+  const runJobs = new SeenJobs();
 
   for (const { job, origin, hint } of pool) {
     if (AGGREGATOR_POSTER.test(job.company.trim()) && directBdTitles.has(normalizeTitle(job.title))) {
@@ -1161,7 +1212,8 @@ export async function runJobAlertScan() {
     if (
       seenHashes.has(hash) || runHashes.has(hash) ||
       (cleanUrl && (seenUrls.has(cleanUrl) || runUrls.has(cleanUrl))) ||
-      seenContentKeys.has(contentKey) || runContentKeys.has(contentKey)
+      seenContentKeys.has(contentKey) || runContentKeys.has(contentKey) ||
+      seenJobs.has(job.company, job.title) || runJobs.has(job.company, job.title)
     ) {
       continue;
     }
@@ -1215,6 +1267,7 @@ export async function runJobAlertScan() {
     runHashes.add(hash);
     if (cleanUrl) runUrls.add(cleanUrl);
     runContentKeys.add(contentKey);
+    runJobs.add(job.company, job.title);
     candidates.push({ job, hash, category: decision.category, isBD, origin });
   }
 
@@ -1236,9 +1289,9 @@ export async function runJobAlertScan() {
   const rejectedEntries: NotifiedEntry[] = [];
   // Remember screened-out jobs so later runs spend their AI budget on new ones. A thin description
   // (failed fetch) is not trusted, so those jobs are checked again next run.
-  const rememberRejection = (c: Candidate) => {
+  const rememberRejection = (c: Candidate, certain = false) => {
     const structured = /^(Bdjobs|Teletalk)/.test(c.job.sourceName || "");
-    if (!structured && (c.job.description || "").length < 400) return;
+    if (!certain && !structured && (c.job.description || "").length < 400) return;
     rejectedEntries.push({
       hash: c.hash,
       title: c.job.title,
@@ -1322,11 +1375,12 @@ export async function runJobAlertScan() {
       { batchSize: 5, deadlineAt: screeningDeadline, delayMs: 300 }
     );
 
+    const passed: Candidate[] = [];
     for (const c of ready) {
       const v = verdicts.get(c.hash) ?? null;
       if (v === null) {
         if (c.isBD) {
-          approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: true });
+          passed.push(c);
         } else {
           aiDeferred++; // Not saved: re-evaluated next run once the AI is available again
           console.log(`   ⏸️  [AI unavailable, deferred] "${c.job.title}" at ${c.job.company}`);
@@ -1338,7 +1392,20 @@ export async function runJobAlertScan() {
         rememberRejection(c);
         continue;
       }
-      approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: c.isBD });
+      passed.push(c);
+    }
+
+    for (const c of passed) {
+      const status = await checkApplicationStatus(c.job.sourceUrl);
+      if (status === "closed") {
+        reject("No longer accepting applications", c.job, true);
+        rememberRejection(c, true);
+      } else if (status === "unknown") {
+        aiDeferred++; // Not saved: checked again next run
+        console.log(`   ⏸️  [Open status unverified, deferred] "${c.job.title}" at ${c.job.company}`);
+      } else {
+        approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: c.isBD });
+      }
     }
   }
 
@@ -1376,7 +1443,7 @@ export async function runJobAlertScan() {
 
   // ── Phase 4: deliver grouped Telegram messages (Bangladesh first); persist only what was delivered
   const messages = buildTelegramMessages(toSend, { queuedForNextRun });
-  const successfullySentEntries: NotifiedEntry[] = [];
+  let sentCount = 0;
 
   for (let i = 0; i < messages.length; i++) {
     const { text, jobs } = messages[i];
@@ -1388,15 +1455,17 @@ export async function runJobAlertScan() {
     console.log(`📤 Dispatching message ${i + 1}/${messages.length} (${jobs.length} jobs) to Telegram...`);
     const sent = await sendTelegramMessage(text);
     if (sent) {
-      for (const a of jobs) {
-        successfullySentEntries.push({
+      // Saved straight away, so a later failure or timeout cannot make these jobs go out twice
+      saveNotifiedHashes(
+        jobs.map((a) => ({
           hash: a.hash,
           title: a.job.title,
           company: a.job.company,
           sourceUrl: a.job.sourceUrl,
           notifiedAt: new Date().toISOString(),
-        });
-      }
+        }))
+      );
+      sentCount += jobs.length;
     } else {
       console.warn(`⚠️ Telegram dispatch failed for message ${i + 1}. Check bot token / chat ID.`);
     }
@@ -1417,15 +1486,9 @@ export async function runJobAlertScan() {
     return;
   }
 
-  // Persist jobs that were actually delivered, plus screened-out ones so they are not re-checked
-  if (successfullySentEntries.length > 0 || rejectedEntries.length > 0) {
-    saveNotifiedHashes([...successfullySentEntries, ...rejectedEntries]);
-    console.log(
-      `💾 Saved ${successfullySentEntries.length} sent and ${rejectedEntries.length} screened-out job hashes to notified_jobs.json.`
-    );
-  } else {
-    console.log("ℹ️ No new hashes saved (messages were not delivered or TELEGRAM_CHAT_ID not configured).");
-  }
+  // Screened-out jobs are saved too, so they are not re-checked
+  if (rejectedEntries.length > 0) saveNotifiedHashes(rejectedEntries);
+  console.log(`💾 Saved ${sentCount} sent and ${rejectedEntries.length} screened-out job hashes to notified_jobs.json.`);
 }
 
 // Direct execution when invoked from CLI

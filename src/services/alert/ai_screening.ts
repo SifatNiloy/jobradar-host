@@ -1,6 +1,6 @@
 import { generateWithGemini, isGeminiAvailable } from "../ai/gemini";
 import { ALERT_CANDIDATE, describeCandidateForPrompt } from "./candidate_profile";
-import { AlertCategoryId, getCategoryMeta } from "./alert_categories";
+import { AlertCategoryId, getCategoryMeta, isBankEmployer } from "./alert_categories";
 import { detectRequiredExperienceYears } from "./eligibility_rules";
 
 export interface AiScreenInput {
@@ -20,6 +20,7 @@ export interface AiScreenVerdict {
   educationOk: boolean;
   cgpaOk: boolean;
   genderOk: boolean;
+  wantedOk: boolean;
   passed: boolean;
   reason: string;
 }
@@ -33,6 +34,10 @@ function clipDescription(description: string): string {
   return `${description.slice(0, DESC_HEAD_CHARS)} [...] ${description.slice(-DESC_TAIL_CHARS)}`;
 }
 
+function isBankJob(job: AiScreenInput): boolean {
+  return job.category === "banking" || isBankEmployer(job.company, job.title);
+}
+
 function buildPrompt(batch: AiScreenInput[]): string {
   const jobs = batch.map((j, i) => ({
     id: i + 1,
@@ -42,6 +47,7 @@ function buildPrompt(batch: AiScreenInput[]): string {
     location: j.isBangladesh && /^\s*(?:bangladesh|বাংলাদেশ)\s*$/i.test(j.location) ? "Not stated" : j.location,
     category: getCategoryMeta(j.category).label,
     based_in_bangladesh: j.isBangladesh,
+    is_bank: isBankJob(j),
     description: clipDescription(j.description || ""),
   }));
 
@@ -52,7 +58,7 @@ Only fail a job for a concrete, explicit blocker written in the posting.
 CANDIDATE
 ${describeCandidateForPrompt()}
 
-CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is; only these six checks matter.
+CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is; only these seven checks matter.
 1. isJobVacancy: an employer is hiring for a real position (not an article, course, guide, listing page, or ad for a product).
 2. geoEligible: someone who lives in Dhaka city and CANNOT work outside it can get this job.
    For jobs in Bangladesh: TRUE if the work is in Dhaka city or from home. Also TRUE for "Anywhere in Bangladesh" / nationwide postings (the placement may be in Dhaka), and when the location is "Not stated" and the description names no work place: never fail a job just because its location is missing. FALSE if the job must be based, posted or regularly travelled for outside Dhaka city (Gazipur, Narayanganj, Savar and Tongi count as outside).
@@ -70,14 +76,22 @@ CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is
 5. cgpaOk: FALSE only if a MANDATORY minimum CGPA of ${ALERT_CANDIDATE.education.bachelorCgpaBelow.toFixed(2)} or higher (4.00 scale), or First Class / First Division, is required for the Bachelor's degree specifically or for ALL academic levels / every exam.
    TRUE for: SSC/HSC GPA rules (5.00 scale); Master's-only CGPA rules; "no third class/division"; "at least one / two first divisions" (the candidate's SSC/HSC results can satisfy these); "preferred" CGPA; a CGPA below ${ALERT_CANDIDATE.education.bachelorCgpaBelow.toFixed(2)} (e.g. 2.50, 2.75).
 6. genderOk: FALSE only if the posting accepts female applicants only. "Male/Female", "female candidates are encouraged / preferred" or no mention → TRUE.
-passed = all six are TRUE.
+7. wantedOk: the candidate refuses some jobs. FALSE if any of these apply:
+   (a) the employer is in the garments / apparel, textile, poultry or power-generation industry, or a background in one is asked;
+   (b) beauty parlour or salon work;
+   (c) routine clerical or counter work: data entry, computer operator or typist, office assistant, receptionist / front desk, call centre or telecalling, showroom or retail counter sales, medical information officer, or a job whose ONLY stated skill is MS Word / Excel. These are NOT in (c) and stay TRUE: B2B, corporate or software sales, business development, every kind of marketing, MIS / data / reporting, HR, admin, operations and trainee officer roles. When unsure, TRUE;
+   (d) it requires 2 or more years of DevOps experience;
+   (e) it is a UI/UX, graphic or other design role;
+   (f) the posting says it no longer accepts applications.
+   Bank jobs ("is_bank": true) are exempt from (a), (b) and (c).
+passed = all seven are TRUE.
 reason = one short sentence naming the blocker, or "Eligible".
 
 JOBS
 ${JSON.stringify(jobs, null, 1)}
 
 Respond with a JSON array only, one object per job in the same order:
-[{"id":1,"isJobVacancy":true,"geoEligible":true,"experienceOk":true,"educationOk":true,"cgpaOk":true,"genderOk":true,"passed":true,"reason":"Eligible"}]`;
+[{"id":1,"isJobVacancy":true,"geoEligible":true,"experienceOk":true,"educationOk":true,"cgpaOk":true,"genderOk":true,"wantedOk":true,"passed":true,"reason":"Eligible"}]`;
 }
 
 function parseVerdicts(raw: string, size: number): Array<AiScreenVerdict | null> {
@@ -105,7 +119,9 @@ function parseVerdicts(raw: string, size: number): Array<AiScreenVerdict | null>
     const educationOk = bool(item.educationOk);
     const cgpaOk = bool(item.cgpaOk);
     const genderOk = bool(item.genderOk);
-    const passed = isJobVacancy && geoEligible && experienceOk && educationOk && cgpaOk && genderOk && bool(item.passed);
+    const wantedOk = bool(item.wantedOk);
+    const passed =
+      isJobVacancy && geoEligible && experienceOk && educationOk && cgpaOk && genderOk && wantedOk && bool(item.passed);
     out[idx] = {
       isJobVacancy,
       geoEligible,
@@ -113,6 +129,7 @@ function parseVerdicts(raw: string, size: number): Array<AiScreenVerdict | null>
       educationOk,
       cgpaOk,
       genderOk,
+      wantedOk,
       passed,
       reason: typeof item.reason === "string" ? item.reason.trim().slice(0, 240) : passed ? "Eligible" : "Not eligible",
     };
@@ -128,8 +145,17 @@ export function applyExperienceLimit(verdict: AiScreenVerdict, description: stri
   if (verdict.experienceOk) return verdict;
   const required = detectRequiredExperienceYears(description);
   if (!required || required.years > ALERT_CANDIDATE.maxRequiredExperienceYears) return verdict;
-  const passed = verdict.isJobVacancy && verdict.geoEligible && verdict.educationOk && verdict.cgpaOk && verdict.genderOk;
+  const { isJobVacancy, geoEligible, educationOk, cgpaOk, genderOk, wantedOk } = verdict;
+  const passed = isJobVacancy && geoEligible && educationOk && cgpaOk && genderOk && wantedOk;
   return { ...verdict, experienceOk: true, passed, reason: passed ? "Eligible" : verdict.reason };
+}
+
+/** Bank jobs are always wanted: only design, DevOps or a closed posting may rule one out as unwanted. */
+export function applyBankExemption(verdict: AiScreenVerdict, job: AiScreenInput): AiScreenVerdict {
+  if (verdict.wantedOk || !isBankJob(job) || /devops|design|accepting|closed|filled/i.test(verdict.reason)) return verdict;
+  const { isJobVacancy, geoEligible, experienceOk, educationOk, cgpaOk, genderOk } = verdict;
+  const passed = isJobVacancy && geoEligible && experienceOk && educationOk && cgpaOk && genderOk;
+  return { ...verdict, wantedOk: true, passed, reason: passed ? "Eligible" : verdict.reason };
 }
 
 /**
@@ -171,7 +197,7 @@ export async function screenJobsWithAI(
 
     batch.forEach((j, idx) => {
       const v = verdicts[idx];
-      results.set(j.key, v ? applyExperienceLimit(v, j.description) : v);
+      results.set(j.key, v ? applyBankExemption(applyExperienceLimit(v, j.description), j) : v);
     });
     if (options.delayMs) await new Promise((r) => setTimeout(r, options.delayMs));
   }

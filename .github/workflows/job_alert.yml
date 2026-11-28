@@ -58,16 +58,24 @@ jobs:
         run: npx tsx scripts/job_alert.ts
 
       - name: Commit Updated Notified Jobs State
+        if: always() # Even after a failed run, jobs already sent must be remembered
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
           git config user.name "JobRadar Bot"
           git config user.email "jobradar-bot@users.noreply.github.com"
           git add data/notified_jobs.json
-          if ! git diff --staged --quiet; then
-            echo "Changes detected in notified_jobs.json. Committing..."
-            git commit -m "chore(alert): update notified jobs state [skip ci]"
-            git pull --rebase origin ${{ github.ref_name }} || git rebase --abort || true
-            git push origin ${{ github.ref_name }} || echo "Push rejected or collision; state will sync on next cycle."
-          else
+          if git diff --staged --quiet; then
             echo "No changes to notified_jobs.json. Nothing to commit or push."
+            exit 0
           fi
-
+          git commit -m "chore(alert): update notified jobs state [skip ci]"
+          for attempt in 1 2 3; do
+            if git pull --rebase origin "$BRANCH" && git push origin "HEAD:$BRANCH"; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((attempt * 10))
+          done
+          echo "::error::Could not save the sent-job history; the next run may repeat these jobs."
+          exit 1
