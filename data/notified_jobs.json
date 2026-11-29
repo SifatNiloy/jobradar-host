@@ -6572,5 +6572,555 @@
     "sourceUrl": "https://bd.linkedin.com/jobs/view/threat-hunter-purple-team-operator-at-sixgen-4494243295",
     "notifiedAt": "2026-11-29T04:08:44.587Z",
     "status": "rejected"
+  },
+  {
+    "hash": "cfe5c8bfba4e40c4b5aa3d5aeacb2d79796d7a7145f32ef322b53e8dd4a58af1",
+    "title": "Applied AI Engineer (Computer Vision and LLM)",
+    "company": "Betopia Limited",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/applied-ai-engineer-computer-vision-and-llm-at-betopia-limited-4496076431",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "b6edc6d8eae5e9f0062682572da8341d5a2e8e439d4bdd7b71abf655f4c68262",
+    "title": "AI/ML Engineer",
+    "company": "A WELL KNOWN COMPANY",
+    "sourceUrl": "https://bdjobs.com/h/details/1561251",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "d7865ce12a0ffe9c4e614c3f1736728c63508ef768e67c7ff13e9ad917cf9c4f",
+    "title": "AI Engineer",
+    "company": "Enerzyz",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/ai-engineer-at-enerzyz-4494611751",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "79027a814b48a8282b46616017dbcd2c7c6f2c9278571041f37705a912263b93",
+    "title": "AI Engineer II",
+    "company": "Hinge Health",
+    "sourceUrl": "https://jobs.ashbyhq.com/hinge-health/7564ec75-617b-4065-8da6-72210460a6ef/application",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "9137248c90f5df32fb4b6f847ac5e14efc30ce758968c7a12f46ec0d4c566f69",
+    "title": "Editorial Reviewer - Data Science & Big Data Analytics",
+    "company": "Cactus Communications",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/editorial-reviewer-data-science-big-data-analytics-at-cactus-communications-4480658722",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "6f80f407717187cafdaa110a1d29af47c3ad1bc50503c0b140010246055cdf22",
+    "title": "Assistant Manager - IT & Software",
+    "company": "Tisha Marketing Company",
+    "sourceUrl": "https://bdjobs.com/h/details/1561702",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "64e7fb7e159b9dc3146a2af4112dfb5552a2ac0c36ad41a138c345582df27c7b",
+    "title": "Officer / Executive - Digital Transformation & ERP",
+    "company": "Comfort Construction Ltd.",
+    "sourceUrl": "https://bdjobs.com/h/details/1561658",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "ab1592e346bbbeb323fc8d3015c94eb5ecefb35afd11d5bc73a388e1602ff1fe",
+    "title": "Intern - IT",
+    "company": "Quantix Technologies",
+    "sourceUrl": "https://bdjobs.com/h/details/1560994",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "9a52df01e3e03869563f97acc52d6eb1d9f04a158b8d96532a2bfd51fc9b3592",
+    "title": "Officer (IT & Digital Marketer)",
+    "company": "nextjobz",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/officer-it-digital-marketer-at-nextjobz-4486636863",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "a82b2358d0ae33ea0fdaf87ec8c03a5aada505d04d70f10e2effd464362a4d60",
+    "title": "Assistant Information Security Analyst, Information Technology",
+    "company": "IDLC Finance PLC",
+    "sourceUrl": "https://bdjobs.com/h/details/1561763",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "6850c1a0f6d4c0f0d25bae912fcf0c579a2713133ba2b23eaf08344763184d9d",
+    "title": "Database Administrator (DBA), Information Technology",
+    "company": "IDLC Finance PLC",
+    "sourceUrl": "https://bdjobs.com/h/details/1560973",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "2c58e7b1258e59735b91ca88e55e4e4c523eaf27747c87b32ee92071be5f4927",
+    "title": "Database Administrator (DBA)",
+    "company": "IDLC Finance PLC",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/database-administrator-dba-at-idlc-finance-plc-4495395855",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "b48ff82812283e29b0668fa8046a87d48773afa9ec322bd3b37cae2467061833",
+    "title": "IT Support Executive",
+    "company": "Chemist Box",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/it-support-executive-at-chemist-box-4495384798",
+    "notifiedAt": "2026-11-29T19:42:35.250Z"
+  },
+  {
+    "hash": "aedfff6cb13a67388eb10ecea37f36d5c6d8ab7c61cb0d073084237293f4dc95",
+    "title": "Unilever Future Leaders Programme 2026 (Fellowship)",
+    "company": "Unilever Bangladesh",
+    "sourceUrl": "https://opportunity-universe.com/en/opportunity/21058-unilever-future-leaders-programme-2026",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "2030627070c596853173acaa90156080d72754b589eb412940d77821ab4da8f5",
+    "title": "Card Recovery Officer (JO to Officer)",
+    "company": "The Premier Bank PLC",
+    "sourceUrl": "https://bdjobs.com/h/details/1561885",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "1886968880505c9b99b972eb150b5164bf45389597854d087adb85a58bea7fea",
+    "title": "Assistant Relationship Officer, Merchant Business, Cards",
+    "company": "A Reputed Private Commercial Bank",
+    "sourceUrl": "https://bdjobs.com/h/details/1561750",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "6e71c1be83af9b1376c60d1dd2bf8e92ec1e4a127d319fde993d8f48f838f8f2",
+    "title": "Retail Recovery Officer (JO to Officer)",
+    "company": "The Premier Bank PLC",
+    "sourceUrl": "https://bdjobs.com/h/details/1561791",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "7cc5abd86f9aac419f8784ffe6b1b242fd0fe1c4e3f1a62eb2a6b35cb260c9cc",
+    "title": "Assistant Officer/Officer, Underwriting (Analyst), Retail Business & Small Business",
+    "company": "A Reputed Bank",
+    "sourceUrl": "https://bdjobs.com/h/details/1561801",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "2f7cb9cf68be585be00863dfd00af92ffee3214d76e0396a5c6b57cb8ade2517",
+    "title": "Field Executive",
+    "company": "Akbar Enterprise CLS Agent Pubali Bank PLC",
+    "sourceUrl": "https://bdjobs.com/h/details/1558799",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "932856ca54a92f589d4838cdb5b4d678f4a5a7a5c5df1dda5886b7725c94c079",
+    "title": "Teaching Assistant, Junior School",
+    "company": "Aga Khan Academy Dhaka",
+    "sourceUrl": "https://bdjobs.com/h/details/1561419",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "bf2bb8f2091a49a0fe326a5eded86587670aa57523e0ed8a7b048cc553815b27",
+    "title": "গণিত শিক্ষক (স্থায়ী)",
+    "company": "Basic Education Care (Armanitola)",
+    "sourceUrl": "https://bdjobs.com/h/details/1561537",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "f0826af26b1a9c7dbb52b0e46923fd24a28ed5f81e4dae6726eda3f690d62177",
+    "title": "সহকারী শিক্ষক/শিক্ষিকা",
+    "company": "Ambia Ideal Academy",
+    "sourceUrl": "https://bdjobs.com/h/details/1561053",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "41cfc66f15135b5be5561c0866c81ca664d4fba91cbf1c9d4444883121a68765",
+    "title": "Teacher",
+    "company": "Bangladesh International Tutorial",
+    "sourceUrl": "https://bdjobs.com/h/details/1560472",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "7cdaa894d9e700aebb2a19d7b90320d63f132eba4b12e2fed9c7d0eb3e0c5bb3",
+    "title": "Math & English Teacher (Junior Section)-Green Ridge International School",
+    "company": "nextjobz",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/math-english-teacher-junior-section-green-ridge-international-school-at-nextjobz-4490141850",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "97e19c36bd55d2f735e77066470c014c4213b5740779b8e0760b32ac43462a24",
+    "title": "Digital Marketing Executive",
+    "company": "iZone Computer",
+    "sourceUrl": "https://bdjobs.com/h/details/1561895",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "e1c4bc4e31fa2470c113502dc5348c557b46a81bce61b3cd7d5afaca2676e66f",
+    "title": "Junior Digital Marketing Executive",
+    "company": "The Mihan engineers",
+    "sourceUrl": "https://bdjobs.com/h/details/1561283",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "f8134242461f912399a55c6d051e0892a20d8c9b90e0924ff2c82f184be20dcf",
+    "title": "Search Engine Optimization Specialist",
+    "company": "SHAKIL EDUCATION GROUP",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/search-engine-optimization-specialist-at-shakil-education-group-4496070559",
+    "notifiedAt": "2026-11-29T19:42:37.114Z"
+  },
+  {
+    "hash": "87b5ff31a3b58967d876fc8122869428d1acbf8e69200928fb7a7e85c227a686",
+    "title": "Executive - Online & Corporate Sales",
+    "company": "iKOPU BD",
+    "sourceUrl": "https://bdjobs.com/h/details/1561317",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "2027daf1a63568832fc7a2f2cdc314ea1204d510ee019d24915063d6863bdbc8",
+    "title": "Digital Marketing Expert (05 Vacancies)",
+    "company": "Digital Marketing Solution (Pvt.) Ltd.",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/digital-marketing-expert-05-vacancies-at-digital-marketing-solution-pvt-ltd-4495352677",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "56102c61761950657a0e811f88c4c6e07df42d762d5a086149945a3fa98f01c8",
+    "title": "Sales Development Representative (Bangladesh)",
+    "company": "Commure",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/sales-development-representative-bangladesh-at-commure-4468359120",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "0034f55dbefbe3f2d56a739cb4236c8d5bb55a69b53b7c949cda1120a0ee43f3",
+    "title": "Freelance Paid Ads & Lead Generation Specialist",
+    "company": "Car Concept",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/freelance-paid-ads-lead-generation-specialist-at-car-concept-4493970480",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "6bba3f885007d3283a28c03d7d4434c1d09479275e5e2f0895e859d6f6d44533",
+    "title": "Sales Engineer",
+    "company": "Everllence",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/sales-engineer-at-everllence-4493933668",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "80502096b51e2f067c733fa8f555d1c9c68635dc6151823e4532c82c93879cbb",
+    "title": "Assistant Manager - Partnerships and Agent Management",
+    "company": "MyTravaly",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/assistant-manager-partnerships-and-agent-management-at-mytravaly-4494316555",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "a923c254f5e852ff9a3ec7bbc775c53caa700bc90501cddb2f3d482bfd6ca0f2",
+    "title": "Sales Engineer - Bangladesh",
+    "company": "AMMEGA",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/sales-engineer-bangladesh-at-ammega-4491855485",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "10179f974538ab5aecc93da8ee665a46c05baa566a9dc313ae39d56e8c1e26f9",
+    "title": "Senior Executive-Courier and Logistics Operations",
+    "company": "Shahin E Mart",
+    "sourceUrl": "https://bdjobs.com/h/details/1561499",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "a11e64d147e78906267b164b04ceb41d73b4e4002f49f3e55e6334d6b1b2542c",
+    "title": "Facebook Page Moderator (E-commerce)",
+    "company": "Ap.com",
+    "sourceUrl": "https://bdjobs.com/h/details/1561420",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "9f95ea0fee2ce7e428176c628e89ab801e14f1bcd8a5c985254765b225ddb02a",
+    "title": "Video Data Collection Specialist (Bengali)",
+    "company": "Thoth AI",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/video-data-collection-specialist-bengali-at-thoth-ai-4493497526",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "b4dff5d1d1014ef6639020658beb80176452c6abe4adda5e862785bce1081faa",
+    "title": "Engineer III",
+    "company": "Huawei Technologies",
+    "sourceUrl": "https://bdjobs.com/h/details/1561855",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "24a7b867f67d18e7c7c484e59988b2cd993b0d3eb55f44cf59583835fb244a01",
+    "title": "Product Expert",
+    "company": "Huawei Technologies",
+    "sourceUrl": "https://bdjobs.com/h/details/1561848",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "6545ac52760dad8df277930229832fdecf0112372f308e9e6a7db37a1d7a81c0",
+    "title": "Executive/Sr. Executive, Market Survey",
+    "company": "building technology & ideas ltd.",
+    "sourceUrl": "https://bdjobs.com/h/details/1561666",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "f18487a95670e8ffa6e51e0722c8dcb4799f44d5198acef3f13344f4b47bddc5",
+    "title": "Vendor & Client Relationship Executive",
+    "company": "Sylvan Tech Solutions",
+    "sourceUrl": "https://bdjobs.com/h/details/1561529",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "8439fe903e9825eb0113fe811b97465ee016cd72ac991a6ab8c8b97a8afcdd61",
+    "title": "Visa Officer",
+    "company": "ABROAD ZONE BANGLADESH",
+    "sourceUrl": "https://bdjobs.com/h/details/1561456",
+    "notifiedAt": "2026-11-29T19:42:38.970Z"
+  },
+  {
+    "hash": "908e1d04ede18a0c39660a52573209f6a15d84c07fe55d56588ed69c86117b0b",
+    "title": "Executive (Commercial)",
+    "company": "Big Sunshine (BD)",
+    "sourceUrl": "https://bdjobs.com/h/details/1561383",
+    "notifiedAt": "2026-11-29T19:42:40.789Z"
+  },
+  {
+    "hash": "f4ff1183a4456e3414522faffee897e4dbd3495542009440c9b5bde7c9bd89ba",
+    "title": "HR, Admin Officer",
+    "company": "ARM Super Food Products Ltd",
+    "sourceUrl": "https://bdjobs.com/h/details/1561291",
+    "notifiedAt": "2026-11-29T19:42:40.789Z"
+  },
+  {
+    "hash": "57f396388a1fb687f9416b032fd03f4ccd3ab3fd6c03ab4e6ec519f54adb04c4",
+    "title": "Distribution Officer for Factory",
+    "company": "ARM Super Food Products Ltd",
+    "sourceUrl": "https://bdjobs.com/h/details/1561292",
+    "notifiedAt": "2026-11-29T19:42:40.789Z"
+  },
+  {
+    "hash": "02fe9bcc39fbdb1f477e9eeab3dff1b6ef6a4e81c4daeaef62064d10cc51dcc0",
+    "title": "অনলাইন মার্কেটিং অফিসার",
+    "company": "মিজান পাবলিশার্স",
+    "sourceUrl": "https://bdjobs.com/h/details/1560111",
+    "notifiedAt": "2026-11-29T19:42:40.789Z"
+  },
+  {
+    "hash": "c6392718f91cf8da39af12bb68a95fceb9fd3a41340edcccd3a77bef32c4469b",
+    "title": "Junior Executive",
+    "company": "Jobs at MNC & Others in BD",
+    "sourceUrl": "https://www.facebook.com/groups/1716786438611019/",
+    "notifiedAt": "2026-11-29T19:42:40.789Z"
+  },
+  {
+    "hash": "459c51a1f8efc0db0ba1cdeb6028da92c13d8eea10fb3290d6d3b945a2418eed",
+    "title": "Machine Learning Engineer 2",
+    "company": "Twilio",
+    "sourceUrl": "https://weworkremotely.com/remote-jobs/twilio-machine-learning-engineer-2",
+    "notifiedAt": "2026-11-29T19:42:42.609Z"
+  },
+  {
+    "hash": "1e39c8e9d53c57ff51001284f7bbf601f7e1f3d7f8d62f3d388755cfbd1b8990",
+    "title": "Machine Learning PhD Positions",
+    "company": "ML Scientist",
+    "sourceUrl": "https://mlscientist.com/category/phd-positions/",
+    "notifiedAt": "2026-11-29T19:42:42.609Z"
+  },
+  {
+    "hash": "df2b5d6a1a6953ded0709d5ef7c962462e3e60505287b22b17472cec0185d143",
+    "title": "PhD Researcher in Crystal Plasticity and Uncertainty Quantification",
+    "company": "KU Leuven",
+    "sourceUrl": "https://euraxess.ec.europa.eu/jobs/483715",
+    "notifiedAt": "2026-11-29T19:42:42.609Z"
+  },
+  {
+    "hash": "8ddbe9f23e1b6e5fc8d9c96d4d9b2b62151fd48288c3b0196873553d7bfa4ccb",
+    "title": "Sales Promotion Officer (AgroVet)",
+    "company": "SQUARE Pharmaceuticals PLC.",
+    "sourceUrl": "https://bdjobs.com/h/details/1561620",
+    "notifiedAt": "2026-11-29T19:40:15.238Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "02933c2dca428886c0426621219c054c03ab180a3c7794487bae2691065be10d",
+    "title": "GIS & Geospatial Analyst",
+    "company": "Geo Static Engineering Limited",
+    "sourceUrl": "https://bdjobs.com/h/details/1560644",
+    "notifiedAt": "2026-11-29T19:40:15.238Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "5945676b9fdbec7964778f0ce3f3a57273cf37f57b49caca50ab804f40b059f9",
+    "title": "AI Data Quality Enforcement Expert",
+    "company": "TikTok",
+    "sourceUrl": "https://vn.linkedin.com/jobs/view/ai-data-quality-enforcement-expert-at-tiktok-4492523562",
+    "notifiedAt": "2026-11-29T19:41:15.179Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "9226241334817480cde31305da6af125a7a91dfae1d772300c769004ff2e482b",
+    "title": "Software Engineer III, Site Reliability Engineering",
+    "company": "Google",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/software-engineer-iii-site-reliability-engineering-at-google-4484574731",
+    "notifiedAt": "2026-11-29T19:41:15.179Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "33c8633de023ea8c23a3f40de725fe43c0b95405688fd8fbbd92147c86601b5a",
+    "title": "Remote AI Data Annotation Specialist (Detroit)",
+    "company": "RemoExperts",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/remote-ai-data-annotation-specialist-detroit-at-remoexperts-4446720821",
+    "notifiedAt": "2026-11-29T19:41:15.179Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "bb295ab4b08a538c61026a7086541478419bbdc202f72ce08c5234ddafd4a234",
+    "title": "AI Engineer",
+    "company": "Big Entities",
+    "sourceUrl": "https://pk.linkedin.com/jobs/view/ai-engineer-at-big-entities-4494037762",
+    "notifiedAt": "2026-11-29T19:41:15.180Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "bfd78d0d434c8dab5830bd84d17eab8446e10e8f6f2451ce87cde3b19d55bc9f",
+    "title": "Business Development Representative [German Fluency]",
+    "company": "Vanta",
+    "sourceUrl": "https://ie.linkedin.com/jobs/view/business-development-representative-german-fluency-at-vanta-4484366786",
+    "notifiedAt": "2026-11-29T19:41:15.184Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "593acade44ac64765569cbd9afc67a259479597df3f47a7e30b02d48f7fdcac7",
+    "title": "SEO Specialist",
+    "company": "Dintellects Solutions",
+    "sourceUrl": "https://in.linkedin.com/jobs/view/seo-specialist-at-dintellects-solutions-4493427326",
+    "notifiedAt": "2026-11-29T19:41:15.184Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "ba719287fca2498f4649a69b552067a5402c771c03d86a20449d41ca0dfd0386",
+    "title": "Sales Development Representative, Melbourne",
+    "company": "Brandwatch",
+    "sourceUrl": "https://au.linkedin.com/jobs/view/sales-development-representative-melbourne-at-brandwatch-4470691089",
+    "notifiedAt": "2026-11-29T19:41:15.186Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "732377d75e70b4107ec0bf8a1ee09b21ce06ef8af367a9c1fb443bcdeed950ad",
+    "title": "AI Quality Analyst, AI & Innovation",
+    "company": "Lockton",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/ai-quality-analyst-ai-innovation-at-lockton-4487719148",
+    "notifiedAt": "2026-11-29T19:41:15.187Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "5777ba0716234485827e0b8f5736d10e334a796dc0260538b6c43acb7bb09c84",
+    "title": "Data Scientist",
+    "company": "Altametris",
+    "sourceUrl": "https://fr.linkedin.com/jobs/view/data-scientist-at-altametris-4495030647",
+    "notifiedAt": "2026-11-29T19:41:15.188Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "071374d2a326b108fb02d52e39baab5f640ea04109f76f8a804ae02e87f4816b",
+    "title": "Data Annotator",
+    "company": "Neko Health",
+    "sourceUrl": "https://se.linkedin.com/jobs/view/data-annotator-at-neko-health-4495877804",
+    "notifiedAt": "2026-11-29T19:41:15.188Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "67b692535320929ad87290250bb978cbfad9aee890552b8cd4ca6d7df2625da4",
+    "title": "Data Scientist GenAI",
+    "company": "Prima",
+    "sourceUrl": "https://it.linkedin.com/jobs/view/data-scientist-genai-at-prima-4494186300",
+    "notifiedAt": "2026-11-29T19:41:18.148Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "20b4654342de55267af78a6cd01ddba4962d4e1ce5abf541c2a292dbe0374eae",
+    "title": "Sales Development Representative",
+    "company": "Connecteam",
+    "sourceUrl": "https://au.linkedin.com/jobs/view/sales-development-representative-at-connecteam-4494139755",
+    "notifiedAt": "2026-11-29T19:41:18.148Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "9912c7bf213280ae9fc9f625607623cafecd520d4fa602ea067590a7265c1ae9",
+    "title": "Sales Development Representative I (Full Time) United States Splunk",
+    "company": "Cisco",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/sales-development-representative-i-full-time-united-states-splunk-at-cisco-4487215575",
+    "notifiedAt": "2026-11-29T19:41:18.148Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "ff56738d983b997dbc75dad2514f0b177ef4a08837828323cf0a05047a26b2ed",
+    "title": "Data Annotator",
+    "company": "ALLSTARSIT",
+    "sourceUrl": "https://bg.linkedin.com/jobs/view/data-annotator-at-allstarsit-4495273910",
+    "notifiedAt": "2026-11-29T19:41:18.148Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "075ab4e1f06adbb4d53dae92feae3b6e06d569e2862373b91ee308e8f3955309",
+    "title": "Data Annotator - English",
+    "company": "HCLTech",
+    "sourceUrl": "https://ie.linkedin.com/jobs/view/data-annotator-english-at-hcltech-4495811366",
+    "notifiedAt": "2026-11-29T19:41:19.126Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "2fc5d41de1c2ba0d59271dbd7f43aba6dcf8433c4c9a26d88c5d35b363a579ac",
+    "title": "Site Reliability Engineer in Hardware Infrastructure",
+    "company": "Nebius",
+    "sourceUrl": "https://jobicy.com/jobs/164853-site-reliability-engineer-in-hardware-infrastructure-2",
+    "notifiedAt": "2026-11-29T19:41:20.391Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "648533ac956eb08d1e62d67f4ef49452a88f8963c09bc29700b15976358cea2d",
+    "title": "Detection & Security Automation Engineer (m/w/d)",
+    "company": "virtual7 GmbH",
+    "sourceUrl": "https://www.arbeitnow.com/jobs/companies/virtual7-gmbh/remote-detection-security-automation-engineer-bonn-178409",
+    "notifiedAt": "2026-11-29T19:41:20.393Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "184d811e25f9e930a3f08a085aabcb0da0091c4e58d1cd9686ee6b42768b1eda",
+    "title": "Solutions Engineer Intern 2027 (USA)",
+    "company": "Pinterest",
+    "sourceUrl": "https://weworkremotely.com/remote-jobs/pinterest-solutions-engineer-intern-2027-usa",
+    "notifiedAt": "2026-11-29T19:41:22.799Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "b9ee9c164ce77224c9fad71de382cccf05dcc5bd435a73d9c8acde5a169edf2c",
+    "title": "Presales System Engineer, Territory - PACA (Remote: Marseille or Aix-based)",
+    "company": "purestorage",
+    "sourceUrl": "https://www.arbeitnow.fr/jobs/companies/purestorage/presales-system-engineer-territory-paca-remote-marseille-or-aix-based-352246",
+    "notifiedAt": "2026-11-29T19:41:22.799Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "66a7ffa460016b3f5dbda0459aa2497aa651dd2517a4db784474ab0e8ccc66ea",
+    "title": "Manual QA Engineer (Game Client)",
+    "company": "Playson",
+    "sourceUrl": "https://jobicy.com/jobs/164887-manual-qa-engineer-game-client-3",
+    "notifiedAt": "2026-11-29T19:41:22.799Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "4ed9268be9834b7be674001fd1168a134a37af44f8cb7e99ab7b642c17a56266",
+    "title": "Systems Engineer, Tech Foundations (Jira cloud)",
+    "company": "Airbnb",
+    "sourceUrl": "https://weworkremotely.com/remote-jobs/airbnb-systems-engineer-tech-foundations-jira-cloud",
+    "notifiedAt": "2026-11-29T19:41:22.799Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "49ceb9d5ddea3a734631cbedd48dc60fce8257768d6b6ace69279e692c34d0a7",
+    "title": "Commercial Executive",
+    "company": "Trade House",
+    "sourceUrl": "https://bdjobs.com/h/details/1561614",
+    "notifiedAt": "2026-11-29T19:41:30.616Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "5f6141e4abd5398637b2966ccd8ca7616ec559045d4c394b5053033484a565c5",
+    "title": "Assistant Teacher - Mathematics",
+    "company": "A reputed school",
+    "sourceUrl": "https://bdjobs.com/h/details/1561779",
+    "notifiedAt": "2026-11-29T19:42:34.664Z",
+    "status": "rejected"
   }
 ]
