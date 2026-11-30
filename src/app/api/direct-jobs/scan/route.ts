@@ -1,123 +1,93 @@
 import { NextResponse } from "next/server";
 import { spawn } from "child_process";
 import path from "path";
-import { getStoredDirectJobs, saveStoredDirectJobs } from "@/lib/direct_jobs_storage";
+import { DIRECT_RETENTION_DAYS, daysSince, getStoredDirectJobs, saveStoredDirectJobs } from "@/lib/direct_jobs_storage";
+import { runExclusive } from "@/server/json-store";
 import { DirectJob } from "@/types/direct_job";
 
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
+function runScraper(): Promise<DirectJob[]> {
+  const scriptPath = path.join(process.cwd(), "src", "services", "direct", "direct_scraper.py");
+  return new Promise((resolve) => {
+    const py = spawn("python", [scriptPath], { env: { ...process.env, PYTHONIOENCODING: "utf-8" } });
+    let stdout = "";
+    py.stdout.on("data", (d) => (stdout += d.toString("utf-8")));
+    py.stderr.on("data", () => {});
+    const timer = setTimeout(() => {
+      try {
+        py.kill();
+      } catch {
+        /* already exited */
+      }
+      resolve([]);
+    }, 90_000);
+    py.on("error", () => {
+      clearTimeout(timer);
+      resolve([]);
+    });
+    py.on("close", (code) => {
+      clearTimeout(timer);
+      if (code !== 0 || !stdout.trim()) return resolve([]);
+      try {
+        const parsed = JSON.parse(stdout.trim());
+        resolve(Array.isArray(parsed) ? parsed : []);
+      } catch (e) {
+        console.error("[direct-scan] could not parse scraper output", e);
+        resolve([]);
+      }
+    });
+  });
+}
+
+const keyOf = (j: DirectJob) => `${j.company?.toLowerCase().trim()}|${j.title?.toLowerCase().trim()}`;
+
+/** POST /api/direct-jobs/scan — run the Python scraper and merge results into the store. */
 export async function POST() {
-  try {
-    const scriptPath = path.join(process.cwd(), "src", "services", "direct", "direct_scraper.py");
+  const result = await runExclusive("direct-scan", async () => {
+    const scraped = await runScraper();
+    const existing = await getStoredDirectJobs();
 
-    const scrapedJobs: DirectJob[] = await new Promise((resolve) => {
-      const py = spawn("python", [scriptPath], {
-        env: { ...process.env, PYTHONIOENCODING: "utf-8" },
-      });
+    const byUrl = new Map<string, DirectJob>();
+    const byKey = new Map<string, DirectJob>();
+    for (const job of existing) {
+      if (job.sourceUrl) byUrl.set(job.sourceUrl, job);
+      byKey.set(keyOf(job), job);
+    }
 
-      let stdout = "";
-      let stderr = "";
-
-      py.stdout.on("data", (data) => {
-        stdout += data.toString("utf-8");
-      });
-
-      py.stderr.on("data", (data) => {
-        stderr += data.toString("utf-8");
-      });
-
-      // Allow up to 60 seconds for multi-track network scraping
-      const timer = setTimeout(() => {
-        try {
-          py.kill();
-        } catch {}
-        resolve([]);
-      }, 60000);
-
-      py.on("close", (code) => {
-        clearTimeout(timer);
-        if (code === 0 && stdout.trim()) {
-          try {
-            const parsed = JSON.parse(stdout.trim());
-            if (Array.isArray(parsed)) {
-              resolve(parsed);
-              return;
-            }
-          } catch (e) {
-            console.error("[DIRECT_JSON_PARSE_ERROR]", e);
-          }
-        }
-        resolve([]);
-      });
-    });
-
-    const existingJobs = await getStoredDirectJobs();
-    
-    // Map existing jobs by URL and normalized key for fast matching & in-place update
-    const urlMap = new Map<string, number>();
-    const titleCompMap = new Map<string, number>();
-
-    existingJobs.forEach((job, index) => {
-      if (job.sourceUrl) urlMap.set(job.sourceUrl, index);
-      const key = `${job.company?.toLowerCase().trim()}-${job.title?.toLowerCase().trim()}`;
-      titleCompMap.set(key, index);
-    });
-
-    let addedCount = 0;
-    let updatedCount = 0;
-    const merged = [...existingJobs];
-
-    for (const job of scrapedJobs) {
-      // Must be maximum 5 days old!
-      if ((job.postedDaysAgo ?? 0) > 5) continue;
-
-      const normKey = `${job.company?.toLowerCase().trim()}-${job.title?.toLowerCase().trim()}`;
-      const existingIndex = (job.sourceUrl && urlMap.has(job.sourceUrl))
-        ? urlMap.get(job.sourceUrl)!
-        : (titleCompMap.has(normKey) ? titleCompMap.get(normKey)! : -1);
-
-      if (existingIndex >= 0) {
-        // Update existing opportunity with fresh details & recency
-        const prev = merged[existingIndex];
-        merged[existingIndex] = {
-          ...prev,
+    const fresh: DirectJob[] = [];
+    let added = 0;
+    let updated = 0;
+    for (const job of scraped) {
+      if (daysSince(job.postedDate, job.postedDaysAgo) > DIRECT_RETENTION_DAYS) continue;
+      const prev = (job.sourceUrl && byUrl.get(job.sourceUrl)) || byKey.get(keyOf(job));
+      if (prev) {
+        Object.assign(prev, {
           ...job,
-          id: prev.id, // Preserve original ID
+          id: prev.id,
           postedDate: job.postedDate || prev.postedDate,
-          postedAgo: job.postedAgo || prev.postedAgo,
-          postedDaysAgo: job.postedDaysAgo ?? prev.postedDaysAgo,
           deadline: job.deadline || prev.deadline,
           postSnippet: job.postSnippet || prev.postSnippet,
           howToApply: job.howToApply || prev.howToApply,
           suitabilityScore: job.suitabilityScore || prev.suitabilityScore,
           suitabilityReason: job.suitabilityReason || prev.suitabilityReason,
-        };
-        updatedCount++;
+        });
+        updated++;
       } else {
-        // New opportunity discovered
-        merged.unshift(job);
-        addedCount++;
-        if (job.sourceUrl) urlMap.set(job.sourceUrl, 0);
-        titleCompMap.set(normKey, 0);
+        fresh.push(job);
+        if (job.sourceUrl) byUrl.set(job.sourceUrl, job);
+        byKey.set(keyOf(job), job);
+        added++;
       }
     }
 
-    // Strictly enforce maximum 5 days old rule across all stored jobs
-    const strictlyFresh = merged.filter((j) => (j.postedDaysAgo ?? 0) <= 5);
+    const saved = await saveStoredDirectJobs([...fresh, ...existing]);
+    return { scannedCount: scraped.length, addedCount: added, updatedCount: updated, totalCount: saved.length };
+  });
 
-    // Save updated opportunities to database
-    await saveStoredDirectJobs(strictlyFresh);
-
-    return NextResponse.json({
-      success: true,
-      scannedCount: scrapedJobs.length,
-      addedCount,
-      updatedCount,
-      totalCount: strictlyFresh.length,
-    });
-  } catch (error) {
-    console.error("[DIRECT_JOBS_SCAN_ERROR]", error);
-    return NextResponse.json(
-      { success: false, error: "Direct scan failed" },
-      { status: 500 }
-    );
+  if (!result) {
+    return NextResponse.json({ success: false, error: "A scan is already running" }, { status: 409 });
   }
+  return NextResponse.json({ success: true, ...result });
 }

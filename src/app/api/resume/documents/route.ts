@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getResumeDocument, listResumeSummaries, saveResumeDocument } from "@/server/resume/store";
+import { ensureCareerProfile, newDocumentShell, sanitizeDesign } from "@/server/resume/service";
+import { assembleSections } from "@/lib/resume/assemble";
+import { newId } from "@/lib/resume/text";
+
+export const dynamic = "force-dynamic";
+
+/** GET /api/resume/documents — summaries of every saved resume / CV. */
+export async function GET() {
+  return NextResponse.json({ documents: listResumeSummaries() });
+}
+
+/**
+ * POST /api/resume/documents
+ *   { action: "duplicate", sourceId }                     copy an existing document
+ *   { action: "from-profile", format, template, title }   untailored document from the career profile
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    if (body.action === "duplicate") {
+      const source = getResumeDocument(String(body.sourceId || ""));
+      if (!source) return NextResponse.json({ error: "Document not found" }, { status: 404 });
+      const now = new Date().toISOString();
+      const copy = { ...structuredClone(source), id: newId("res"), name: `${source.name} (copy)`, createdAt: now, updatedAt: now };
+      saveResumeDocument(copy);
+      return NextResponse.json({ document: copy });
+    }
+
+    const format = body.format === "cv" ? "cv" : "resume";
+    const template = body.template || (format === "cv" ? "academic" : "classic");
+    const career = await ensureCareerProfile();
+    const doc = newDocumentShell({
+      format,
+      target: { jobTitle: String(body.title || career.basics.headline || "General").slice(0, 160) },
+      basics: structuredClone(career.basics),
+      sections: assembleSections(career, { format, templateId: template }),
+      design: sanitizeDesign({ template }, template),
+      generatedBy: "blank",
+    });
+    saveResumeDocument(doc);
+    return NextResponse.json({ document: doc });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not create document" }, { status: 500 });
+  }
+}

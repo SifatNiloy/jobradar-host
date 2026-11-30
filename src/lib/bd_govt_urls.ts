@@ -1,4 +1,4 @@
-import { BdGovtJob, BdJobSector } from "@/types/bd_govt_job";
+import { BdJobSector } from "@/types/bd_govt_job";
 
 const KNOWN_AUTHORITY_URLS: Record<string, { circular: string; apply: string }> = {
   // --- Major National Commissions & Directorates ---

@@ -29,26 +29,26 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
     switch (job.sourceType) {
       case "facebook_group":
         return {
-          bg: "bg-blue-500/15 text-blue-400 [data-theme=light]:text-blue-700 border-blue-500/30",
+          bg: "bg-blue-500/15 text-blue-400 border-blue-500/30",
           icon: MessageSquare,
           label: "Facebook Group Post",
         };
       case "facebook_page":
         return {
-          bg: "bg-indigo-500/15 text-indigo-400 [data-theme=light]:text-indigo-700 border-indigo-500/30",
+          bg: "bg-indigo-500/15 text-indigo-400 border-indigo-500/30",
           icon: Globe,
           label: "Facebook Page",
         };
       case "linkedin_post":
         return {
-          bg: "bg-sky-500/15 text-sky-400 [data-theme=light]:text-sky-700 border-sky-500/30",
+          bg: "bg-sky-500/15 text-sky-400 border-sky-500/30",
           icon: ArrowUpRight,
           label: "LinkedIn Post",
         };
       case "direct_portal":
       default:
         return {
-          bg: "bg-emerald-500/15 text-emerald-400 [data-theme=light]:text-emerald-700 border-emerald-500/30",
+          bg: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
           icon: Building2,
           label: "Official Career Portal",
         };
@@ -58,12 +58,12 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
   const getRecencyStyle = () => {
     const days = job.postedDaysAgo ?? 1;
     if (days === 0) {
-      return "bg-emerald-500/15 text-emerald-300 [data-theme=light]:text-emerald-800 border-emerald-500/40 animate-pulse";
+      return "bg-emerald-500/15 text-emerald-300 border-emerald-500/40 animate-pulse";
     }
     if (days <= 2) {
-      return "bg-teal-500/15 text-teal-300 [data-theme=light]:text-teal-800 border-teal-500/30";
+      return "bg-teal-500/15 text-teal-300 border-teal-500/30";
     }
-    return "bg-cyan-500/15 text-cyan-300 [data-theme=light]:text-cyan-800 border-cyan-500/30";
+    return "bg-cyan-500/15 text-cyan-300 border-cyan-500/30";
   };
 
   const getTeachingMediumBadge = () => {
@@ -71,19 +71,19 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
     switch (job.teachingMedium) {
       case "bangla_medium":
         return {
-          bg: "bg-amber-500/15 text-amber-300 [data-theme=light]:text-amber-800 border-amber-500/30",
+          bg: "bg-amber-500/15 text-amber-300 border-amber-500/30",
           label: "Bangla Medium (NCTB)",
           icon: School,
         };
       case "english_medium":
         return {
-          bg: "bg-sky-500/15 text-sky-300 [data-theme=light]:text-sky-800 border-sky-500/30",
+          bg: "bg-sky-500/15 text-sky-300 border-sky-500/30",
           label: "English Medium (Cambridge)",
           icon: Globe,
         };
       case "english_version":
         return {
-          bg: "bg-teal-500/15 text-teal-300 [data-theme=light]:text-teal-800 border-teal-500/30",
+          bg: "bg-teal-500/15 text-teal-300 border-teal-500/30",
           label: "English Version (NCTB)",
           icon: BookOpen,
         };
@@ -116,7 +116,7 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
   return (
     <div
       onClick={() => onSelect(job)}
-      className="group rounded-3xl bg-slate-900/90 [data-theme=light]:bg-white border border-slate-800 [data-theme=light]:border-slate-200/90 hover:border-teal-500/40 [data-theme=light]:hover:border-teal-500 p-5 sm:p-6 shadow-xl hover:shadow-2xl hover:shadow-teal-950/20 transition-all flex flex-col justify-between relative overflow-hidden backdrop-blur-sm cursor-pointer"
+      className="group rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-teal-500/40 p-5 sm:p-6 shadow-xl hover:shadow-2xl hover:shadow-teal-950/20 transition-all flex flex-col justify-between relative overflow-hidden backdrop-blur-sm cursor-pointer"
     >
       {/* Top Accent Strip - Fresh & relaxing colors */}
       <div
@@ -140,7 +140,7 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
               <span>{sourceMeta.label}</span>
             </span>
 
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800/80 [data-theme=light]:bg-slate-100 text-slate-300 [data-theme=light]:text-slate-700 border border-slate-700/80 [data-theme=light]:border-slate-200">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80">
               {job.categoryLabel}
             </span>
           </div>
@@ -154,11 +154,11 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
 
         {/* Title & Organization */}
         <div>
-          <h3 className="text-base sm:text-lg font-black text-white [data-theme=light]:text-slate-900 group-hover:text-teal-300 [data-theme=light]:group-hover:text-teal-700 transition-colors leading-snug line-clamp-2">
+          <h3 className="text-base sm:text-lg font-black text-white group-hover:text-teal-300 transition-colors leading-snug line-clamp-2">
             {job.title}
           </h3>
 
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 [data-theme=light]:text-slate-600 mt-1">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mt-1">
             <Building2 className="h-3.5 w-3.5 text-teal-400 shrink-0" />
             <span className="truncate">{job.company}</span>
           </div>
@@ -179,13 +179,13 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
               </span>
             )}
             {levelLabel && (
-              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/10 text-amber-300 [data-theme=light]:text-amber-800 border border-amber-500/25 flex items-center gap-1">
+              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/25 flex items-center gap-1">
                 <GraduationCap className="h-3 w-3 shrink-0" />
                 <span>{levelLabel}</span>
               </span>
             )}
             {job.subject && (
-              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-teal-500/10 text-teal-300 [data-theme=light]:text-teal-800 border border-teal-500/25">
+              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-teal-500/10 text-teal-300 border border-teal-500/25">
                 Subject: {job.subject}
               </span>
             )}
@@ -193,30 +193,30 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
         )}
 
         {/* Suitability Badge - Relaxing Fresh Palette */}
-        <div className="p-2.5 rounded-2xl bg-gradient-to-r from-teal-950/30 to-emerald-950/30 [data-theme=light]:from-teal-50 [data-theme=light]:to-emerald-50 border border-teal-500/25 space-y-1">
-          <div className="flex items-center justify-between text-xs font-bold text-teal-300 [data-theme=light]:text-teal-800">
+        <div className="p-2.5 rounded-2xl bg-gradient-to-r from-teal-950/30 to-emerald-950/30 border border-teal-500/25 space-y-1">
+          <div className="flex items-center justify-between text-xs font-bold text-teal-300">
             <span className="flex items-center gap-1">
               <Sparkles className="h-3.5 w-3.5 text-teal-400" />
               <span>Tailored For Your Profile</span>
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-200 [data-theme=light]:text-teal-900 text-[11px] font-black border border-teal-500/30">
+            <span className="px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-200 text-[11px] font-black border border-teal-500/30">
               {job.suitabilityScore}% Match
             </span>
           </div>
-          <p className="text-[11px] text-slate-300 [data-theme=light]:text-slate-700 leading-snug line-clamp-2">
+          <p className="text-[11px] text-slate-300 leading-snug line-clamp-2">
             {job.suitabilityReason}
           </p>
         </div>
 
         {/* Post Snippet */}
-        <div className="p-3 rounded-2xl bg-slate-800/40 [data-theme=light]:bg-slate-50 border border-slate-700/50 [data-theme=light]:border-slate-200 text-xs text-slate-300 [data-theme=light]:text-slate-600 line-clamp-3 leading-relaxed">
+        <div className="p-3 rounded-2xl bg-slate-800/40 border border-slate-700/50 text-xs text-slate-300 line-clamp-3 leading-relaxed">
           {job.postSnippet}
         </div>
 
         {/* Salary / Key Facts */}
-        <div className="flex items-center justify-between text-xs text-slate-300 [data-theme=light]:text-slate-700 pt-1 flex-wrap gap-2">
+        <div className="flex items-center justify-between text-xs text-slate-300 pt-1 flex-wrap gap-2">
           {job.salaryOrPay && (
-            <div className="flex items-center gap-1 font-semibold text-emerald-400 [data-theme=light]:text-emerald-700">
+            <div className="flex items-center gap-1 font-semibold text-emerald-400">
               <DollarSign className="h-3.5 w-3.5 shrink-0" />
               <span>{job.salaryOrPay}</span>
             </div>
@@ -231,12 +231,12 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
       </div>
 
       {/* Card Action Footer */}
-      <div className="pt-4 mt-4 border-t border-slate-800 [data-theme=light]:border-slate-200 flex items-center justify-between gap-2">
+      <div className="pt-4 mt-4 border-t border-slate-800 flex items-center justify-between gap-2">
         {/* Contact Email Quick Copy */}
         {job.contactEmail ? (
           <button
             onClick={handleCopyEmail}
-            className="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 [data-theme=light]:bg-slate-100 text-[11px] font-semibold text-slate-300 [data-theme=light]:text-slate-700 border border-slate-700 [data-theme=light]:border-slate-300 flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 border border-slate-700 flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
             title={`Copy HR Email: ${job.contactEmail}`}
           >
             {copied ? (
@@ -263,7 +263,7 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
               e.stopPropagation();
               onSelect(job);
             }}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 [data-theme=light]:bg-slate-100 text-slate-200 [data-theme=light]:text-slate-800 text-xs font-semibold border border-slate-700 [data-theme=light]:border-slate-300 transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors cursor-pointer"
           >
             Details
           </button>

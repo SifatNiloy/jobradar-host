@@ -387,15 +387,15 @@ export function MultiResumeUploader({
                           )}
 
                           {isActive && (
-                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 [data-theme=light]:text-emerald-700 border border-emerald-500/30 flex items-center gap-1 shadow-xs">
-                              <CheckCircle2 className="h-3 w-3 text-emerald-400 [data-theme=light]:text-emerald-700" />
+                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 shadow-xs">
+                              <CheckCircle2 className="h-3 w-3 text-emerald-400" />
                               Active for Job Matching
                             </span>
                           )}
 
                           {resume.targetTitle && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 [data-theme=light]:bg-slate-100 text-indigo-300 [data-theme=light]:text-indigo-700 border border-slate-700 [data-theme=light]:border-slate-300 flex items-center gap-1">
-                              <Target className="h-2.5 w-2.5 text-indigo-400 [data-theme=light]:text-indigo-600" />
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-slate-700 flex items-center gap-1">
+                              <Target className="h-2.5 w-2.5 text-indigo-400" />
                               {resume.targetTitle}
                             </span>
                           )}
@@ -436,10 +436,10 @@ export function MultiResumeUploader({
                         type="button"
                         onClick={() => handleReExtract(resume)}
                         disabled={isSyncing}
-                        className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 [data-theme=light]:text-blue-700 border border-blue-500/30 text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
+                        className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                         title="Re-run AI extraction and update all profile fields (skills, education, info) from this resume"
                       >
-                        <RefreshCw className={`h-3 w-3 text-blue-400 [data-theme=light]:text-blue-600 ${isSyncing ? "animate-spin" : ""}`} />
+                        <RefreshCw className={`h-3 w-3 text-blue-400 ${isSyncing ? "animate-spin" : ""}`} />
                         <span>{isSyncing ? "Syncing..." : "Sync to Profile"}</span>
                       </button>
 

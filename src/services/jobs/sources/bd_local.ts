@@ -1,4 +1,4 @@
-import { RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
+import { RawDiscoveredJob, SeniorityLevel } from "@/types/job";
 import { decodeHtmlEntities } from "@/lib/utils";
 import { isJobInTrack } from "../track_matcher";
 

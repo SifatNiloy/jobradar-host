@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStoredProfile, saveStoredProfile, getStoredJobs, saveStoredJobs } from "@/lib/storage";
+import { getStoredProfile, saveStoredProfile } from "@/lib/storage";
+import { rescoreAllJobsInBackground } from "@/server/jobs/rescore";
 import { UserResume } from "@/types/profile";
 import { parseResumeToProfileAI, applyExtractedDataToProfile } from "@/services/ai/resume-parser";
-import { computeJobMatch } from "@/services/ai/scorer";
 import { parsePdfBuffer } from "@/lib/pdf-parser";
 
 export const runtime = "nodejs";
@@ -105,15 +105,7 @@ export async function POST(req: NextRequest) {
 
     // Asynchronously rescore stored jobs against the newly updated profile in background
     try {
-      const currentJobs = await getStoredJobs();
-      if (currentJobs.length > 0) {
-        Promise.all(
-          currentJobs.map(async (job) => {
-            const match = await computeJobMatch(job, updatedProfile);
-            return { ...job, match };
-          })
-        ).then((rescored) => saveStoredJobs(rescored)).catch((e) => console.warn("Background rescore error:", e));
-      }
+      rescoreAllJobsInBackground(updatedProfile);
     } catch {}
 
     return NextResponse.json({
@@ -172,15 +164,7 @@ export async function PUT(req: NextRequest) {
       await saveStoredProfile(currentProfile);
 
       // Trigger job rescore
-      const currentJobs = await getStoredJobs();
-      if (currentJobs.length > 0) {
-        Promise.all(
-          currentJobs.map(async (job) => {
-            const match = await computeJobMatch(job, currentProfile);
-            return { ...job, match };
-          })
-        ).then((rescored) => saveStoredJobs(rescored)).catch((e) => console.warn("Rescore error:", e));
-      }
+      rescoreAllJobsInBackground(currentProfile);
 
       return NextResponse.json({
         success: true,
@@ -221,15 +205,7 @@ export async function PUT(req: NextRequest) {
       await saveStoredProfile(updatedProfile);
 
       // Rescore jobs
-      const currentJobs = await getStoredJobs();
-      if (currentJobs.length > 0) {
-        Promise.all(
-          currentJobs.map(async (job) => {
-            const match = await computeJobMatch(job, updatedProfile);
-            return { ...job, match };
-          })
-        ).then((rescored) => saveStoredJobs(rescored)).catch((e) => console.warn("Rescore error:", e));
-      }
+      rescoreAllJobsInBackground(updatedProfile);
 
       return NextResponse.json({
         success: true,

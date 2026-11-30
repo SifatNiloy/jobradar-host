@@ -1,106 +1,59 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 export type Theme = "dark" | "light";
-
-export interface ThemeConfig {
-  id: Theme;
-  name: string;
-  label: string;
-  icon: string;
-  description: string;
-  accentColor: string;
-  bgPreview: string;
-}
-
-export const THEMES: ThemeConfig[] = [
-  {
-    id: "dark",
-    name: "Dark Mode",
-    label: "Dark",
-    icon: "🌙",
-    description: "Deep obsidian & cyber blue",
-    accentColor: "#3b82f6",
-    bgPreview: "#090d16"
-  },
-  {
-    id: "light",
-    name: "Light Mode",
-    label: "Light",
-    icon: "☀️",
-    description: "Crisp, executive high-contrast light",
-    accentColor: "#2563eb",
-    bgPreview: "#f8fafc"
-  }
-];
 
 interface ThemeContextType {
   theme: Theme;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
-  themes: ThemeConfig[];
-  currentConfig: ThemeConfig;
 }
 
+const STORAGE_KEY = "jobradar-theme";
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+
+function applyTheme(t: Theme) {
+  const root = document.documentElement;
+  root.setAttribute("data-theme", t);
+  root.classList.toggle("dark", t === "dark");
+  root.classList.toggle("light", t === "light");
+}
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("dark");
 
   useEffect(() => {
+    let stored: string | null = null;
     try {
-      const stored = localStorage.getItem("jobradar-theme") as string | null;
-      if (stored === "light" || stored === "dark") {
-        setThemeState(stored);
-        applyTheme(stored);
-      } else {
-        // Fallback or migrate old "nord"/"violet" to "dark"
-        setThemeState("dark");
-        applyTheme("dark");
-      }
+      stored = localStorage.getItem(STORAGE_KEY);
     } catch {
-      applyTheme("dark");
+      /* storage unavailable */
+    }
+    const initial: Theme = stored === "light" ? "light" : "dark";
+    setThemeState(initial);
+    applyTheme(initial);
+  }, []);
+
+  const setTheme = useCallback((t: Theme) => {
+    setThemeState(t);
+    applyTheme(t);
+    try {
+      localStorage.setItem(STORAGE_KEY, t);
+    } catch {
+      /* storage unavailable */
     }
   }, []);
 
-  const applyTheme = (t: Theme) => {
-    const root = document.documentElement;
-    root.setAttribute("data-theme", t);
-    if (t === "light") {
-      root.classList.remove("dark");
-      root.classList.add("light");
-    } else {
-      root.classList.add("dark");
-      root.classList.remove("light");
-    }
-  };
-
-  const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme);
-    try {
-      localStorage.setItem("jobradar-theme", newTheme);
-      applyTheme(newTheme);
-    } catch {}
-  };
-
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setTheme(theme === "dark" ? "light" : "dark");
-  };
+  }, [setTheme, theme]);
 
-  const currentConfig = THEMES.find((t) => t.id === theme) || THEMES[0];
-
-  return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, themes: THEMES, currentConfig }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {
   const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error("useTheme must be used within a ThemeProvider");
-  }
+  if (!context) throw new Error("useTheme must be used within a ThemeProvider");
   return context;
 }

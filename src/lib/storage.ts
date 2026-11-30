@@ -1,150 +1,158 @@
-import fs from "fs";
-import path from "path";
 import { Job, SavedStatus } from "@/types/job";
 import { UserProfile, DEFAULT_USER_PROFILE } from "@/types/profile";
 import { JobSourceConfig, DEFAULT_JOB_SOURCES } from "@/types/sources";
 import { MemoryItem, MemoryStore, DEFAULT_MEMORY_STORE, MemoryCategory } from "@/types/memory";
 import { InterviewSession } from "@/types/interview";
+import { dataFile, readJson, readJsonCopy, updateJson, writeJson, Snapshot } from "@/server/json-store";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
-const PROFILE_FILE = path.join(DATA_DIR, "profile.json");
-const SAVED_FILE = path.join(DATA_DIR, "saved.json");
-const SOURCES_FILE = path.join(DATA_DIR, "sources.json");
-const MEMORY_FILE = path.join(DATA_DIR, "memory.json");
-const INTERVIEWS_FILE = path.join(DATA_DIR, "interviews.json");
+/**
+ * Storage facade for the local JSON database in /data.
+ * All reads go through the cached store in `src/server/json-store.ts`; writes are atomic.
+ * The function signatures are kept stable because the Telegram alert pipeline
+ * (scripts/job_alert.ts → services/jobs/fetcher.ts) shares this module.
+ */
 
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-}
+const JOBS_FILE = dataFile("jobs.json");
+const PROFILE_FILE = dataFile("profile.json");
+const SAVED_FILE = dataFile("saved.json");
+const SOURCES_FILE = dataFile("sources.json");
+const MEMORY_FILE = dataFile("memory.json");
+const INTERVIEWS_FILE = dataFile("interviews.json");
+
+const emptyArray = <T>() => [] as T[];
+
+// ============================================================================
+// Job sources
+// ============================================================================
 
 export async function getStoredSources(): Promise<JobSourceConfig[]> {
-  ensureDataDir();
-  if (!fs.existsSync(SOURCES_FILE)) {
-    fs.writeFileSync(SOURCES_FILE, JSON.stringify(DEFAULT_JOB_SOURCES, null, 2), "utf8");
-    return DEFAULT_JOB_SOURCES;
+  const parsed = readJsonCopy<JobSourceConfig[] | null>(SOURCES_FILE, () => null);
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    writeJson(SOURCES_FILE, DEFAULT_JOB_SOURCES);
+    return structuredClone(DEFAULT_JOB_SOURCES);
   }
-  try {
-    const raw = fs.readFileSync(SOURCES_FILE, "utf8");
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_JOB_SOURCES;
 
-    const existingIds = new Set(parsed.map((s: JobSourceConfig) => s.id));
-    let hasNew = false;
-    for (const defSource of DEFAULT_JOB_SOURCES) {
-      if (!existingIds.has(defSource.id)) {
-        parsed.push(defSource);
-        hasNew = true;
-      }
+  const existingIds = new Set(parsed.map((s) => s.id));
+  let changed = false;
+  for (const defSource of DEFAULT_JOB_SOURCES) {
+    if (!existingIds.has(defSource.id)) {
+      parsed.push(defSource);
+      changed = true;
     }
-    // Ensure all default sources are active so maximum worldwide jobs are retrieved
-    for (const source of parsed) {
-      if (!source.isCustom && !source.enabled) {
-        source.enabled = true;
-        hasNew = true;
-      }
-    }
-    const globalWeb = parsed.find((s: JobSourceConfig) => s.id === "src-global-web");
-    if (globalWeb && !globalWeb.enabled) {
-      globalWeb.enabled = true;
-      hasNew = true;
-    }
-    if (hasNew) {
-      fs.writeFileSync(SOURCES_FILE, JSON.stringify(parsed, null, 2), "utf8");
-    }
-    return parsed;
-  } catch {
-    return DEFAULT_JOB_SOURCES;
   }
+  // Built-in sources are always enabled so discovery covers every supported board.
+  for (const source of parsed) {
+    if (!source.isCustom && !source.enabled) {
+      source.enabled = true;
+      changed = true;
+    }
+  }
+  if (changed) writeJson(SOURCES_FILE, parsed);
+  return parsed;
 }
 
 export async function saveStoredSources(sources: JobSourceConfig[]): Promise<JobSourceConfig[]> {
-  ensureDataDir();
-  fs.writeFileSync(SOURCES_FILE, JSON.stringify(sources, null, 2), "utf8");
+  writeJson(SOURCES_FILE, sources);
   return sources;
 }
 
+// ============================================================================
+// Profile
+// ============================================================================
+
+function migrateProfile(parsed: UserProfile): UserProfile {
+  if (!Array.isArray(parsed.resumes)) {
+    if (parsed.resume) {
+      const legacy = parsed.resume as UserProfile["resume"] & Record<string, unknown>;
+      const migratedResume = {
+        id: (legacy?.id as string) || "res-primary",
+        label: (legacy?.label as string) || (legacy?.targetTitle as string) || "Primary Resume",
+        targetTitle: (legacy?.targetTitle as string) || parsed.title || undefined,
+        fileName: legacy?.fileName || "Resume.pdf",
+        fileSize: legacy?.fileSize || 0,
+        uploadedAt: legacy?.uploadedAt || new Date().toISOString(),
+        extractedText: legacy?.extractedText || "",
+        pageCount: legacy?.pageCount || 1,
+        isActive: true,
+        extractedData: legacy?.extractedData,
+      };
+      parsed.resumes = [migratedResume];
+      parsed.activeResumeId = migratedResume.id;
+      parsed.resume = migratedResume;
+    } else {
+      parsed.resumes = [];
+    }
+  } else if (parsed.resumes.length > 0 && !parsed.activeResumeId) {
+    parsed.activeResumeId = parsed.resumes[0].id;
+    parsed.resumes[0].isActive = true;
+    parsed.resume = parsed.resumes[0];
+  }
+
+  if (Array.isArray(parsed.skills)) {
+    parsed.skills = parsed.skills.map((s, idx) => ({
+      ...s,
+      id: s.id || `sk-${idx}-${s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    }));
+  }
+  return parsed;
+}
+
 export async function getStoredProfile(): Promise<UserProfile> {
-  ensureDataDir();
-  if (!fs.existsSync(PROFILE_FILE)) {
-    fs.writeFileSync(PROFILE_FILE, JSON.stringify(DEFAULT_USER_PROFILE, null, 2), "utf8");
-    return DEFAULT_USER_PROFILE;
+  const snapshot = readJson<UserProfile | null>(PROFILE_FILE, () => null);
+  if (!snapshot.value) {
+    writeJson(PROFILE_FILE, DEFAULT_USER_PROFILE);
+    return structuredClone(DEFAULT_USER_PROFILE);
   }
-  try {
-    const raw = fs.readFileSync(PROFILE_FILE, "utf8");
-    const parsed: UserProfile = JSON.parse(raw);
-
-    // Seamless migration: Ensure resumes array exists
-    if (!Array.isArray(parsed.resumes)) {
-      if (parsed.resume) {
-        const migratedResume = {
-          id: (parsed.resume as any).id || "res-primary",
-          label: (parsed.resume as any).label || (parsed.resume as any).targetTitle || "Primary Resume",
-          targetTitle: (parsed.resume as any).targetTitle || parsed.title || undefined,
-          fileName: parsed.resume.fileName || "Resume.pdf",
-          fileSize: parsed.resume.fileSize || 0,
-          uploadedAt: parsed.resume.uploadedAt || new Date().toISOString(),
-          extractedText: parsed.resume.extractedText || "",
-          pageCount: parsed.resume.pageCount || 1,
-          isActive: true,
-          extractedData: (parsed.resume as any).extractedData,
-        };
-        parsed.resumes = [migratedResume];
-        parsed.activeResumeId = migratedResume.id;
-        parsed.resume = migratedResume;
-      } else {
-        parsed.resumes = [];
-      }
-    } else if (parsed.resumes.length > 0 && !parsed.activeResumeId) {
-      parsed.activeResumeId = parsed.resumes[0].id;
-      parsed.resumes[0].isActive = true;
-      parsed.resume = parsed.resumes[0];
-    }
-
-    // Ensure all skills have guaranteed unique IDs
-    if (Array.isArray(parsed.skills)) {
-      parsed.skills = parsed.skills.map((s, idx) => ({
-        ...s,
-        id: s.id || `sk-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
-      }));
-    }
-
-    return parsed;
-  } catch {
-    return DEFAULT_USER_PROFILE;
-  }
+  return migrateProfile(structuredClone(snapshot.value));
 }
 
 export async function saveStoredProfile(profile: UserProfile): Promise<UserProfile> {
-  ensureDataDir();
   profile.updatedAt = new Date().toISOString();
-  fs.writeFileSync(PROFILE_FILE, JSON.stringify(profile, null, 2), "utf8");
+  writeJson(PROFILE_FILE, profile);
   return profile;
 }
 
-export async function getStoredJobs(): Promise<Job[]> {
-  ensureDataDir();
-  if (!fs.existsSync(JOBS_FILE)) {
-    fs.writeFileSync(JOBS_FILE, JSON.stringify([], null, 2), "utf8");
-    return [];
-  }
+// ============================================================================
+// Jobs
+// ============================================================================
 
-  try {
-    const raw = fs.readFileSync(JOBS_FILE, "utf8");
-    const jobs: Job[] = JSON.parse(raw);
-    return Array.isArray(jobs) ? jobs : [];
-  } catch {
-    return [];
-  }
+/** Shared, read-only snapshot of the job lake. Do not mutate the returned array or its jobs. */
+export function getJobsSnapshot(): Snapshot<Job[]> {
+  const snapshot = readJson<Job[]>(JOBS_FILE, emptyArray);
+  return Array.isArray(snapshot.value) ? snapshot : { value: [], version: snapshot.version };
+}
+
+/** Mutable copy of all stored jobs. Prefer `getJobsSnapshot()` for read-only access. */
+export async function getStoredJobs(): Promise<Job[]> {
+  return structuredClone(getJobsSnapshot().value);
 }
 
 export async function saveStoredJobs(jobs: Job[]): Promise<Job[]> {
-  ensureDataDir();
-  fs.writeFileSync(JOBS_FILE, JSON.stringify(jobs, null, 2), "utf8");
+  writeJson(JOBS_FILE, jobs);
   return jobs;
 }
+
+/**
+ * Merge freshly computed match results into the stored jobs by id. Jobs added or removed while
+ * the scores were being computed are kept as they are, so a slow rescore never clobbers a scan.
+ */
+export function mergeJobMatches(matches: Map<string, Job["match"]>): number {
+  let merged = 0;
+  updateJson<Job[]>(JOBS_FILE, emptyArray, (jobs) => {
+    for (const job of jobs) {
+      const match = matches.get(job.id);
+      if (match) {
+        job.match = match;
+        merged++;
+      }
+    }
+  });
+  return merged;
+}
+
+// ============================================================================
+// Saved jobs / application tracker
+// ============================================================================
 
 export interface SavedJobEntry {
   jobId: string;
@@ -155,68 +163,71 @@ export interface SavedJobEntry {
 }
 
 export async function getSavedJobEntries(): Promise<Record<string, SavedJobEntry>> {
-  ensureDataDir();
-  if (!fs.existsSync(SAVED_FILE)) {
-    fs.writeFileSync(SAVED_FILE, JSON.stringify({}, null, 2), "utf8");
-    return {};
-  }
-  try {
-    const raw = fs.readFileSync(SAVED_FILE, "utf8");
-    return JSON.parse(raw);
-  } catch {
-    return {};
-  }
+  return readJsonCopy<Record<string, SavedJobEntry>>(SAVED_FILE, () => ({}));
 }
 
-export async function updateSavedJobStatus(jobId: string, status: SavedStatus | null, notes?: string): Promise<Record<string, SavedJobEntry>> {
-  ensureDataDir();
-  const current = await getSavedJobEntries();
-  const now = new Date().toISOString();
+export function getSavedEntriesSnapshot(): Snapshot<Record<string, SavedJobEntry>> {
+  return readJson<Record<string, SavedJobEntry>>(SAVED_FILE, () => ({}));
+}
 
-  if (!status) {
-    delete current[jobId];
-  } else {
+export async function updateSavedJobStatus(
+  jobId: string,
+  status: SavedStatus | null,
+  notes?: string
+): Promise<Record<string, SavedJobEntry>> {
+  const now = new Date().toISOString();
+  return updateJson<Record<string, SavedJobEntry>>(SAVED_FILE, () => ({}), (current) => {
+    if (!status) {
+      delete current[jobId];
+      return;
+    }
     current[jobId] = {
       jobId,
       status,
       notes: notes !== undefined ? notes : current[jobId]?.notes,
       savedAt: current[jobId]?.savedAt || now,
-      updatedAt: now
+      updatedAt: now,
     };
-  }
-
-  fs.writeFileSync(SAVED_FILE, JSON.stringify(current, null, 2), "utf8");
-  return current;
+  });
 }
 
 // ============================================================================
-// Memory Store — Persistent AI Memory / Context about the user
+// Memory store — persistent AI context about the user
 // ============================================================================
 
+function emptyMemoryStore(): MemoryStore {
+  return { ...DEFAULT_MEMORY_STORE, memories: [] };
+}
+
+function normalizeMemoryStore(store: MemoryStore | null): MemoryStore {
+  return {
+    memories: Array.isArray(store?.memories) ? store!.memories : [],
+    lastUpdated: store?.lastUpdated || new Date().toISOString(),
+  };
+}
+
 export async function getMemoryStore(): Promise<MemoryStore> {
-  ensureDataDir();
-  if (!fs.existsSync(MEMORY_FILE)) {
-    fs.writeFileSync(MEMORY_FILE, JSON.stringify(DEFAULT_MEMORY_STORE, null, 2), "utf8");
-    return { ...DEFAULT_MEMORY_STORE, memories: [] };
-  }
-  try {
-    const raw = fs.readFileSync(MEMORY_FILE, "utf8");
-    const store = JSON.parse(raw) as MemoryStore;
-    return {
-      memories: Array.isArray(store.memories) ? store.memories : [],
-      lastUpdated: store.lastUpdated || new Date().toISOString(),
-    };
-  } catch {
-    return { ...DEFAULT_MEMORY_STORE, memories: [] };
-  }
+  return normalizeMemoryStore(readJsonCopy<MemoryStore | null>(MEMORY_FILE, () => null));
 }
 
 export async function saveMemoryStore(store: MemoryStore): Promise<MemoryStore> {
-  ensureDataDir();
   store.lastUpdated = new Date().toISOString();
-  fs.writeFileSync(MEMORY_FILE, JSON.stringify(store, null, 2), "utf8");
+  writeJson(MEMORY_FILE, store);
   return store;
 }
+
+function mutateMemories<T>(fn: (store: MemoryStore) => T): T {
+  let result!: T;
+  updateJson<MemoryStore>(MEMORY_FILE, emptyMemoryStore, (raw) => {
+    const store = normalizeMemoryStore(raw);
+    result = fn(store);
+    store.lastUpdated = new Date().toISOString();
+    return store;
+  });
+  return result;
+}
+
+const newMemoryId = () => `mem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 export async function addMemory(
   content: string,
@@ -224,10 +235,9 @@ export async function addMemory(
   source: "user" | "ai_inferred" = "user",
   pinned: boolean = false
 ): Promise<MemoryItem> {
-  const store = await getMemoryStore();
   const now = new Date().toISOString();
   const newMemory: MemoryItem = {
-    id: `mem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: newMemoryId(),
     content: content.trim(),
     category,
     source,
@@ -235,8 +245,7 @@ export async function addMemory(
     createdAt: now,
     updatedAt: now,
   };
-  store.memories.unshift(newMemory);
-  await saveMemoryStore(store);
+  mutateMemories((store) => store.memories.unshift(newMemory));
   return newMemory;
 }
 
@@ -244,211 +253,168 @@ export async function updateMemory(
   id: string,
   updates: Partial<Pick<MemoryItem, "content" | "category" | "pinned">>
 ): Promise<MemoryItem | null> {
-  const store = await getMemoryStore();
-  const idx = store.memories.findIndex((m) => m.id === id);
-  if (idx === -1) return null;
-
-  const memory = store.memories[idx];
-  if (updates.content !== undefined) memory.content = updates.content.trim();
-  if (updates.category !== undefined) memory.category = updates.category;
-  if (updates.pinned !== undefined) memory.pinned = updates.pinned;
-  memory.updatedAt = new Date().toISOString();
-
-  store.memories[idx] = memory;
-  await saveMemoryStore(store);
-  return memory;
+  return mutateMemories((store) => {
+    const memory = store.memories.find((m) => m.id === id);
+    if (!memory) return null;
+    if (updates.content !== undefined) memory.content = updates.content.trim();
+    if (updates.category !== undefined) memory.category = updates.category;
+    if (updates.pinned !== undefined) memory.pinned = updates.pinned;
+    memory.updatedAt = new Date().toISOString();
+    return { ...memory };
+  });
 }
 
 export async function deleteMemory(id: string): Promise<boolean> {
-  const store = await getMemoryStore();
-  const initialLength = store.memories.length;
-  store.memories = store.memories.filter((m) => m.id !== id);
-  if (store.memories.length === initialLength) return false;
-  await saveMemoryStore(store);
-  return true;
+  return mutateMemories((store) => {
+    const before = store.memories.length;
+    store.memories = store.memories.filter((m) => m.id !== id);
+    return store.memories.length !== before;
+  });
 }
 
 export async function togglePinMemory(id: string): Promise<MemoryItem | null> {
-  const store = await getMemoryStore();
-  const memory = store.memories.find((m) => m.id === id);
-  if (!memory) return null;
-  memory.pinned = !memory.pinned;
-  memory.updatedAt = new Date().toISOString();
-  await saveMemoryStore(store);
-  return memory;
+  return mutateMemories((store) => {
+    const memory = store.memories.find((m) => m.id === id);
+    if (!memory) return null;
+    memory.pinned = !memory.pinned;
+    memory.updatedAt = new Date().toISOString();
+    return { ...memory };
+  });
 }
 
-/**
- * Generates a formatted text block of all user memories,
- * designed to be injected into AI system prompts for context-aware responses.
- */
+const MEMORY_CATEGORY_LABELS: Record<string, string> = {
+  background: "Background & Identity",
+  skills_interests: "Skills & Interests",
+  career_goals: "Career Goals",
+  preferences: "Preferences",
+  experience: "Past Experience",
+  personality: "Personality & Values",
+  constraints: "Constraints & Dealbreakers",
+  feedback: "Feedback & Learnings",
+  other: "Other Context",
+};
+
+/** All memories as a text block for AI system prompts. Pinned memories come first. */
 export async function getMemoriesForAIContext(): Promise<string> {
   const store = await getMemoryStore();
   if (store.memories.length === 0) return "";
 
-  const grouped: Record<string, string[]> = {};
-  // Pinned memories first, then by creation date (newest first)
   const sorted = [...store.memories].sort((a, b) => {
-    if (a.pinned && !b.pinned) return -1;
-    if (!a.pinned && b.pinned) return 1;
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 
+  const grouped: Record<string, string[]> = {};
   for (const mem of sorted) {
-    const key = mem.category;
-    if (!grouped[key]) grouped[key] = [];
-    grouped[key].push(`- ${mem.content}${mem.pinned ? " [IMPORTANT]" : ""}`);
+    (grouped[mem.category] ||= []).push(`- ${mem.content}${mem.pinned ? " [IMPORTANT]" : ""}`);
   }
-
-  const categoryLabels: Record<string, string> = {
-    background: "Background & Identity",
-    skills_interests: "Skills & Interests",
-    career_goals: "Career Goals",
-    preferences: "Preferences",
-    experience: "Past Experience",
-    personality: "Personality & Values",
-    constraints: "Constraints & Dealbreakers",
-    feedback: "Feedback & Learnings",
-    other: "Other Context",
-  };
 
   let context = "PERSISTENT USER MEMORY (Remember these facts about the candidate):\n";
   for (const [category, items] of Object.entries(grouped)) {
-    context += `\n[${categoryLabels[category] || category}]\n`;
-    context += items.join("\n") + "\n";
+    context += `\n[${MEMORY_CATEGORY_LABELS[category] || category}]\n${items.join("\n")}\n`;
   }
-
   return context;
 }
 
 export async function syncMemoriesFromProfile(): Promise<MemoryStore> {
   const profile = await getStoredProfile();
-  const store = await getMemoryStore();
+  const generated: { content: string; category: MemoryCategory; pinned?: boolean }[] = [];
 
-  const generatedMemories: { content: string; category: MemoryCategory; pinned?: boolean }[] = [];
-
-  // Background
   const eduStr = (profile.education || [])
     .map((e) => `${e.degree} from ${e.institution}${e.grade ? ` (GPA: ${e.grade})` : ""}`)
     .join("; ");
   if (eduStr || profile.currentLocation) {
-    generatedMemories.push({
+    generated.push({
       content: `Background: Based in ${profile.currentLocation || "Dhaka, Bangladesh"}.${eduStr ? ` Education: ${eduStr}.` : ""}`,
       category: "background",
       pinned: true,
     });
   }
 
-  // Experience
   if (profile.yearsOfExperience !== undefined || profile.title) {
-    generatedMemories.push({
+    generated.push({
       content: `Experience: ${profile.yearsOfExperience ?? 2} years of practical software engineering experience as a ${profile.title || "Full Stack Developer"} (${profile.seniorityLevel || "Junior"}-level seniority).`,
       category: "experience",
       pinned: true,
     });
   }
 
-  // Skills & Interests
-  const topSkills = (profile.skills || [])
+  const topSkills = [...(profile.skills || [])]
     .sort((a, b) => (b.confidence || 0) - (a.confidence || 0))
     .slice(0, 8)
     .map((s) => `${s.name} (${s.confidence}/10)`)
     .join(", ");
   if (topSkills) {
-    generatedMemories.push({
-      content: `Core Tech Stack: Highly skilled in ${topSkills}.`,
-      category: "skills_interests",
-      pinned: false,
-    });
+    generated.push({ content: `Core Tech Stack: Highly skilled in ${topSkills}.`, category: "skills_interests" });
   }
 
-  // Career Goals
   const targetRoles = (profile.preferredTitles || []).join(", ");
   const targetIndustries = (profile.preferredIndustries || []).join(", ");
   if (targetRoles || targetIndustries) {
-    generatedMemories.push({
+    generated.push({
       content: `Career Goals: Actively targeting roles as ${targetRoles || "Software Engineer"}${targetIndustries ? ` in ${targetIndustries}` : ""}.`,
       category: "career_goals",
       pinned: true,
     });
   }
 
-  // Preferences
   const prefParts: string[] = [];
-  if (profile.remotePreference) {
-    prefParts.push(`Prefers ${profile.remotePreference} work arrangements`);
-  }
+  if (profile.remotePreference) prefParts.push(`Prefers ${profile.remotePreference} work arrangements`);
   if (profile.expectedSalaryMin || profile.expectedSalaryMax) {
-    prefParts.push(`Expected compensation: $${profile.expectedSalaryMin?.toLocaleString() || "60,000"} - $${profile.expectedSalaryMax?.toLocaleString() || "120,000"} ${profile.salaryCurrency || "USD"}`);
+    prefParts.push(
+      `Expected compensation: $${profile.expectedSalaryMin?.toLocaleString() || "60,000"} - $${profile.expectedSalaryMax?.toLocaleString() || "120,000"} ${profile.salaryCurrency || "USD"}`
+    );
   }
   if (prefParts.length > 0) {
-    generatedMemories.push({
-      content: `Preferences: ${prefParts.join(". ")}.`,
-      category: "preferences",
-      pinned: false,
-    });
+    generated.push({ content: `Preferences: ${prefParts.join(". ")}.`, category: "preferences" });
   }
 
-  // Constraints
   if (profile.noticePeriod) {
-    generatedMemories.push({
+    generated.push({
       content: `Constraints: Notice period is ${profile.noticePeriod}. Requires remote flexibility or relocation support for positions outside ${profile.currentLocation || "Dhaka"}.`,
       category: "constraints",
-      pinned: false,
     });
   }
 
   const now = new Date().toISOString();
-  for (const item of generatedMemories) {
-    const exists = store.memories.some(
-      (m) => m.content.toLowerCase().trim() === item.content.toLowerCase().trim()
-    );
-    if (!exists) {
-      store.memories.unshift({
-        id: `mem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        content: item.content,
-        category: item.category,
-        source: "ai_inferred",
-        pinned: item.pinned || false,
-        createdAt: now,
-        updatedAt: now,
-      });
+  return mutateMemories((store) => {
+    for (const item of generated) {
+      const exists = store.memories.some(
+        (m) => m.content.toLowerCase().trim() === item.content.toLowerCase().trim()
+      );
+      if (!exists) {
+        store.memories.unshift({
+          id: newMemoryId(),
+          content: item.content,
+          category: item.category,
+          source: "ai_inferred",
+          pinned: item.pinned || false,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
     }
-  }
-
-  await saveMemoryStore(store);
-  return store;
+    return { memories: [...store.memories], lastUpdated: now };
+  });
 }
 
 // ============================================================================
-// Mock Interview Sessions Storage
+// Mock interview sessions
 // ============================================================================
 
 export async function getStoredInterviews(): Promise<InterviewSession[]> {
-  ensureDataDir();
-  if (!fs.existsSync(INTERVIEWS_FILE)) {
-    fs.writeFileSync(INTERVIEWS_FILE, JSON.stringify([], null, 2), "utf8");
-    return [];
-  }
-  try {
-    const raw = fs.readFileSync(INTERVIEWS_FILE, "utf8");
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const value = readJsonCopy<InterviewSession[]>(INTERVIEWS_FILE, emptyArray);
+  return Array.isArray(value) ? value : [];
 }
 
 export async function saveInterviewSession(session: InterviewSession): Promise<InterviewSession> {
-  ensureDataDir();
-  const current = await getStoredInterviews();
-  const idx = current.findIndex((s) => s.id === session.id);
-  if (idx >= 0) {
-    current[idx] = session;
-  } else {
-    current.unshift(session);
-  }
-  fs.writeFileSync(INTERVIEWS_FILE, JSON.stringify(current, null, 2), "utf8");
+  updateJson<InterviewSession[]>(INTERVIEWS_FILE, emptyArray, (current) => {
+    const list = Array.isArray(current) ? current : [];
+    const idx = list.findIndex((s) => s.id === session.id);
+    if (idx >= 0) list[idx] = session;
+    else list.unshift(session);
+    return list;
+  });
   return session;
 }
 
@@ -458,11 +424,12 @@ export async function getInterviewSessionById(id: string): Promise<InterviewSess
 }
 
 export async function deleteInterviewSession(id: string): Promise<boolean> {
-  ensureDataDir();
-  const current = await getStoredInterviews();
-  const filtered = current.filter((s) => s.id !== id);
-  if (filtered.length === current.length) return false;
-  fs.writeFileSync(INTERVIEWS_FILE, JSON.stringify(filtered, null, 2), "utf8");
-  return true;
+  let removed = false;
+  updateJson<InterviewSession[]>(INTERVIEWS_FILE, emptyArray, (current) => {
+    const list = Array.isArray(current) ? current : [];
+    const filtered = list.filter((s) => s.id !== id);
+    removed = filtered.length !== list.length;
+    return filtered;
+  });
+  return removed;
 }
-

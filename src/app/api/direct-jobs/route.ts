@@ -1,105 +1,74 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStoredDirectJobs } from "@/lib/direct_jobs_storage";
-import { DirectJob, DirectJobCategory, DirectSourceType, TeachingMedium, TeachingLevel } from "@/types/direct_job";
+import { DirectJob } from "@/types/direct_job";
 
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/direct-jobs
+ * Query: category, sourceType, teachingMedium, teachingLevel, maxDaysAgo (default 5), q, sort (suitability|newest), page, pageSize
+ */
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const category = searchParams.get("category") as DirectJobCategory | null;
-    const sourceType = searchParams.get("sourceType") as DirectSourceType | null;
-    const teachingMedium = searchParams.get("teachingMedium") as TeachingMedium | null;
-    const teachingLevel = searchParams.get("teachingLevel") as TeachingLevel | null;
-    const maxDaysAgoParam = searchParams.get("maxDaysAgo");
-    const q = (searchParams.get("q") || "").trim().toLowerCase();
-    const sort = searchParams.get("sort") || "suitability";
+    const sp = req.nextUrl.searchParams;
+    const category = sp.get("category") || "all";
+    const sourceType = sp.get("sourceType") || "all";
+    const teachingMedium = sp.get("teachingMedium") || "all";
+    const teachingLevel = sp.get("teachingLevel") || "all";
+    const maxDaysAgo = Math.max(0, Number(sp.get("maxDaysAgo") ?? 5) || 5);
+    const q = (sp.get("q") || "").trim().toLowerCase();
+    const sort = sp.get("sort") || "suitability";
+    const pageSize = Math.min(60, Math.max(1, Number(sp.get("pageSize")) || 12));
 
-    let jobs: DirectJob[] = await getStoredDirectJobs();
+    const all = await getStoredDirectJobs();
+    const inWindow = all.filter((j) => j.postedDaysAgo <= maxDaysAgo);
 
-    // Strict Filter 1: Maximum 5 days old constraint
-    const maxAllowedDays = maxDaysAgoParam ? Math.min(parseInt(maxDaysAgoParam, 10), 5) : 5;
-    jobs = jobs.filter((j) => (j.postedDaysAgo ?? 0) <= maxAllowedDays);
+    const matches = (j: DirectJob) =>
+      (category === "all" || j.category === category) &&
+      (sourceType === "all" || j.sourceType === sourceType) &&
+      (teachingMedium === "all" || j.teachingMedium === teachingMedium) &&
+      (teachingLevel === "all" || j.teachingLevel === teachingLevel) &&
+      (!q ||
+        `${j.title} ${j.company} ${j.postSnippet} ${j.howToApply} ${j.location} ${j.subject || ""} ${(j.tags || []).join(" ")}`
+          .toLowerCase()
+          .includes(q));
 
-    // Filter 2: Category
-    if (category && category !== "all") {
-      jobs = jobs.filter((j) => j.category === category);
-    }
+    const filtered = inWindow.filter(matches);
+    filtered.sort((a, b) =>
+      sort === "newest"
+        ? a.postedDaysAgo - b.postedDaysAgo
+        : (b.suitabilityScore ?? 0) - (a.suitabilityScore ?? 0) || a.postedDaysAgo - b.postedDaysAgo
+    );
 
-    // Filter 3: Source Type
-    if (sourceType && sourceType !== ("all" as any)) {
-      jobs = jobs.filter((j) => j.sourceType === sourceType);
-    }
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const page = Math.min(Math.max(1, Number(sp.get("page")) || 1), totalPages);
 
-    // Filter 4: Teaching Medium (Bangla Medium, English Medium, English Version)
-    if (teachingMedium && teachingMedium !== "all") {
-      jobs = jobs.filter((j) => {
-        if (!j.teachingMedium) return false;
-        if (teachingMedium === "bangla_medium") {
-          return j.teachingMedium === "bangla_medium";
-        }
-        if (teachingMedium === "english_medium") {
-          return j.teachingMedium === "english_medium";
-        }
-        if (teachingMedium === "english_version") {
-          return j.teachingMedium === "english_version";
-        }
-        return j.teachingMedium === teachingMedium;
-      });
-    }
-
-    // Filter 5: Teaching Level (College, School, University, EdTech)
-    if (teachingLevel && teachingLevel !== "all") {
-      jobs = jobs.filter((j) => j.teachingLevel === teachingLevel);
-    }
-
-    // Filter 6: Keyword Search
-    if (q) {
-      jobs = jobs.filter((j) => {
-        const full = `${j.title} ${j.company} ${j.postSnippet} ${j.howToApply} ${j.location} ${j.teachingMedium || ""} ${j.teachingLevel || ""} ${j.subject || ""} ${(j.tags || []).join(" ")}`.toLowerCase();
-        return full.includes(q);
-      });
-    }
-
-    // Sorting
-    if (sort === "newest") {
-      jobs.sort((a, b) => (a.postedDaysAgo ?? 0) - (b.postedDaysAgo ?? 0));
-    } else {
-      // Default: suitability desc, then newest
-      jobs.sort((a, b) => (b.suitabilityScore ?? 0) - (a.suitabilityScore ?? 0) || (a.postedDaysAgo ?? 0) - (b.postedDaysAgo ?? 0));
-    }
-
-    // Get all stored jobs (unfiltered by category) to compute overarching category stats
-    const allStored = await getStoredDirectJobs();
-    const freshAll = allStored.filter((j) => (j.postedDaysAgo ?? 0) <= maxAllowedDays);
-
-    // Stats breakdown for frontend indicators
-    const stats = {
-      total: jobs.length,
-      facebookPosts: jobs.filter((j) => j.sourceType === "facebook_group" || j.sourceType === "facebook_page").length,
-      linkedinPosts: jobs.filter((j) => j.sourceType === "linkedin_post").length,
-      portalPosts: jobs.filter((j) => j.sourceType === "direct_portal").length,
-      teachingJobs: freshAll.filter((j) => j.category === "teaching_academic").length,
-      banglaMediumCount: freshAll.filter((j) => j.teachingMedium === "bangla_medium").length,
-      englishMediumCount: freshAll.filter((j) => j.teachingMedium === "english_medium").length,
-      englishVersionCount: freshAll.filter((j) => j.teachingMedium === "english_version").length,
-      schoolCollegeCount: freshAll.filter((j) => j.teachingLevel === "college" || j.teachingLevel === "school").length,
-      itJobs: freshAll.filter((j) => j.category === "it_software").length,
-      bankJobs: freshAll.filter((j) => j.category === "banking_finance").length,
-      commsJobs: freshAll.filter((j) => j.category === "communication_pr").length,
-      freshToday: jobs.filter((j) => (j.postedDaysAgo ?? 0) === 0).length,
+    const countBy = (key: keyof DirectJob) => {
+      const counts: Record<string, number> = {};
+      for (const j of inWindow) {
+        const v = j[key];
+        if (typeof v === "string" && v) counts[v] = (counts[v] || 0) + 1;
+      }
+      return counts;
     };
 
     return NextResponse.json({
-      success: true,
-      jobs,
-      total: jobs.length,
-      stats,
+      jobs: filtered.slice((page - 1) * pageSize, page * pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+      totalPages,
+      storedTotal: all.length,
+      inWindowTotal: inWindow.length,
+      facets: {
+        category: countBy("category"),
+        sourceType: countBy("sourceType"),
+        teachingMedium: countBy("teachingMedium"),
+        teachingLevel: countBy("teachingLevel"),
+      },
     });
   } catch (error) {
-    console.error("[API_DIRECT_JOBS_GET_ERROR]", error);
-    return NextResponse.json(
-      { success: false, error: "Failed to retrieve direct BD jobs" },
-      { status: 500 }
-    );
+    console.error("[direct-jobs] GET failed", error);
+    return NextResponse.json({ error: "Failed to load direct jobs" }, { status: 500 });
   }
 }
-

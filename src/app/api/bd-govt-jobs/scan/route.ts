@@ -1,21 +1,20 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { runBdGovtLiveScan } from "@/services/bd_govt/bd_govt_fetcher";
+import { runExclusive } from "@/server/json-store";
 
-export const maxDuration = 120; // 2 minutes for deep live circular crawl
+export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 
-export async function POST(_req: NextRequest) {
+/** POST /api/bd-govt-jobs/scan — crawl live circulars and merge them into the store. */
+export async function POST() {
   try {
-    const result = await runBdGovtLiveScan();
-    return NextResponse.json({
-      success: true,
-      newCount: result.newCount,
-      totalCount: result.totalCount,
-      jobs: result.jobs
-    });
-  } catch (err: any) {
-    console.error("[BD Govt Scan API] Error:", err);
-    return NextResponse.json({ error: err.message || "Failed to scan live circulars" }, { status: 500 });
+    const result = await runExclusive("govt-scan", runBdGovtLiveScan);
+    if (!result) {
+      return NextResponse.json({ success: false, error: "A scan is already running" }, { status: 409 });
+    }
+    return NextResponse.json({ success: true, newCount: result.newCount, totalCount: result.totalCount });
+  } catch (err) {
+    console.error("[bd-govt-jobs] scan failed", err);
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to scan live circulars" }, { status: 500 });
   }
 }
-

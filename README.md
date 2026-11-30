@@ -1,159 +1,78 @@
-# ⚡ JobRadar — 100% Free AI Job Discovery & Application Copilot
+# JobRadar
 
-> **Your Personal, Zero-Cost Career Engine:** Real-time job discovery across software engineering, MERN stack, Python, Machine Learning/AI, data annotation, and remote gigs. Features 1-click executive summaries, skill gap scoring, application pitch generation, and direct apply links.
+A personal job-search copilot in two parts:
 
----
+1. **Telegram alerts** (`scripts/job_alert.ts`) run on GitHub Actions twice a day. They scan job sources, apply strict personal filters (Dhaka / worldwide-remote, seniority, freshness, no duplicates) and send new matches to Telegram.
+2. **The web app** (Next.js, runs locally) for browsing everything that was found, tracking applications, building tailored resumes and practising interviews. It is broader and less filtered than the alerts.
 
-## 📖 Table of Contents
+Everything runs on free tiers: free job APIs and feeds, and Google AI Studio (Gemini) for AI features. Without a Gemini key the app still works using rule-based fallbacks.
 
-1. [Why JobRadar?](#-why-jobradar)
-2. [Project Documentation Suite](#-project-documentation-suite)
-3. [Zero-Cost Architecture](#-zero-cost-architecture)
-4. [Free Job APIs & Aggregators](#-free-job-apis--aggregators)
-5. [Free Cloud AI Engine (Google AI Studio + Groq)](#-free-cloud-ai-engine-google-ai-studio--groq)
-6. [Filtering & Search Capabilities](#-filtering--search-capabilities)
-7. [Quick Start & Setup](#-quick-start--setup)
-8. [Codebase Health & Quality](#-codebase-health--quality)
+## Quick start
 
----
-
-## 🎯 Why JobRadar?
-
-JobRadar is built specifically for **daily personal job-hunting and income generation**:
-- **100% Free Forever:** Requires \$0.00 to run. No paid APIs, no subscriptions, no credit cards.
-- **Direct Application URLs:** Every job card links directly to the verified individual job opening (`boards.greenhouse.io/...`, `jobs.lever.co/...`, `linkedin.com/jobs/view/...`), never a generic homepage.
-- **Deep AI Job Summaries:** Replaces slow local Ollama with **Google AI Studio (Gemini 2.5/1.5 Flash)** and **Groq Cloud (Llama 3.3 70B)** to produce 3-bullet executive takeaways, tech requirement breakdowns, and tailored application cover letters in milliseconds.
-- **No Injected Skills:** Match scores are based on your genuine profile skills and actual job descriptions.
-- **Application Pipeline Kanban:** Save interesting jobs, track statuses (`Saved` → `Applied` → `Interviewing` → `Offers`), and store private interview notes.
-
----
-
-## 📚 Project Documentation Suite
-
-For deep architectural and technical analysis, refer to these dedicated markdown files:
-
-| Document | Purpose |
-|---|---|
-| 📄 [`PROJECT_AUDIT.md`](./PROJECT_AUDIT.md) | In-depth audit of all 41 files; root causes of identical job cards, DuckDuckGo scraper limits, and local LLM latency |
-| 📄 [`FREE_APIS_AND_AI_RESEARCH.md`](./FREE_APIS_AND_AI_RESEARCH.md) | Exhaustive research on free job search APIs (Arbeitnow, RemoteOK, Jobicy, Remotive, The Muse, Adzuna) and free cloud LLMs (Google AI Studio, Groq Cloud, OpenRouter) |
-| 📄 [`IMPROVEMENT_PLAN.md`](./IMPROVEMENT_PLAN.md) | Actionable implementation roadmap for advanced filters (MERN, Python, ML, Data Annotation, 3d/7d dates) and Job Trends Dashboard |
-| 📄 [`AI_AGENT_INSTRUCTIONS.md`](./AI_AGENT_INSTRUCTIONS.md) | 60-second cheatsheet for any AI agent or developer to understand the codebase and conventions instantly |
-
----
-
-## 🏗️ Zero-Cost Architecture
-
-```mermaid
-flowchart TD
-    Profile["My Skills Matrix & Profile (/profile)"] --> Aggregator["Next.js Job Aggregator (fetcher.ts)"]
-
-    subgraph FreeJobSources["100% Free Job Feeds (Zero Cost)"]
-        J1["Jobicy API (Tags: React, Python, Dev)"]
-        J2["RemoteOK API (Remote Roles)"]
-        J3["Arbeitnow API (EU & Global Remote)"]
-        J4["Remotive API (Software & Tech)"]
-        J5["The Muse API (3,600 req/hr free)"]
-        J6["Adzuna API (Regional Multi-Country)"]
-        J7["Greenhouse & Lever Direct ATS Feeds"]
-    end
-
-    Aggregator --> FreeJobSources
-    FreeJobSources --> Normalize["Normalizer & Deduplicator"]
-
-    subgraph FreeAIEngine["AI Intelligence Layer"]
-        Normalize --> AISwitch{"Configured Key?"}
-        AISwitch -- "GEMINI_API_KEY Set" --> Gemini["Google AI Studio (Gemini Flash)<br/>1,500 Free Req/Day • 1M Context"]
-        AISwitch -- "GROQ_API_KEY Set" --> Groq["Groq Cloud (Llama 3.3 70B)<br/>14,400 Free Req/Day • 500 tok/sec"]
-        AISwitch -- "Offline Fallback" --> Ollama["Local Ollama<br/>(qwen2.5 / llama3.1)"]
-    end
-
-    Gemini --> UI["Discovery Dashboard (/discover) & Job Modal Copilot"]
-    Groq --> UI
-    Ollama --> UI
-```
-
----
-
-## 🌐 Free Job APIs & Aggregators
-
-Instead of brittle DuckDuckGo web scraping, JobRadar combines official, free APIs and open ATS endpoints:
-
-1. **Jobicy API (`jobicy.com`):** Open JSON endpoint filtering by tag (`react`, `mern`, `python`, `dev`) and geo (`anywhere`, `usa`, `europe`).
-2. **Arbeitnow API (`arbeitnow.com`):** Direct ATS-sourced jobs (Lever, Greenhouse, SmartRecruiters) with visa sponsorship and remote tags.
-3. **RemoteOK API (`remoteok.com`):** Rolling stream of tech, software engineering, and digital remote jobs.
-4. **Remotive API (`remotive.com`):** Curated developer listings with clear candidate geographic restrictions.
-5. **The Muse API (`themuse.com`):** 3,600 free requests/hour for US and global startup & tech openings.
-6. **Direct ATS Feeds:** Greenhouse (`boards-api.greenhouse.io`) and Lever (`api.lever.co`) public endpoints for top companies.
-
----
-
-## 🤖 Free Cloud AI Engine (Google AI Studio + Groq)
-
-### 1. Google AI Studio (Gemini 2.5/1.5 Flash) — Recommended
-- **Cost:** 100% Free (No credit card required).
-- **Free Quota:** **1,500 requests per day**, 15 RPM.
-- **Context Window:** **1,000,000 tokens** (Reads entire job descriptions, company history, and your resume with zero truncation).
-- **Sign up:** [aistudio.google.com](https://aistudio.google.com) → click "Get API Key".
-
-### 2. Groq Cloud (Llama 3.3 70B & 3.1 8B) — Blazing Speed
-- **Cost:** 100% Free (No credit card required).
-- **Free Quota:** **14,400 requests per day**, 30 RPM.
-- **Speed:** 350–500 tokens/second (Instantaneous cover letter generation).
-- **Sign up:** [console.groq.com](https://console.groq.com) → click "API Keys".
-
----
-
-## 🔍 Filtering & Search Capabilities
-
-- **Location Targeting:** `🇧🇩 Bangladesh` (local tech giants & BD-eligible remote), `🌍 Worldwide / Remote`, `🇺🇸 USA`, `🇬🇧 UK`, `🇩🇪 Germany`, `🇨🇦 Canada`, `🇮🇳 India`, and 40+ countries.
-- **Work Type:** Remote, Hybrid, On-site.
-- **Seniority:** Junior / Entry-level, Mid-level, Senior / Lead.
-- **AI Match Score:** 70%+, 80%+, 90%+.
-- **Date Range:** 24 Hours, 3 Days, 7 Days, 30 Days, All.
-- **Sorting:** Newest First, Best AI Match, Highest Disclosed Salary.
-
----
-
-## 🚀 Quick Start & Setup
-
-### 1. Clone & Install Dependencies
 ```bash
-git clone <repo-url>
-cd JobRadar
 npm install
+npm run dev          # http://localhost:3000
 ```
 
-### 2. Configure Environment (`.env.local`)
-Create or edit `.env.local` with your free API keys:
+Create `.env.local`:
+
 ```env
-# Free Google AI Studio API Key (Get at: https://aistudio.google.com)
-GEMINI_API_KEY=""
+# Google AI Studio keys (https://aistudio.google.com). Several keys are rotated when one hits its rate limit.
+GEMINI_API_KEY_1=""
+GEMINI_API_KEY_2=""
 
-# Free Groq Cloud API Key (Get at: https://console.groq.com)
-GROQ_API_KEY=""
-
-# Optional Free Job APIs
-THE_MUSE_API_KEY=""
-ADZUNA_APP_ID=""
-ADZUNA_APP_KEY=""
-
-# Local Ollama Fallback (Optional)
+# Optional local fallback
 OLLAMA_BASE_URL="http://localhost:11434"
 OLLAMA_MODEL="qwen2.5:7b-instruct-q4_k_m"
 
-PORT=3000
+# Only needed to run the Telegram alert locally (npm run alert)
+TELEGRAM_BOT_TOKEN=""
+TELEGRAM_CHAT_ID=""
 ```
 
-### 3. Run Development Server
+Some scanners (web search, BD direct posts, government circulars) are Python scripts: `pip install ddgs bs4`.
+
+## Web app pages
+
+| Page | What it does |
+| --- | --- |
+| **Discover** | Search every collected job. Server-side filtering and pagination (12/24/48 per page), facet counts, grid or list view, and filters kept in the URL so reloads and back/forward work. "Scan for new jobs" runs in the background; you can keep browsing. |
+| **Govt & bank jobs** | Bangladesh government, BPSC, Bangladesh Bank / BSCS and bank circulars with deadline tracking (open / closing soon / expired). |
+| **BD direct radar** | Hiring posts from Bangladeshi Facebook groups, LinkedIn posts and career portals. Freshness is computed from the post date. |
+| **Application tracker** | Saved jobs with status (Saved → Applied → Interviewing → Offer), notes and quick links. |
+| **Resume builder** | Tailored, ATS-friendly resumes and CVs. See below. |
+| **Job fit analyzer** | Check any job link or description against your profile. |
+| **Mock interview** | Voice interview practice with scoring. |
+| **Profile & skills / AI memory** | Your skills, uploaded resumes and the facts the AI remembers about you. |
+
+## Resume builder
+
+1. **Career profile** (`/resume-builder/profile`): upload one or more old resumes (PDF, DOCX, TXT, MD), optionally reuse the resumes from your Profile page, and write anything they leave out. Gemini merges everything into one master profile that you can review and edit.
+2. **Target** (`/resume-builder/new`): a job from your tracker, a pasted description, a job link, or just a role such as "QA Engineer" or "Operations Executive". Choose **Resume** (one page) or **CV** (multi-page) and a template.
+3. **Questions**: the AI compares the target with your profile and asks multiple-choice questions (each with a free-text answer) about gaps, such as metrics, relevant experience or tools. One question always lists the job's skills that are missing from your profile, so you can confirm only the ones you really have. Answers are remembered for future resumes.
+4. **Editor** (`/resume-builder/[id]`): live preview with page-break guides; edit every section; reorder, hide and add sections; AI rewrite per bullet (stronger, measurable, keywords, shorter); summary options; cover letter; undo/redo; autosave.
+   - **Design**: 6 ATS-safe templates (Classic, Modern, Compact, Executive, Technical, Academic CV), 7 fonts, size, spacing, margins, accent color, A4 / US Letter, date format, and links as clickable labels ("LinkedIn") or short URLs.
+   - **ATS check**: keyword coverage against the job plus checks for contact details, headings, dates, measurable impact, action verbs, bullet length and one-page length. Missing keywords can be added in one click (after you confirm you have the skill).
+   - **Fit to one page** shrinks spacing, margins and font size step by step until the resume fits.
+   - **Export**: PDF (browser "Save as PDF": real text and clickable links), Word `.docx` with live hyperlinks, plain text, and JSON backup.
+
+The AI is instructed never to invent employers, dates, degrees, tools or numbers. Any skill it uses that does not appear in your profile or answers is listed at the top of the editor for you to keep or remove.
+
+## Telegram alerts
+
+`.github/workflows/job_alert.yml` runs `npx tsx scripts/job_alert.ts` at 05:45 and 17:45 Bangladesh time (and on manual dispatch). It needs repository secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `GEMINI_API_KEY` (optionally `_1`…`_3`). Sent job IDs are stored in `data/notified_jobs.json`, which the workflow commits back so a job is never sent twice.
+
+## Data
+
+All app data lives in `data/` as JSON files (git-ignored except `notified_jobs.json`): `jobs.json`, `saved.json`, `profile.json`, `career_profile.json`, `resumes.json`, `bd_govt_jobs.json`, `direct_jobs.json`, `memory.json`, `interviews.json`. Writes are atomic, so a crash cannot corrupt a file. Back the folder up if you care about your history.
+
+## Development
+
 ```bash
-npm run dev
+npx tsc --noEmit     # type check
+npm run lint         # ESLint
+npm run build        # production build
+npm run alert        # run the Telegram alert locally (sends real messages)
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
 
----
-
-## 🛡️ Codebase Health & Quality
-
-- **TypeScript:** `npx tsc --noEmit` — ✅ **0 errors**
-- **ESLint:** `npm run lint` — ✅ **0 errors, 0 warnings**
-- **React 19 & Next.js 16:** Fully compliant with Next.js App Router and React rules of hooks.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together.

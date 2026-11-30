@@ -1,32 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStoredJobs, getStoredProfile, getSavedJobEntries } from "@/lib/storage";
-import { computeJobMatch } from "@/services/ai/scorer";
+import { getJobById } from "@/server/jobs/job_query";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const dynamic = "force-dynamic";
+
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const allJobs = await getStoredJobs();
-    const job = allJobs.find((j) => j.id === id);
-
-    if (!job) {
-      return NextResponse.json({ error: "Job not found" }, { status: 404 });
-    }
-
-    const profile = await getStoredProfile();
-    const savedEntries = await getSavedJobEntries();
-
-    // Recompute or enhance match if needed
-    const match = job.match || (await computeJobMatch(job, profile));
-
-    return NextResponse.json({
-      job: {
-        ...job,
-        match,
-        savedStatus: savedEntries[job.id]?.status || null,
-        savedNotes: savedEntries[job.id]?.notes || null
-      }
-    });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to fetch job" }, { status: 500 });
+    const job = await getJobById(decodeURIComponent(id));
+    if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    return NextResponse.json({ job });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to fetch job" }, { status: 500 });
   }
 }

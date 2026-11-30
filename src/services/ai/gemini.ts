@@ -8,6 +8,11 @@ export interface GeminiGenerateOptions {
   model?: string;
   timeoutMs?: number;
   responseMimeType?: string;
+  /**
+   * How many 60-second waits to allow when every API key is rate limited. Defaults to 2 for the
+   * batch alert pipeline; interactive web features pass 0 so they fail fast.
+   */
+  quotaWaitCycles?: number;
 }
 
 export interface JobAIAssessment {
@@ -88,8 +93,10 @@ export async function checkGeminiStatus(): Promise<{ available: boolean; model: 
     return { available: false, model: null };
   }
 
+  // Health checks run from the web UI; cache them for 10 minutes and probe the free model
+  // metadata endpoint, so they never consume generation quota shared with the alert pipeline.
   const now = Date.now();
-  if (geminiHealthCache && now - geminiHealthCache.timestamp < 60000) {
+  if (geminiHealthCache && now - geminiHealthCache.timestamp < 10 * 60 * 1000) {
     return { available: geminiHealthCache.available, model: geminiHealthCache.model };
   }
 
@@ -104,16 +111,8 @@ export async function checkGeminiStatus(): Promise<{ available: boolean; model: 
       try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 4000);
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: "ping" }] }],
-            generationConfig: { maxOutputTokens: 2 }
-          }),
-          signal: controller.signal
-        });
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}?key=${apiKey}`;
+        const res = await fetch(url, { method: "GET", signal: controller.signal });
         clearTimeout(timeoutId);
         if (res.ok) {
           lastWorkingGeminiModel = model;
@@ -156,7 +155,7 @@ export async function generateWithGeminiDetails(
   ];
 
   // Up to 2 wait-cycles (60s hold each) if all keys encounter per-minute quota limits
-  const MAX_QUOTA_RESET_CYCLES = 2;
+  const MAX_QUOTA_RESET_CYCLES = Math.max(0, options.quotaWaitCycles ?? 2);
 
   for (let cycle = 0; cycle <= MAX_QUOTA_RESET_CYCLES; cycle++) {
     let allKeysHitRateLimits = true;

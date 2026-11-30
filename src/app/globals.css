@@ -1,232 +1,253 @@
 @import "tailwindcss";
 
 /* =========================================================================
-   JobRadar Dual-Theme System
-   Supported: Midnight Dark (default) and Studio Light
+   JobRadar design tokens
+   Semantic colors switch with [data-theme] on <html>. New UI uses these
+   (bg-surface, text-fg, border-line, bg-accent, ...) instead of raw palettes.
+   ========================================================================= */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --jr-canvas: #0a0c10;
+  --jr-surface: #11141a;
+  --jr-surface-2: #161a22;
+  --jr-surface-3: #1e232d;
+  --jr-line: #232936;
+  --jr-line-strong: #333b4c;
+  --jr-fg: #e8ecf3;
+  --jr-fg-muted: #9aa4b5;
+  --jr-fg-subtle: #6b7486;
+  --jr-accent: #5b82ff;
+  --jr-accent-hover: #7596ff;
+  --jr-accent-fg: #ffffff;
+  --jr-success: #34d399;
+  --jr-warning: #fbbf24;
+  --jr-danger: #f87171;
+  --jr-info: #22d3ee;
+  --jr-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --jr-ring: rgb(91 130 255 / 0.45);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --jr-canvas: #f5f6f8;
+  --jr-surface: #ffffff;
+  --jr-surface-2: #f2f4f7;
+  --jr-surface-3: #e8ebf0;
+  --jr-line: #e2e5eb;
+  --jr-line-strong: #cbd1db;
+  --jr-fg: #0f1729;
+  --jr-fg-muted: #4b5568;
+  --jr-fg-subtle: #7a8394;
+  --jr-accent: #3b63f3;
+  --jr-accent-hover: #2f54dd;
+  --jr-accent-fg: #ffffff;
+  --jr-success: #059669;
+  --jr-warning: #b45309;
+  --jr-danger: #dc2626;
+  --jr-info: #0e7490;
+  --jr-shadow: 0 1px 2px rgb(15 23 41 / 0.06), 0 8px 24px -12px rgb(15 23 41 / 0.12);
+  --jr-ring: rgb(59 99 243 / 0.35);
+}
+
+@theme inline {
+  --color-canvas: var(--jr-canvas);
+  --color-surface: var(--jr-surface);
+  --color-surface-2: var(--jr-surface-2);
+  --color-surface-3: var(--jr-surface-3);
+  --color-line: var(--jr-line);
+  --color-line-strong: var(--jr-line-strong);
+  --color-fg: var(--jr-fg);
+  --color-fg-muted: var(--jr-fg-muted);
+  --color-fg-subtle: var(--jr-fg-subtle);
+  --color-accent: var(--jr-accent);
+  --color-accent-hover: var(--jr-accent-hover);
+  --color-accent-fg: var(--jr-accent-fg);
+  --color-success: var(--jr-success);
+  --color-warning: var(--jr-warning);
+  --color-danger: var(--jr-danger);
+  --color-info: var(--jr-info);
+  --shadow-card: var(--jr-shadow);
+  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-slide-up: slide-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-slide-in-right: slide-in-right 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-slide-in-left: slide-in-left 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes slide-in-left {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@layer base {
+  body {
+    background: var(--jr-canvas);
+    color: var(--jr-fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  :focus-visible {
+    outline: 2px solid var(--jr-ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--jr-line-strong);
+  border-radius: 999px;
+  border: 3px solid var(--jr-canvas);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--jr-fg-subtle); }
+
+/* =========================================================================
+   Legacy compatibility layer
+   Older pages (profile, memory, analyzer, interview, job modal) were written
+   with raw slate-* classes. In light mode the slate scale is inverted so
+   those pages stay readable. New UI should use the semantic tokens above.
+   Everything inside .resume-paper (the resume preview) is excluded.
    ========================================================================= */
 
 :root,
 [data-theme="dark"] {
-  --bg-canvas: #090d16;
-  --bg-canvas-gradient: radial-gradient(circle at 50% 0%, #172554 0%, #0b0f19 50%, #030712 100%);
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-
-  --color-slate-950: #020618;
-  --color-slate-900: #0f172b;
-  --color-slate-850: #141f36;
-  --color-slate-800: #1d293d;
-  --color-slate-700: #314158;
-  --color-slate-600: #45556f;
-  --color-slate-500: #62748e;
-  --color-slate-400: #90a1b9;
-  --color-slate-300: #cad5e2;
-  --color-slate-200: #e1e7ef;
-  --color-slate-100: #f1f5f9;
-
-  --card-glow: rgba(59, 130, 246, 0.15);
-  --glass-bg: rgba(15, 23, 43, 0.85);
-  --glass-border: rgba(49, 65, 88, 0.6);
-
-  --scrollbar-track: #090d16;
-  --scrollbar-thumb: #1d293d;
+  --bg-canvas: var(--jr-canvas);
+  --text-primary: var(--jr-fg);
+  --text-secondary: var(--jr-fg-muted);
+  --text-muted: var(--jr-fg-subtle);
+  --color-slate-950: #07090d;
+  --color-slate-900: #11141a;
+  --color-slate-850: #141820;
+  --color-slate-800: #1e232d;
+  --color-slate-700: #2c3341;
+  --color-slate-600: #434c5e;
+  --color-slate-500: #636d80;
+  --color-slate-400: #9aa4b5;
+  --color-slate-300: #c7cfdb;
+  --color-slate-200: #e1e6ee;
+  --color-slate-100: #f1f4f8;
 }
 
 [data-theme="light"] {
-  --bg-canvas: #f8fafc;
-  --bg-canvas-gradient: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 40%, #ffffff 100%);
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-
-  --color-slate-950: #f1f5f9;
+  --color-slate-950: #f2f4f7;
   --color-slate-900: #ffffff;
-  --color-slate-850: #f8fafc;
-  --color-slate-800: #e2e8f0;
-  --color-slate-700: #cbd5e1;
-  --color-slate-600: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-400: #475569;
+  --color-slate-850: #f8f9fb;
+  --color-slate-800: #e8ebf0;
+  --color-slate-700: #d3d8e0;
+  --color-slate-600: #98a1b0;
+  --color-slate-500: #677184;
+  --color-slate-400: #4b5568;
   --color-slate-300: #334155;
   --color-slate-200: #1e293b;
   --color-slate-100: #0f172a;
-
-  --card-glow: rgba(37, 99, 235, 0.08);
-  --glass-bg: rgba(255, 255, 255, 0.96);
-  --glass-border: rgba(226, 232, 240, 0.9);
-
-  --scrollbar-track: #f1f5f9;
-  --scrollbar-thumb: #cbd5e1;
 }
 
-/* Base Body Styles */
-body {
-  background: var(--bg-canvas-gradient);
-  background-attachment: fixed;
-  color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Helvetica, Arial, sans-serif;
-  min-height: 100vh;
-  margin: 0;
-  padding: 0;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  transition: background 0.25s ease, color 0.25s ease;
+
+/* Dark tints (950/900) become light tints and light text (100/200) becomes dark text. */
+[data-theme="light"] .legacy-ui {
+  --color-blue-950: #eff6ff; --color-blue-900: #dbeafe; --color-blue-200: #1e40af; --color-blue-100: #1e3a8a;
+  --color-indigo-950: #eef2ff; --color-indigo-900: #e0e7ff; --color-indigo-200: #3730a3; --color-indigo-100: #312e81;
+  --color-emerald-950: #ecfdf5; --color-emerald-900: #d1fae5; --color-emerald-200: #065f46; --color-emerald-100: #064e3b;
+  --color-teal-950: #f0fdfa; --color-teal-900: #ccfbf1; --color-teal-200: #115e59; --color-teal-100: #134e4a;
+  --color-cyan-950: #ecfeff; --color-cyan-900: #cffafe; --color-cyan-200: #155e75; --color-cyan-100: #164e63;
+  --color-purple-950: #faf5ff; --color-purple-900: #f3e8ff; --color-purple-200: #6b21a8; --color-purple-100: #581c87;
+  --color-violet-950: #f5f3ff; --color-violet-900: #ede9fe; --color-violet-200: #5b21b6; --color-violet-100: #4c1d95;
+  --color-amber-950: #fffbeb; --color-amber-900: #fef3c7; --color-amber-200: #92400e; --color-amber-100: #78350f;
+  --color-rose-950: #fff1f2; --color-rose-900: #ffe4e6; --color-rose-200: #9f1239; --color-rose-100: #881337;
+  --color-red-950: #fef2f2; --color-red-900: #fee2e2; --color-red-200: #991b1b; --color-red-100: #7f1d1d;
+  --color-green-950: #f0fdf4; --color-green-900: #dcfce7; --color-green-200: #166534; --color-green-100: #14532d;
+  --color-sky-950: #f0f9ff; --color-sky-900: #e0f2fe; --color-sky-200: #075985; --color-sky-100: #0c4a6e;
+  --color-pink-950: #fdf2f8; --color-pink-900: #fce7f3; --color-pink-200: #9d174d; --color-pink-100: #831843;
 }
 
-/* =========================================================================
-   Light Theme Precision Contrast & Legibility Overrides
-   ========================================================================= */
+[data-theme="light"] :is(.legacy-ui) :is(h1, h2, h3, h4, h5, h6) {
+  color: #0f172a;
+}
 
-/* Headings in Light Mode */
-[data-theme="light"] h1,
-[data-theme="light"] h2,
-[data-theme="light"] h3,
-[data-theme="light"] h4,
-[data-theme="light"] h5,
-[data-theme="light"] h6 {
+[data-theme="light"] .legacy-ui .text-white:not([class*="bg-"]):not(button):not(a) {
   color: #0f172a !important;
 }
-
-/* Ensure text-white on neutral elements turns dark, BUT preserves white on colored CTA buttons */
-[data-theme="light"] .text-white:not([class*="bg-blue"]):not([class*="bg-indigo"]):not([class*="bg-emerald"]):not([class*="bg-purple"]):not([class*="bg-teal"]):not([class*="bg-red"]):not([class*="bg-gradient"]):not(button[class*="bg-"]),
-[data-theme="light"] span.text-white:not([class*="bg-"]):not([class*="rounded-full"]),
-[data-theme="light"] p.text-white:not([class*="bg-"]),
-[data-theme="light"] div.text-white:not([class*="bg-"]):not([class*="rounded-"]),
-[data-theme="light"] label.text-white {
-  color: #0f172a !important;
-}
-
-/* Colored buttons with white text MUST stay crisp white in light mode */
-[data-theme="light"] button.bg-blue-600,
-[data-theme="light"] button[class*="bg-blue-600"],
-[data-theme="light"] button[class*="bg-gradient"],
-[data-theme="light"] a[class*="bg-gradient"],
-[data-theme="light"] a.bg-blue-600 {
+[data-theme="light"] .legacy-ui :is(button, a)[class*="bg-blue-6"],
+[data-theme="light"] .legacy-ui :is(button, a)[class*="bg-gradient"],
+[data-theme="light"] .legacy-ui :is(button, a)[class*="bg-indigo-6"],
+[data-theme="light"] .legacy-ui :is(button, a)[class*="bg-emerald-6"],
+[data-theme="light"] .legacy-ui :is(button, a)[class*="bg-teal-6"] {
   color: #ffffff !important;
 }
+[data-theme="light"] .legacy-ui .hover\:text-white:hover { color: #0f172a !important; }
+[data-theme="light"] .legacy-ui .group:hover .group-hover\:text-white { color: #0f172a !important; }
 
-/* Hover States in Light Mode (Prevent text becoming white on light gray hover) */
-[data-theme="light"] .hover\:text-white:hover {
-  color: #0f172a !important;
-}
-[data-theme="light"] .group:hover .group-hover\:text-white {
-  color: #0f172a !important;
-}
-[data-theme="light"] .hover\:bg-slate-800:hover {
-  background-color: #f1f5f9 !important;
-}
+[data-theme="light"] .legacy-ui :is([class*="text-blue-300"], [class*="text-blue-400"]) { color: #1d4ed8 !important; }
+[data-theme="light"] .legacy-ui :is([class*="text-indigo-300"], [class*="text-indigo-400"]) { color: #4338ca !important; }
+[data-theme="light"] .legacy-ui :is([class*="text-emerald-300"], [class*="text-emerald-400"]) { color: #047857 !important; }
+[data-theme="light"] .legacy-ui :is([class*="text-purple-300"], [class*="text-purple-400"]) { color: #6d28d9 !important; }
+[data-theme="light"] .legacy-ui :is([class*="text-teal-300"], [class*="text-teal-400"]) { color: #0f766e !important; }
+[data-theme="light"] .legacy-ui :is([class*="text-cyan-300"], [class*="text-cyan-400"]) { color: #0e7490 !important; }
+[data-theme="light"] .legacy-ui :is([class*="text-amber-300"], [class*="text-amber-400"]) { color: #b45309 !important; }
+[data-theme="light"] .legacy-ui :is([class*="text-red-300"], [class*="text-red-400"]) { color: #b91c1c !important; }
+[data-theme="light"] .legacy-ui :is([class*="text-rose-300"], [class*="text-rose-400"]) { color: #be123c !important; }
 
-/* Inputs, Textareas, Selects in Light Mode */
-[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
-[data-theme="light"] textarea,
-[data-theme="light"] select {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-color: #cbd5e1 !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-}
-
-[data-theme="light"] select option {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-}
-
-[data-theme="light"] input::placeholder,
-[data-theme="light"] textarea::placeholder {
-  color: #94a3b8 !important;
-}
-
-/* Cards & Containers in Light Mode */
-[data-theme="light"] .bg-slate-900,
-[data-theme="light"] [class*="bg-slate-900/"] {
-  background-color: #ffffff;
-  border-color: #e2e8f0;
-}
-
-[data-theme="light"] .bg-slate-950,
-[data-theme="light"] [class*="bg-slate-950/"] {
-  background-color: #f8fafc;
-  border-color: #e2e8f0;
-}
-
-/* Job Cards & Modals */
-[data-theme="light"] .bg-\[\#0f172a\],
-[data-theme="light"] [class*="bg-\[\#0f172a\]"],
-[data-theme="light"] .bg-\[\#0c1222\],
-[data-theme="light"] [class*="bg-\[\#0c1222\]"],
-[data-theme="light"] .bg-\[\#0b101e\],
-[data-theme="light"] .bg-\[\#0d1427\],
-[data-theme="light"] .bg-\[\#0e172e\] {
+[data-theme="light"] .legacy-ui :is(.bg-\[\#0f172a\], .bg-\[\#0c1222\], .bg-\[\#0b101e\], .bg-\[\#0d1427\], .bg-\[\#0e172e\]) {
   background-color: #ffffff !important;
   border-color: #e2e8f0 !important;
 }
 
-/* Modal Backdrop */
-[data-theme="light"] .fixed.inset-0.bg-black\/75,
-[data-theme="light"] .fixed.inset-0.bg-black\/80,
-[data-theme="light"] .fixed.inset-0.bg-black\/85 {
-  background-color: rgba(15, 23, 42, 0.45) !important;
-}
-
-/* High Contrast Colored Tags & Badges in Light Mode */
-[data-theme="light"] [class*="text-blue-300"],
-[data-theme="light"] [class*="text-blue-400"] {
-  color: #1d4ed8 !important; /* blue-700 */
-}
-[data-theme="light"] [class*="text-indigo-300"],
-[data-theme="light"] [class*="text-indigo-400"] {
-  color: #4338ca !important; /* indigo-700 */
-}
-[data-theme="light"] [class*="text-emerald-300"],
-[data-theme="light"] [class*="text-emerald-400"] {
-  color: #047857 !important; /* emerald-700 */
-}
-[data-theme="light"] [class*="text-purple-300"],
-[data-theme="light"] [class*="text-purple-400"] {
-  color: #6d28d9 !important; /* purple-700 */
-}
-[data-theme="light"] [class*="text-teal-300"],
-[data-theme="light"] [class*="text-teal-400"] {
-  color: #0f766e !important; /* teal-700 */
-}
-[data-theme="light"] [class*="text-cyan-300"],
-[data-theme="light"] [class*="text-cyan-400"] {
-  color: #0e7490 !important; /* cyan-700 */
-}
-[data-theme="light"] [class*="text-amber-300"],
-[data-theme="light"] [class*="text-amber-400"] {
-  color: #b45309 !important; /* amber-700 */
-}
-[data-theme="light"] [class*="text-red-300"],
-[data-theme="light"] [class*="text-red-400"] {
-  color: #b91c1c !important; /* red-700 */
-}
-
-/* Custom Scrollbars */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-::-webkit-scrollbar-track {
-  background: var(--scrollbar-track);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: 6px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #3b82f6;
-}
-
-/* Glass Panels */
 .glass-panel {
-  background: var(--glass-bg);
+  background: color-mix(in oklab, var(--jr-surface) 92%, transparent);
   backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--jr-line);
+}
+.glass-panel-hover:hover {
+  border-color: color-mix(in oklab, var(--jr-accent) 45%, transparent);
 }
 
-.glass-panel-hover:hover {
-  border-color: rgba(96, 165, 250, 0.4);
-  box-shadow: 0 10px 30px -10px var(--card-glow);
+/* =========================================================================
+   Resume paper: always printed-paper colors, independent of the app theme.
+   ========================================================================= */
+
+.resume-paper {
+  color-scheme: light;
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+@media print {
+  @page { margin: 0; }
+  html, body {
+    background: #ffffff !important;
+  }
+  .no-print { display: none !important; }
 }

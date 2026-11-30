@@ -299,15 +299,19 @@ export function VoiceSelector({ selectedVoiceId, onChange, compact = false }: Vo
   return (
     <div className="relative" ref={dropdownRef}>
       {/* Trigger Button */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border transition-all cursor-pointer ${
+      <div
+        className={`w-full flex items-center justify-between gap-3 pr-4 rounded-2xl border transition-all ${
           isOpen
             ? "bg-blue-950/40 border-blue-500/60 ring-1 ring-blue-500/30"
             : "bg-slate-950/80 border-slate-700 hover:border-slate-600 hover:bg-slate-900"
         }`}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          aria-expanded={isOpen}
+          className="flex flex-1 items-center gap-3 min-w-0 pl-4 py-3.5 cursor-pointer text-left"
+        >
           <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-900 to-indigo-900 border border-blue-700/50 flex items-center justify-center shrink-0">
             <Volume2 className="h-4 w-4 text-blue-300" />
           </div>
@@ -329,10 +333,11 @@ export function VoiceSelector({ selectedVoiceId, onChange, compact = false }: Vo
             </div>
             <p className="text-xs text-slate-400 truncate">{selectedVoice.character} · {selectedVoice.accent}</p>
           </div>
-        </div>
+        </button>
 
         <div className="flex items-center gap-2 shrink-0">
           <button
+            type="button"
             onClick={(e) => handlePreview(selectedVoice, e)}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
               previewingId === selectedVoice.id
@@ -347,9 +352,11 @@ export function VoiceSelector({ selectedVoiceId, onChange, compact = false }: Vo
               <Mic className="h-3.5 w-3.5" />
             )}
           </button>
-          <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+          <button type="button" onClick={() => setIsOpen(!isOpen)} aria-label="Show voices" className="cursor-pointer">
+            <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+          </button>
         </div>
-      </button>
+      </div>
 
       {/* Dropdown Panel */}
       {isOpen && (

@@ -22,30 +22,9 @@ import { deduplicateJobs } from "./deduplicator";
 import { computeJobMatch } from "../ai/scorer";
 import { isJobInTrack, getTrackTargetConfig } from "./track_matcher";
 import { isActualJobPosting } from "./job_verifier";
+import { CLOSED_PHRASES, JUNK_TITLES, MAX_JOB_AGE_MS } from "./listing_rules";
 
-const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000; // 60 days max
-
-const CLOSED_PHRASES = [
-  "no longer accepting applications",
-  "not accepting applications",
-  "job is closed",
-  "job closed",
-  "position closed",
-  "position has been filled",
-  "application closed",
-  "this job is no longer available",
-  "expired job",
-  "job has expired",
-  "vacancy closed",
-  "this job was removed",
-  "job was removed",
-  "job has been removed",
-  "posting has been removed",
-  "position has been removed",
-  "deadline expired",
-  "deadline passed",
-  "deadline over"
-];
+const MAX_AGE_MS = MAX_JOB_AGE_MS;
 
 function isExpiredFromDescription(fullText: string): boolean {
   const lower = fullText.toLowerCase();
@@ -88,16 +67,6 @@ export interface DiscoveryOptions {
   /** Soft time budget (seconds) for the Python web-search worker. Unlimited when omitted. */
   searchBudgetSec?: number;
 }
-
-const JUNK_TITLES = [
-  "one moment", "just a moment", "oauth", "tutorial", "quick start",
-  "hire freelance", "pick the account", "job section", "redefining global",
-  "checking your browser", "security check", "we work remotely |",
-  "developers | toptal", "hire ", "interview questions", "interview: questions",
-  "job description template", "openings)", "learning & development",
-  "help me choose", "talent pool", "resume of", "candidate profile",
-  "now hiring:", "jobs, employment", ", employment in", "job openings in"
-];
 
 /**
  * Shared post-normalization checks applied to every discovered job:
@@ -166,7 +135,6 @@ export async function runJobDiscovery(options: DiscoveryOptions = {}): Promise<{
   sourceBreakdown: Record<string, number>;
 }> {
   const profile = options.profile;
-  const userSkills = profile?.skills.map((s) => s.name) || ["React.js", "Next.js", "TypeScript", "Node.js"];
   const countries = options.countries && options.countries.length > 0 
     ? options.countries 
     : (profile?.preferredCountries && profile.preferredCountries.length > 0 ? profile.preferredCountries : ["Bangladesh"]);

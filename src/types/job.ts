@@ -103,15 +103,52 @@ export interface RawDiscoveredJob {
   sourceJobId?: string | null;
 }
 
-export interface JobFilterParams {
+export type JobSort = "newest" | "best_match" | "highest_salary";
+export type JobDateRange = "all" | "24h" | "3d" | "7d" | "30d";
+
+/** Query accepted by GET /api/jobs. Every field is optional; the server applies defaults. */
+export interface JobQueryParams {
   q?: string;
-  category?: RoleCategory;
-  country?: string;
+  category?: RoleCategory | string;
+  /** "all", or a comma-separated list such as "bangladesh,worldwide,germany" */
+  countries?: string;
   remoteType?: string;
   seniority?: string;
+  source?: string;
   minMatch?: number;
-  dateRange?: string; // "24h" | "3d" | "7d" | "30d" | "all"
-  sort?: "newest" | "best_match" | "highest_salary" | "most_relevant";
+  dateRange?: JobDateRange;
+  sort?: JobSort;
+  resumeId?: string;
   page?: number;
-  limit?: number;
+  pageSize?: number;
+}
+
+/** Slim job shape returned by list endpoints. The full description is fetched on demand. */
+export type JobListItem = Omit<Job, "description" | "descriptionHtml" | "allSources"> & {
+  snippet: string;
+  sourceCount: number;
+};
+
+export interface FacetCount {
+  value: string;
+  count: number;
+}
+
+export interface JobFacets {
+  remoteType: FacetCount[];
+  seniority: FacetCount[];
+  source: FacetCount[];
+  dateRange: FacetCount[];
+}
+
+export interface JobListResponse {
+  items: JobListItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  /** Active jobs in the database before any filter is applied. */
+  allTotal: number;
+  facets: JobFacets;
+  lastDiscoveredAt: string | null;
 }

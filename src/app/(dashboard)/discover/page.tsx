@@ -1,938 +1,709 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Job, SavedStatus, RoleCategory } from "@/types/job";
-import { JobCard } from "@/components/jobs/job-card";
-import { JobModal } from "@/components/jobs/job-modal";
-import { JobFilters, GeographicMode, AVAILABLE_COUNTRIES } from "@/components/jobs/job-filters";
-import { Pagination } from "@/components/jobs/pagination";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
-  Compass, Search, CheckCircle2, Globe, Radar, Target,
-  Loader2, ArrowRight, MapPin, Zap, Code2, FileText,
-  ChevronLeft, ChevronRight
+  Check,
+  Compass,
+  LayoutGrid,
+  List,
+  Loader2,
+  Radar,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
-import Link from "next/link";
+import { JobListItem, JobListResponse, SavedStatus } from "@/types/job";
 import { UserProfile } from "@/types/profile";
+import { JobListCard, JobListCardSkeleton } from "@/components/jobs/job-list-card";
+import { JobDetails } from "@/components/jobs/job-details";
+import { Button } from "@/components/ui/button";
+import { Badge, EmptyState, Input, PageHeader, Segmented, Select } from "@/components/ui/primitives";
+import { Popover, Sheet } from "@/components/ui/overlay";
+import { Pagination } from "@/components/ui/pagination";
+import { useUrlState } from "@/hooks/use-url-state";
+import { useDebouncedValue } from "@/hooks/use-debounced";
+import { useSaveJob } from "@/hooks/use-job-actions";
+import {
+  DATE_RANGES,
+  JOB_SORTS,
+  JOB_TRACKS,
+  LOCATION_OPTIONS,
+  MIN_MATCH_OPTIONS,
+  PAGE_SIZES,
+  REMOTE_TYPES,
+  SENIORITY_LEVELS,
+  labelFor,
+} from "@/lib/job-options";
+import { capitalize, postedLabel } from "@/lib/job-format";
+import { cn } from "@/lib/utils";
 
-// The 150+ platforms being searched — shown live in the scanning UI
-const SEARCH_TARGETS = [
-  // === USER-PRIORITY AUTHENTIC PLATFORMS & PORTALS ===
-  { label: "LinkedIn Social Feed Posts (ChakriHobe & Recruiter Updates)", icon: "💬" },
-  { label: "Palantir & Scale AI (FDE & AI Engineers)", icon: "⚡" },
-  { label: "Hacker News Who is Hiring (YC Founders)", icon: "🟧" },
-  { label: "Himalayas.app", icon: "🏔️" },
-  { label: "We Work Remotely", icon: "🌍" },
-  { label: "Jobicy", icon: "💼" },
-  { label: "Google Jobs", icon: "🔍" },
-  { label: "Glassdoor Jobs", icon: "🪟" },
-  { label: "Indeed & BD Indeed", icon: "🎯" },
-  { label: "Arc.dev Remote", icon: "🌈" },
-  { label: "Turing AI Talent", icon: "🤖" },
-  { label: "Micro1 AI Platform", icon: "🔬" },
-  { label: "Greenhouse ATS", icon: "🏢" },
-  { label: "Lever ATS", icon: "⚙️" },
-  { label: "Ashby ATS", icon: "🎨" },
-  { label: "Workable (SME Careers)", icon: "📋" },
-  { label: "Facebook CSE Job Groups (BD)", icon: "👥" },
-  { label: "Facebook Global CSE Communities", icon: "🌐" },
-  { label: "LinkedIn Jobs", icon: "🔵" },
+const DEFAULTS = {
+  q: "",
+  track: "my_skills",
+  loc: "",
+  remote: "all",
+  seniority: "all",
+  posted: "all",
+  minMatch: 0,
+  source: "all",
+  sort: "newest",
+  resume: "active",
+  page: 1,
+  size: 24,
+  view: "grid",
+  job: "",
+};
 
-  // === BANGLADESH TOP TECH COMPANIES ===
-  { label: "Brain Station 23", icon: "🏢" },
-  { label: "BJIT Group", icon: "🔧" },
-  { label: "Enosis Solutions", icon: "🏗️" },
-  { label: "Kaz Software", icon: "💡" },
-  { label: "TigerIT Bangladesh", icon: "🐯" },
-  { label: "REVE Systems", icon: "📡" },
-  { label: "Selise Digital Platforms", icon: "🌟" },
-  { label: "Therap BD", icon: "🏥" },
-  { label: "WPDeveloper", icon: "🌐" },
-  { label: "Ollyo", icon: "💻" },
-  { label: "Chaldal Tech", icon: "🛒" },
-  { label: "Pathao Engineering", icon: "🏍️" },
-  { label: "Shohoz", icon: "🚌" },
-  { label: "ShopUp", icon: "📦" },
-  { label: "10 Minute School", icon: "📚" },
-  { label: "Shajgoj", icon: "💄" },
-  { label: "Priyo.com", icon: "🖥️" },
-  { label: "Bikroy.com Tech", icon: "🏷️" },
-  { label: "Bkash Technology", icon: "💸" },
-  { label: "Nagad Tech", icon: "💳" },
-  { label: "Robi Axiata Tech", icon: "📶" },
-  { label: "Grameenphone IT", icon: "📱" },
-  { label: "Dutch-Bangla Bank IT", icon: "🏦" },
-  { label: "Datasoft Systems BD", icon: "🗄️" },
-  { label: "DSi Bangladesh", icon: "💼" },
-  { label: "Genex Infosys", icon: "🔁" },
-  { label: "Nascenia", icon: "🏕️" },
-  { label: "Optimizely BD", icon: "🔬" },
-  { label: "Cefalo Bangladesh", icon: "🧩" },
-  { label: "Inverse AI", icon: "🧠" },
-  { label: "Bitflux Studio", icon: "⚡" },
-  { label: "Coders Trust BD", icon: "🎓" },
-  { label: "Instasell BD", icon: "🛍️" },
-  { label: "BacBon Limited", icon: "🌐" },
-  { label: "aamra companies", icon: "📡" },
-  { label: "Summit Communications IT", icon: "🔌" },
-  { label: "Structured Data Systems", icon: "🗃️" },
-  { label: "Daffodil Computers", icon: "🌼" },
-  { label: "Newscred (Welcome)", icon: "📰" },
-  { label: "Sheba.xyz", icon: "🔨" },
-  { label: "Maya Apa", icon: "🩺" },
-  { label: "Kludio", icon: "🎬" },
-  { label: "Orjon Ltd", icon: "🔑" },
-  { label: "Deligram", icon: "📬" },
-  { label: "unimart.com Tech", icon: "🛒" },
+interface DiscoveryState {
+  running: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  result: { newCount: number; totalInTrack: number; sources: string[]; sourceBreakdown: Record<string, number> } | null;
+  error: string | null;
+}
 
-  // === BANGLADESH JOB PORTALS ===
-  { label: "Bdjobs.com", icon: "🇧🇩" },
-  { label: "Careerjet Bangladesh", icon: "🎯" },
-  { label: "Prothom Alo Jobs", icon: "📄" },
-  { label: "Bikash Career", icon: "🚀" },
-  { label: "Jobs.com.bd", icon: "💼" },
-  { label: "Chakri.com", icon: "📑" },
-  { label: "Job Bangladesh", icon: "🏢" },
+function elapsed(fromIso: string | null, now: number) {
+  if (!fromIso) return "";
+  const s = Math.max(0, Math.floor((now - new Date(fromIso).getTime()) / 1000));
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+}
 
-  // === SOCIAL PLATFORMS ===
-  { label: "Facebook Job Groups BD", icon: "👥" },
-  { label: "Facebook Tech Pages", icon: "📘" },
-  { label: "X / Twitter #hiring", icon: "🐦" },
-  { label: "Slack Job Boards", icon: "💬" },
-  { label: "Discord Dev Jobs", icon: "🎮" },
-  { label: "Reddit r/forhire", icon: "🟠" },
-  { label: "Reddit r/remotework", icon: "🏠" },
-  { label: "Reddit r/cscareerquestions", icon: "❓" },
-  { label: "Telegram Dev Job Groups", icon: "📲" },
+function buildParams(s: typeof DEFAULTS, q: string) {
+  const p = new URLSearchParams();
+  if (q) p.set("q", q);
+  if (s.track !== "all") p.set("category", s.track);
+  p.set("countries", s.loc || "all");
+  if (s.remote !== "all") p.set("remoteType", s.remote);
+  if (s.seniority !== "all") p.set("seniority", s.seniority);
+  if (s.posted !== "all") p.set("dateRange", s.posted);
+  if (s.minMatch > 0) p.set("minMatch", String(s.minMatch));
+  if (s.source !== "all") p.set("source", s.source);
+  if (s.resume !== "active") p.set("resumeId", s.resume);
+  p.set("sort", s.sort);
+  p.set("page", String(s.page));
+  p.set("pageSize", String(s.size));
+  return p.toString();
+}
 
-  // === GLOBAL REMOTE JOB BOARDS ===
-  { label: "RemoteOK", icon: "🌏" },
-  { label: "Remotive", icon: "📱" },
-  { label: "Arbeitnow", icon: "🇩🇪" },
-  { label: "Remote.co", icon: "🏡" },
-  { label: "Flexjobs", icon: "🧘" },
-  { label: "Himalayas", icon: "🏔️" },
-  { label: "EuroRemote", icon: "🇪🇺" },
-  { label: "Working Nomads", icon: "✈️" },
-  { label: "NoDesk", icon: "🖥️" },
-  { label: "Remotebase", icon: "🔷" },
-  { label: "Dynamite Jobs", icon: "💥" },
-  { label: "JustRemote", icon: "🟢" },
-  { label: "Remote Leaf", icon: "🍃" },
-  { label: "Remoters", icon: "🌐" },
-  { label: "Virtual Vocations", icon: "📞" },
-  { label: "Lemon.io Remote", icon: "🍋" },
+async function fetchJobs(qs: string): Promise<JobListResponse> {
+  const res = await fetch(`/api/jobs?${qs}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Failed to load jobs");
+  return data;
+}
 
-  // === TECH / STARTUP SPECIFIC BOARDS ===
-  { label: "Wellfound (AngelList)", icon: "🌱" },
-  { label: "Y Combinator Work at a Startup", icon: "🚀" },
-  { label: "HackerNews Who's Hiring", icon: "🟡" },
-  { label: "Levels.fyi Jobs", icon: "📊" },
-  { label: "Otta.com", icon: "🟤" },
-  { label: "Pallet Jobs", icon: "📦" },
-  { label: "Contra", icon: "🎯" },
-  { label: "Cord.co", icon: "🔗" },
-  { label: "WorkAtAStartup", icon: "💡" },
-  { label: "Product Hunt Jobs", icon: "🐱" },
-  { label: "Startup Jobs", icon: "🔥" },
-  { label: "Indie Hackers Jobs", icon: "👨‍💻" },
-  { label: "SaaStr Jobs", icon: "📈" },
-  { label: "Revelo", icon: "🇧🇷" },
+function FacetOption({
+  active,
+  label,
+  count,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  count?: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors",
+        active ? "bg-accent/12 text-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg"
+      )}
+    >
+      <span className="flex items-center gap-2">
+        <span
+          className={cn(
+            "flex h-4 w-4 items-center justify-center rounded border",
+            active ? "border-accent bg-accent text-accent-fg" : "border-line-strong"
+          )}
+        >
+          {active && <Check className="h-3 w-3" />}
+        </span>
+        {label}
+      </span>
+      {count !== undefined && <span className="text-xs tabular-nums text-fg-subtle">{count}</span>}
+    </button>
+  );
+}
 
-  // === AI / ML / DATA SCIENCE SPECIFIC ===
-  { label: "AI Jobs.net", icon: "🤖" },
-  { label: "MachineLearning.jobs", icon: "🧠" },
-  { label: "DataScienceJobs.com", icon: "📉" },
-  { label: "Kaggle Jobs", icon: "📓" },
-  { label: "Towards Data Science Jobs", icon: "📊" },
-  { label: "MLOps Jobs", icon: "⚙️" },
-  { label: "AI Multiple Job Board", icon: "🔢" },
-  { label: "AnalyticsVidhya Jobs", icon: "🧮" },
-  { label: "Deep Learning AI Jobs", icon: "🕸️" },
-  { label: "Hugging Face Jobs", icon: "🤗" },
-  { label: "Scale AI Marketplace", icon: "⚖️" },
-  { label: "LangChain Job Board", icon: "🦜" },
-
-  // === FREELANCE / CONTRACT / GIG PLATFORMS ===
-  { label: "Upwork", icon: "💼" },
-  { label: "Toptal", icon: "💎" },
-  { label: "Fiverr Pro", icon: "🟢" },
-  { label: "Freelancer.com", icon: "🖊️" },
-  { label: "PeoplePerHour", icon: "⏰" },
-  { label: "Guru.com", icon: "🔮" },
-  { label: "99designs", icon: "🎨" },
-  { label: "Codeable", icon: "🧩" },
-  { label: "GrowthCollective", icon: "📈" },
-
-  // === VETTED / ELITE DEVELOPER NETWORKS ===
-  { label: "Turing.com", icon: "🤖" },
-  { label: "Crossover (Trilogy)", icon: "❎" },
-  { label: "Field Nation", icon: "⚡" },
-  { label: "Next Ventures BD", icon: "🚀" },
-  { label: "Micro1", icon: "🔬" },
-  { label: "Andela", icon: "🌍" },
-  { label: "Gigster", icon: "💡" },
-  { label: "Gun.io", icon: "🔫" },
-  { label: "Braintrust", icon: "🧠" },
-  { label: "Proxify", icon: "🔀" },
-  { label: "Deel Network", icon: "💸" },
-  { label: "Pangea.app", icon: "🗺️" },
-  { label: "Outstaffing.io", icon: "👨‍💼" },
-
-  // === ATS / COMPANY CAREER BOARDS ===
-  { label: "Workable", icon: "📋" },
-  { label: "SmartRecruiters", icon: "🎯" },
-  { label: "Workday Jobs", icon: "💼" },
-  { label: "Taleo Oracle", icon: "🔶" },
-  { label: "iCIMS", icon: "🟦" },
-  { label: "BambooHR Jobs", icon: "🎋" },
-  { label: "Rippling Jobs", icon: "🌊" },
-
-  // === MAJOR GLOBAL JOB AGGREGATORS ===
-  { label: "Indeed", icon: "🔍" },
-  { label: "Monster Jobs", icon: "👾" },
-  { label: "ZipRecruiter", icon: "🤐" },
-  { label: "SimplyHired", icon: "✅" },
-  { label: "CareerBuilder", icon: "🔨" },
-  { label: "Dice (Tech Jobs)", icon: "🎲" },
-  { label: "Hired.com", icon: "✔️" },
-  { label: "Ladders", icon: "🪜" },
-  { label: "ClearanceJobs", icon: "🔐" },
-  { label: "Tech Fetch", icon: "📥" },
-  { label: "Naukri.com (Global)", icon: "🇮🇳" },
-
-  // === COMPANY-SPECIFIC CAREER PAGES (TOP REMOTE-FRIENDLY) ===
-  { label: "GitLab Careers", icon: "🦊" },
-  { label: "Automattic Jobs", icon: "🔵" },
-  { label: "Basecamp Jobs", icon: "🏕️" },
-  { label: "Buffer Jobs", icon: "📢" },
-  { label: "Zapier Careers", icon: "⚡" },
-  { label: "Hotjar Careers", icon: "🔥" },
-  { label: "Doist Jobs", icon: "✅" },
-  { label: "InVision Careers", icon: "🖌️" },
-  { label: "Toptal Careers", icon: "💎" },
-  { label: "GitHub Jobs", icon: "🐙" },
-  { label: "Stack Overflow Jobs", icon: "📚" },
-  { label: "HashiCorp Careers", icon: "🏗️" },
-  { label: "Elastic Careers", icon: "🔍" },
-  { label: "MongoDB Careers", icon: "🍃" },
-  { label: "Stripe Careers", icon: "💳" },
-  { label: "Vercel Careers", icon: "▲" },
-  { label: "Netlify Careers", icon: "🔷" },
-  { label: "Cloudflare Careers", icon: "☁️" },
-  { label: "Shopify Careers", icon: "🛍️" },
-  { label: "Figma Careers", icon: "🎨" },
-  { label: "Notion Careers", icon: "📒" },
-  { label: "Linear Careers", icon: "📐" },
-  { label: "Supabase Jobs", icon: "🟢" },
-  { label: "PlanetScale Jobs", icon: "🪐" },
-  { label: "Prisma Careers", icon: "🔷" },
-];
-
-
-export default function DiscoverPage() {
+function DiscoverView() {
   const queryClient = useQueryClient();
-  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [state, setState, resetState] = useUrlState(DEFAULTS);
+  const [searchInput, setSearchInput] = useState(state.q);
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 350);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const saveJob = useSaveJob();
 
-  // Geographic Mode: Default to "all" so user immediately sees all discovered jobs in the lake
-  const [geographicMode, setGeographicMode] = useState<GeographicMode>("all");
-  const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
+  // Search box → URL (debounced). Resets to page 1.
+  useEffect(() => {
+    if (debouncedSearch !== state.q) setState({ q: debouncedSearch, page: 1 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch]);
 
-  // Discovery Track & Target Role: default to "my_skills"
-  const [category, setCategory] = useState<RoleCategory>("my_skills");
+  // "/" focuses the search box.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
-  // Secondary Filters
-  const [searchQuery, setSearchQuery] = useState("");
-  const [remoteType, setRemoteType] = useState("all");
-  const [seniority, setSeniority] = useState("all");
-  const [minMatch, setMinMatch] = useState(0);
-  const [dateRange, setDateRange] = useState("all");
-  // The discovery pipeline presents filtered jobs newest-first by default.
-  const [sort, setSort] = useState("newest");
+  const qs = useMemo(() => buildParams(state, state.q), [state]);
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+    queryKey: ["jobs", qs],
+    queryFn: () => fetchJobs(qs),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
 
-  // Multi-resume selection for tailored matching
-  const [selectedResumeId, setSelectedResumeId] = useState<string>("active");
+  // Prefetch the next page so paging feels instant.
+  useEffect(() => {
+    if (!data || state.page >= data.totalPages) return;
+    const nextQs = buildParams({ ...state, page: state.page + 1 }, state.q);
+    void queryClient.prefetchQuery({ queryKey: ["jobs", nextQs], queryFn: () => fetchJobs(nextQs), staleTime: 30_000 });
+  }, [data, state, queryClient]);
 
-  // Load user profile & multiple resumes
   const { data: profileData } = useQuery<{ profile: UserProfile }>({
     queryKey: ["profile"],
-    queryFn: async () => {
-      const res = await fetch("/api/profile");
-      return res.json();
-    },
-    staleTime: 30000,
+    queryFn: async () => (await fetch("/api/profile")).json(),
+    staleTime: 60_000,
   });
+  const resumes = profileData?.profile?.resumes || [];
 
-  const profileResumes = profileData?.profile?.resumes || (profileData?.profile?.resume ? [profileData.profile.resume] : []);
-  const activeResume = profileResumes.find((r) => r.id === profileData?.profile?.activeResumeId) || profileResumes.find((r) => r.isActive) || profileResumes[0];
-
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(9);
-
-  // Discovery State
-  const [isDiscovering, setIsDiscovering] = useState(false);
-  const [discoveryPhase, setDiscoveryPhase] = useState(0);
-  const [discoveredCount, setDiscoveredCount] = useState<number | null>(null);
-  const [sourceBreakdown, setSourceBreakdown] = useState<Record<string, number> | null>(null);
-  const [activeScanTargets, setActiveScanTargets] = useState<string[]>([]);
-  const [completedTargets, setCompletedTargets] = useState<string[]>([]);
-  const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // Reset page when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [category, geographicMode, selectedCountries, searchQuery, remoteType, seniority, minMatch, dateRange, sort, selectedResumeId]);
-
-  // Fetch stored jobs from DB
-  const { data, isLoading } = useQuery<{ jobs: Job[]; total: number; allTotal: number }>({
-    queryKey: [
-      "jobs",
-      {
-        category,
-        geographicMode,
-        countries: geographicMode === "countries" ? selectedCountries.join(",") : geographicMode,
-        searchQuery, remoteType, seniority, minMatch, dateRange, sort,
-        resumeId: selectedResumeId !== "active" ? selectedResumeId : undefined
-      }
-    ],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (category !== "all") params.append("category", category);
-      if (geographicMode === "worldwide") params.append("countries", "worldwide");
-      else if (geographicMode === "countries" && selectedCountries.length > 0)
-        params.append("countries", selectedCountries.join(","));
-      else params.append("countries", "all");
-
-      if (searchQuery) params.append("q", searchQuery);
-      if (remoteType !== "all") params.append("remoteType", remoteType);
-      if (seniority !== "all") params.append("seniority", seniority);
-      if (minMatch > 0) params.append("minMatch", String(minMatch));
-      if (dateRange !== "all") params.append("dateRange", dateRange);
-      if (sort) params.append("sort", sort);
-      if (selectedResumeId && selectedResumeId !== "active") params.append("resumeId", selectedResumeId);
-
-      const res = await fetch(`/api/jobs?${params.toString()}`);
-      return res.json();
-    }
+  // ---- Background discovery scan -------------------------------------------------------
+  const { data: discovery } = useQuery<DiscoveryState>({
+    queryKey: ["discovery"],
+    queryFn: async () => (await fetch("/api/jobs/discover")).json(),
+    refetchInterval: (q) => (q.state.data?.running ? 3000 : false),
   });
+  const wasRunning = useRef(false);
+  const [showResult, setShowResult] = useState(false);
 
-  const allFilteredJobs = data?.jobs || [];
-  const total = data?.total || 0;
-  const allTotal = data?.allTotal || 0;
-
-  // Pagination
-  const totalPages = Math.max(1, Math.ceil(allFilteredJobs.length / pageSize));
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-  const startIndex = (safeCurrentPage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, allFilteredJobs.length);
-  const paginatedJobs = allFilteredJobs.slice(startIndex, endIndex);
-
-  // Auto-trigger if DB is empty on load
   useEffect(() => {
-    if (!isLoading && allTotal === 0 && !isDiscovering) {
-      void triggerLiveDiscovery();
+    if (discovery?.running) {
+      wasRunning.current = true;
+      const t = setInterval(() => setNow(Date.now()), 1000);
+      return () => clearInterval(t);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading, allTotal, isDiscovering]);
-
-  // Animate scanning targets during discovery
-  const startScanAnimation = () => {
-    let idx = 0;
-    setActiveScanTargets([]);
-    setCompletedTargets([]);
-
-    scanIntervalRef.current = setInterval(() => {
-      if (idx < SEARCH_TARGETS.length) {
-        const target = SEARCH_TARGETS[idx].label;
-        setActiveScanTargets((prev) => [...prev.slice(-3), target]);
-        if (idx > 2) {
-          setCompletedTargets((prev) => [...prev, SEARCH_TARGETS[idx - 3].label]);
-        }
-        idx++;
-      }
-    }, 150); // 150ms per target → ~23s for 150+ targets, matching real search duration
-  };
-
-  const stopScanAnimation = () => {
-    if (scanIntervalRef.current) {
-      clearInterval(scanIntervalRef.current);
-      scanIntervalRef.current = null;
+    if (wasRunning.current && discovery && !discovery.running) {
+      wasRunning.current = false;
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      if (discovery.error) toast.error(`Scan failed: ${discovery.error}`);
+      else toast.success(`Scan complete: ${discovery.result?.newCount ?? 0} new jobs added`);
+      setShowResult(true);
     }
-    setCompletedTargets(SEARCH_TARGETS.map((t) => t.label));
-    setActiveScanTargets([]);
-  };
+  }, [discovery, queryClient]);
 
-  const handleResetFilters = () => {
-    setCategory("all");
-    setGeographicMode("all");
-    setSelectedCountries([]);
-    setSearchQuery("");
-    setRemoteType("all");
-    setSeniority("all");
-    setMinMatch(0);
-    setDateRange("all");
-    setSort("newest");
-    setCurrentPage(1);
-  };
-
-  const triggerLiveDiscovery = async () => {
-    // Preserve all existing jobs in view while discovery gathers new tech jobs
-    setCurrentPage(1);
-    setDateRange("all"); // Reset date range so fresh jobs aren't hidden by a 24h filter
-    setDiscoveredCount(null);
-    setSourceBreakdown(null);
-
-    // Keep existing jobs visible — do NOT wipe anything from view while scanning
-    setIsDiscovering(true);
-    setDiscoveryPhase(1);
-    startScanAnimation();
-
-    const t2 = setTimeout(() => setDiscoveryPhase(2), 5000);
-    const t3 = setTimeout(() => setDiscoveryPhase(3), 15000);
-
-    try {
-      let targetCountries: string[] = ["Bangladesh"];
-      if (geographicMode === "worldwide") targetCountries = ["Worldwide"];
-      else if (geographicMode === "countries" && selectedCountries.length > 0) {
-        targetCountries = selectedCountries.map((c) => {
-          const found = AVAILABLE_COUNTRIES.find((item) => item.id === c);
-          return found ? found.label : c;
-        });
-      } else {
-        targetCountries = ["Bangladesh", "Worldwide"];
-      }
-
+  const startScan = useMutation({
+    mutationFn: async () => {
+      const countries = state.loc
+        ? state.loc.split(",").map((id) => labelFor(LOCATION_OPTIONS, id))
+        : ["Bangladesh", "Worldwide"];
       const res = await fetch("/api/jobs/discover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          countries: targetCountries,
-          category,
-          track: category,
-          query: searchQuery || (category !== "all" && category !== "my_skills" ? category : undefined),
-          limit: 100
-        })
-      });
-      const resData = await res.json();
-      if (resData.success) {
-        setDiscoveredCount(resData.discoveredCount);
-        if (resData.sourceBreakdown) {
-          setSourceBreakdown(resData.sourceBreakdown);
-        }
-        await queryClient.invalidateQueries({ queryKey: ["jobs"] });
-        setCurrentPage(1);
-      }
-    } catch (err) {
-      console.error("Discovery error:", err);
-    } finally {
-      clearTimeout(t2);
-      clearTimeout(t3);
-      stopScanAnimation();
-      setIsDiscovering(false);
-      setDiscoveryPhase(0);
-    }
-  };
-
-  const saveStatusMutation = useMutation({
-    mutationFn: async ({ jobId, status, notes }: { jobId: string; status: SavedStatus | null; notes?: string }) => {
-      const res = await fetch("/api/saved", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId, status, notes })
+        body: JSON.stringify({ countries, category: state.track, query: state.q || undefined }),
       });
       return res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["jobs"] });
-      queryClient.invalidateQueries({ queryKey: ["saved"] });
-    }
+    onSuccess: (res) => {
+      if (!res.started) toast("A scan is already running");
+      setShowResult(false);
+      queryClient.setQueryData(["discovery"], res);
+      queryClient.invalidateQueries({ queryKey: ["discovery"] });
+    },
+    onError: () => toast.error("Could not start the scan"),
   });
 
-  const handleToggleSave = (job: Job, newStatus: SavedStatus | null) => {
-    saveStatusMutation.mutate({ jobId: job.id, status: newStatus });
+  // ---- Handlers -------------------------------------------------------------------------
+  const update = useCallback(
+    (patch: Partial<typeof DEFAULTS>) => setState({ ...patch, page: patch.page ?? 1 }),
+    [setState]
+  );
+
+  const goToPage = (page: number) => {
+    setState({ page });
+    resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const handleUpdateStatusInModal = (jobId: string, status: SavedStatus | null, notes?: string) => {
-    saveStatusMutation.mutate({ jobId, status, notes });
-    if (selectedJob && selectedJob.id === jobId) {
-      setSelectedJob({ ...selectedJob, savedStatus: status, savedNotes: notes });
-    }
+  const openJob = useCallback((job: JobListItem) => setState({ job: job.id }, { push: true }), [setState]);
+  const closeJob = useCallback(() => setState({ job: "" }), [setState]);
+  const toggleSave = useCallback(
+    (job: JobListItem, next: SavedStatus | null) => saveJob.mutate({ jobId: job.id, status: next }),
+    [saveJob]
+  );
+
+  const selectedLocations = state.loc ? state.loc.split(",") : [];
+  const toggleLocation = (id: string) => {
+    const set = new Set(selectedLocations);
+    if (set.has(id)) set.delete(id);
+    else set.add(id);
+    update({ loc: [...set].join(",") });
   };
 
-  const currentScopeText =
-    geographicMode === "all"
-      ? "All Locations"
-      : geographicMode === "worldwide"
-      ? "Worldwide / Remote"
-      : selectedCountries.length > 0
-      ? selectedCountries
-          .map((id) => AVAILABLE_COUNTRIES.find((c) => c.id === id)?.label || id)
-          .join(", ")
-      : "All Locations";
+  const activeChips: { key: string; label: string; clear: () => void }[] = [];
+  if (state.q) activeChips.push({ key: "q", label: `“${state.q}”`, clear: () => { setSearchInput(""); update({ q: "" }); } });
+  selectedLocations.forEach((id) =>
+    activeChips.push({ key: `loc-${id}`, label: labelFor(LOCATION_OPTIONS, id), clear: () => toggleLocation(id) })
+  );
+  if (state.remote !== "all") activeChips.push({ key: "remote", label: labelFor(REMOTE_TYPES, state.remote), clear: () => update({ remote: "all" }) });
+  if (state.seniority !== "all") activeChips.push({ key: "sen", label: labelFor(SENIORITY_LEVELS, state.seniority), clear: () => update({ seniority: "all" }) });
+  if (state.posted !== "all") activeChips.push({ key: "posted", label: labelFor(DATE_RANGES, state.posted), clear: () => update({ posted: "all" }) });
+  if (state.minMatch > 0) activeChips.push({ key: "match", label: `${state.minMatch}%+ match`, clear: () => update({ minMatch: 0 }) });
+  if (state.source !== "all") activeChips.push({ key: "source", label: state.source, clear: () => update({ source: "all" }) });
+  if (state.resume !== "active") {
+    const r = resumes.find((x) => x.id === state.resume);
+    activeChips.push({ key: "resume", label: `Scored vs ${r?.label || "resume"}`, clear: () => update({ resume: "active" }) });
+  }
+  const panelFilterCount = [state.remote !== "all", state.seniority !== "all", state.minMatch > 0, state.source !== "all", state.resume !== "active"].filter(Boolean).length;
 
-  const phaseLabels = [
-    "",
-    "Deep Crawling Himalayas, We Work Remotely, Jobicy, Facebook CSE Groups, Arc.dev, Turing, Micro1, Glassdoor, Indeed & ATS...",
-    "Verifying Authentic Postings & Checking Live Page Status...",
-    "AI Skill Scoring & Profile Matching..."
-  ];
+  const clearAll = () => {
+    setSearchInput("");
+    resetState(["view", "size", "track", "sort"]);
+  };
+
+  const facetCount = (list: { value: string; count: number }[] | undefined, value: string) =>
+    list?.find((f) => f.value === value)?.count ?? 0;
+
+  const items = data?.items || [];
+  const lastScan = data?.lastDiscoveredAt ? postedLabel(data.lastDiscoveredAt).label : null;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-slate-700/80">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span className="px-3 py-1 rounded-full bg-blue-500/15 text-blue-400 [data-theme=light]:text-blue-700 border border-blue-400/30 text-xs font-bold flex items-center gap-1.5 shadow-xs">
-              <Radar className="h-3.5 w-3.5 text-blue-400 animate-pulse" />
-              Live Job Discovery Radar
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-medium flex items-center gap-1">
-              <MapPin className="h-3 w-3 text-emerald-400" />
-              {currentScopeText} {total < allTotal ? `(${total} roles)` : ""}
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-medium flex items-center gap-1">
-              <CheckCircle2 className="h-3 w-3 text-indigo-400" />
-              {discoveredCount ? `+${discoveredCount} Scanned (${allTotal} Total)` : `${allTotal} Active Roles in Database`}
-            </span>
+    <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+      <PageHeader
+        title="Discover jobs"
+        description={
+          data ? (
+            <>
+              {data.allTotal.toLocaleString()} active roles in your database
+              {lastScan && <> · last new job found {lastScan}</>}
+            </>
+          ) : (
+            "Search every job collected from LinkedIn, remote boards, ATS feeds and Bangladesh portals."
+          )
+        }
+        actions={
+          <>
+            {resumes.length > 1 && (
+              <Select
+                value={state.resume}
+                onChange={(e) => update({ resume: e.target.value })}
+                aria-label="Score jobs against resume"
+                className="w-52"
+              >
+                <option value="active">Score vs active resume</option>
+                {resumes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Score vs {r.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Button
+              variant="primary"
+              onClick={() => startScan.mutate()}
+              loading={startScan.isPending}
+              disabled={discovery?.running}
+            >
+              {discovery?.running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radar className="h-4 w-4" />}
+              {discovery?.running ? "Scanning…" : "Scan for new jobs"}
+            </Button>
+          </>
+        }
+      />
+
+      {/* Scan status */}
+      {discovery?.running && (
+        <div className="flex items-start gap-3 rounded-xl border border-accent/30 bg-accent/8 p-4 animate-fade-in">
+          <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-accent" />
+          <div className="min-w-0 text-sm">
+            <p className="font-medium text-fg">
+              Scanning LinkedIn, remote job boards, company ATS feeds and Bangladesh portals…{" "}
+              <span className="tabular-nums text-fg-muted">{elapsed(discovery.startedAt, now)}</span>
+            </p>
+            <p className="mt-0.5 text-fg-muted">
+              A full scan usually takes 1–5 minutes. You can keep browsing or leave this page; new jobs are merged
+              into the database automatically.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Discover Matching Opportunities
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Deep search across authentic platforms: Himalayas, We Work Remotely, Jobicy, Google Jobs, Glassdoor, Indeed, Arc.dev, Turing, Micro1, Facebook CSE Groups (BD & Global), Greenhouse, Lever, Ashby, Workable, and top company careers.
-          </p>
+        </div>
+      )}
+      {showResult && discovery && !discovery.running && (discovery.result || discovery.error) && (
+        <div
+          className={cn(
+            "flex items-start gap-3 rounded-xl border p-4 animate-fade-in",
+            discovery.error ? "border-danger/30 bg-danger/8" : "border-success/30 bg-success/8"
+          )}
+        >
+          <div className="min-w-0 flex-1 text-sm">
+            {discovery.error ? (
+              <p className="font-medium text-fg">The scan failed: {discovery.error}</p>
+            ) : (
+              <>
+                <p className="font-medium text-fg">
+                  Scan complete · {discovery.result!.newCount} new jobs added ({discovery.result!.totalInTrack} in this track)
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {Object.entries(discovery.result!.sourceBreakdown)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 12)
+                    .map(([src, n]) => (
+                      <Badge key={src}>
+                        {src} · {n}
+                      </Badge>
+                    ))}
+                </div>
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowResult(false)}
+            className="rounded-md p-1 text-fg-muted hover:bg-surface-2"
+            aria-label="Dismiss"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Toolbar */}
+      <div className="z-20 -mx-4 space-y-3 border-b border-line bg-canvas/90 md:sticky md:top-14 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+            <Input
+              ref={searchRef}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search title, company, skill or keyword"
+              className="pl-9 pr-16"
+              aria-label="Search jobs"
+            />
+            {isFetching && !isLoading ? (
+              <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-fg-subtle" />
+            ) : searchInput ? (
+              <button
+                type="button"
+                onClick={() => setSearchInput("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-fg-subtle hover:text-fg"
+                aria-label="Clear search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <span className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 text-[11px] text-fg-subtle sm:block">
+                press /
+              </span>
+            )}
+          </div>
+          <Select value={state.track} onChange={(e) => update({ track: e.target.value })} aria-label="Role track" className="w-full sm:w-52">
+            {JOB_TRACKS.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+          <Select value={state.posted} onChange={(e) => update({ posted: e.target.value })} aria-label="Posted within" className="w-[calc(50%-4px)] sm:w-40">
+            {DATE_RANGES.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.label}
+                {d.id !== "all" && data ? ` (${facetCount(data.facets.dateRange, d.id)})` : ""}
+              </option>
+            ))}
+          </Select>
+          <Select value={state.sort} onChange={(e) => update({ sort: e.target.value })} aria-label="Sort" className="w-[calc(50%-4px)] sm:w-40">
+            {JOB_SORTS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
+          <Button onClick={() => setFiltersOpen(true)} aria-label="More filters">
+            <SlidersHorizontal className="h-4 w-4" />
+            Filters
+            {panelFilterCount > 0 && (
+              <span className="rounded bg-accent px-1.5 text-[11px] font-semibold text-accent-fg">{panelFilterCount}</span>
+            )}
+          </Button>
+          <Segmented
+            value={state.view as "grid" | "list"}
+            onChange={(v) => setState({ view: v })}
+            options={[
+              { id: "grid", label: <LayoutGrid className="h-4 w-4" />, title: "Grid view" },
+              { id: "list", label: <List className="h-4 w-4" />, title: "List view" },
+            ]}
+            size="sm"
+            className="hidden sm:inline-flex"
+          />
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
-          {/* Multi-Resume Selector for tailored job matching */}
-          {profileResumes.length > 0 && (
-            <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/80 shadow-sm">
-              <FileText className="h-4 w-4 text-blue-400 shrink-0" />
-              <div className="space-y-0.5 text-left">
-                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                  <span>Match Against:</span>
-                  {selectedResumeId !== "active" && (
-                    <span className="text-[9px] text-blue-300 font-normal">Custom Resume</span>
-                  )}
-                </div>
-                <select
-                  value={selectedResumeId}
-                  onChange={(e) => setSelectedResumeId(e.target.value)}
-                  className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer pr-1"
-                >
-                  <option value="active" className="bg-slate-900 text-white">
-                    ● Active: {activeResume?.label || "Primary"}
-                  </option>
-                  {profileResumes.map((r) => (
-                    <option key={r.id} value={r.id} className="bg-slate-900 text-white">
-                      {r.label} {r.targetTitle ? `• ${r.targetTitle}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-
-          {/* Header Stats Badge */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
-            onClick={handleResetFilters}
-            title={total < allTotal ? "Click to view all discovered jobs without filters" : "Viewing all discovered tech jobs"}
-            className="px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 hover:border-blue-500/50 text-right shadow-md transition-all cursor-pointer group shrink-0"
-          >
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-blue-300 transition-colors flex items-center justify-end gap-1.5">
-              {total < allTotal ? (
-                <>
-                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-                  <span>Filtered Matches</span>
-                </>
-              ) : (
-                <>
-                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                  <span>Tech Database</span>
-                </>
-              )}
-            </div>
-            <div className="text-lg font-black text-white leading-tight mt-0.5">
-              {total}{" "}
-              <span className="text-xs font-normal text-slate-400">
-                {total < allTotal ? `/ ${allTotal} active` : "verified roles"}
-              </span>
-            </div>
-            {total < allTotal ? (
-              <div className="text-[10px] text-blue-400 font-semibold group-hover:underline mt-0.5 flex items-center justify-end gap-1">
-                <span>View all {allTotal}</span>
-                <ArrowRight className="h-2.5 w-2.5" />
-              </div>
-            ) : (
-              <div className="text-[10px] text-emerald-400/90 font-medium mt-0.5">
-                ✓ Zero duplicates
-              </div>
+            type="button"
+            onClick={() => update({ loc: "" })}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+              selectedLocations.length === 0 ? "border-accent bg-accent/12 text-fg" : "border-line text-fg-muted hover:text-fg"
             )}
+          >
+            All locations
           </button>
+          {LOCATION_OPTIONS.slice(0, 2).map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              onClick={() => toggleLocation(l.id)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                selectedLocations.includes(l.id) ? "border-accent bg-accent/12 text-fg" : "border-line text-fg-muted hover:text-fg"
+              )}
+            >
+              {l.label}
+            </button>
+          ))}
+          <Popover
+            trigger={({ toggle }) => (
+              <button
+                type="button"
+                onClick={toggle}
+                className="rounded-full border border-line px-3 py-1 text-xs font-medium text-fg-muted hover:text-fg"
+              >
+                More countries
+                {selectedLocations.filter((l) => l !== "bangladesh" && l !== "worldwide").length > 0 &&
+                  ` (${selectedLocations.filter((l) => l !== "bangladesh" && l !== "worldwide").length})`}
+              </button>
+            )}
+            className="max-h-80 w-60 overflow-y-auto"
+          >
+            {LOCATION_OPTIONS.slice(2).map((l) => (
+              <FacetOption
+                key={l.id}
+                active={selectedLocations.includes(l.id)}
+                label={l.label}
+                onClick={() => toggleLocation(l.id)}
+              />
+            ))}
+          </Popover>
+
+          {activeChips.filter((c) => !c.key.startsWith("loc-")).map((chip) => (
+            <span
+              key={chip.key}
+              className="inline-flex items-center gap-1 rounded-full bg-surface-3 py-1 pl-3 pr-1.5 text-xs text-fg"
+            >
+              {chip.label}
+              <button
+                type="button"
+                onClick={chip.clear}
+                className="rounded-full p-0.5 text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                aria-label={`Remove ${chip.label}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+          {activeChips.length > 0 && (
+            <button type="button" onClick={clearAll} className="ml-1 text-xs font-medium text-accent hover:underline">
+              Clear all
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Live Scan Results Breakdown Pill */}
-      {sourceBreakdown && Object.keys(sourceBreakdown).length > 0 && !isDiscovering && (
-        <div className="flex flex-wrap items-center gap-2 p-3.5 rounded-2xl bg-slate-900/90 border border-blue-500/25 text-xs text-slate-300 shadow-lg animate-fade-in">
-          <span className="font-bold text-blue-300 flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-            Live Search Verified:
-          </span>
-          {Object.entries(sourceBreakdown).map(([source, count], sbIdx) => {
-            const shortName = source.startsWith("Targeted Search") ? "Web Portals" : source;
-            return (
-              <span key={`${source}-${sbIdx}`} className="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/80 font-medium text-slate-200">
-                <span className="text-blue-400 font-extrabold">{count}</span> {shortName}
-              </span>
-            );
-          })}
-          <span className="ml-auto text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
-            ✓ 100% Active & Non-Expired Postings
-          </span>
-        </div>
-      )}
-
-      {/* Live Scanning Progress UI */}
-      {isDiscovering && (
-        <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950/40 to-slate-900 border border-blue-500/30 shadow-2xl overflow-hidden animate-fade-in">
-          <div className="p-6 space-y-5">
-            {/* Phase indicator */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="h-12 w-12 rounded-2xl bg-blue-600/20 border border-blue-400/40 flex items-center justify-center shadow-lg">
-                  <Loader2 className="h-6 w-6 animate-spin text-blue-400" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white text-base">Deep Web Scan in Progress</h3>
-                  <p className="text-xs text-blue-300 mt-0.5">{phaseLabels[discoveryPhase] || phaseLabels[1]}</p>
-                </div>
-              </div>
-              <span className="text-xs font-mono font-bold px-3 py-1.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-400/30">
-                Phase {discoveryPhase || 1} / 3
-              </span>
-            </div>
-
-            {/* 3-column phase steps */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                { icon: <Globe className="h-4 w-4" />, label: "1. Query 150+ Portals, Companies & Socials", color: "blue" },
-                { icon: <Code2 className="h-4 w-4" />, label: "2. Verify Live Pages & Extract Data", color: "indigo" },
-                { icon: <Target className="h-4 w-4" />, label: "3. AI Skill Scoring & Ranking", color: "emerald" },
-              ].map((step, i) => (
-                <div
-                  key={i}
-                  className={`p-3.5 rounded-2xl border text-xs font-semibold flex items-center gap-2.5 transition-all ${
-                    (discoveryPhase || 1) > i
-                      ? `bg-${step.color}-600/20 text-white border-${step.color}-400/50 shadow-sm`
-                      : (discoveryPhase || 1) === i + 1
-                      ? `bg-${step.color}-600/10 text-${step.color}-200 border-${step.color}-400/30`
-                      : "bg-slate-900/60 text-slate-500 border-slate-800"
-                  }`}
-                >
-                  <span className={`shrink-0 ${(discoveryPhase || 1) >= i + 1 ? `text-${step.color}-400` : "text-slate-600"}`}>{step.icon}</span>
-                  <span>{step.label}</span>
-                  {(discoveryPhase || 1) > i + 1 && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 ml-auto shrink-0" />}
-                </div>
-              ))}
-            </div>
-
-            {/* Live target scroll ticker */}
-            <div className="rounded-2xl bg-slate-950/60 border border-slate-800/80 p-4 space-y-2">
-              <div className="text-xs font-semibold text-slate-400 mb-3 flex items-center gap-1.5">
-                <Zap className="h-3.5 w-3.5 text-yellow-400" />
-                <span>Scanning {SEARCH_TARGETS.length}+ sources simultaneously</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {SEARCH_TARGETS.map((t, tIdx) => {
-                  const isDone = completedTargets.includes(t.label);
-                  const isActive = activeScanTargets.includes(t.label);
-                  return (
-                    <span
-                      key={`${t.label}-${tIdx}`}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all duration-300 ${
-                        isDone
-                          ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                          : isActive
-                          ? "bg-blue-500/20 text-blue-200 border border-blue-400/40 shadow-sm shadow-blue-500/20 scale-105"
-                          : "bg-slate-800/60 text-slate-500 border border-slate-700/40"
-                      }`}
-                    >
-                      <span>{t.icon}</span>
-                      <span>{t.label}</span>
-                      {isDone && <CheckCircle2 className="h-3 w-3 text-emerald-400" />}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Filters */}
-      <JobFilters
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        category={category}
-        onCategoryChange={setCategory}
-        geographicMode={geographicMode}
-        onGeographicModeChange={setGeographicMode}
-        selectedCountries={selectedCountries}
-        onCountriesChange={setSelectedCountries}
-        remoteType={remoteType}
-        onRemoteChange={setRemoteType}
-        seniority={seniority}
-        onSeniorityChange={setSeniority}
-        minMatch={minMatch}
-        onMinMatchChange={setMinMatch}
-        dateRange={dateRange}
-        onDateRangeChange={setDateRange}
-        sort={sort}
-        onSortChange={setSort}
-        onResetFilters={handleResetFilters}
-        onSearchLiveJobs={triggerLiveDiscovery}
-        isDiscovering={isDiscovering}
-      />
-
-      {/* Job Grid or States */}
-      {isDiscovering ? (
-        <div className="p-8 sm:p-12 text-center rounded-3xl bg-slate-900/90 border border-blue-500/30 space-y-4 my-4 shadow-2xl animate-fade-in">
-          <div className="h-14 w-14 rounded-2xl bg-blue-500/15 border border-blue-400/40 flex items-center justify-center mx-auto text-blue-400 shadow-lg">
-            <Loader2 className="h-7 w-7 animate-spin text-blue-400" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-lg font-bold text-white">Previous Jobs Cleared • Fresh Deep Search In Progress</h3>
-            <p className="text-xs text-blue-200 max-w-lg mx-auto">
-              Scanning Himalayas, We Work Remotely, Jobicy, Google Jobs, Arc.dev, Turing, Micro1, Glassdoor, Indeed, Facebook CSE Groups, and Company ATS portals. Finding active developer postings matching your profile...
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4 opacity-40 pointer-events-none">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <div key={n} className="p-5 rounded-2xl bg-slate-900 border border-slate-800 animate-pulse h-48 space-y-3">
-                <div className="flex gap-3">
-                  <div className="h-10 w-10 bg-slate-800 rounded-xl" />
-                  <div className="space-y-2 flex-1">
-                    <div className="h-4 bg-slate-800 rounded w-3/4" />
-                    <div className="h-3 bg-slate-800 rounded w-1/2" />
-                  </div>
-                </div>
-                <div className="h-3 bg-slate-800 rounded w-full" />
-                <div className="h-3 bg-slate-800 rounded w-4/5" />
-              </div>
-            ))}
-          </div>
-        </div>
+      {/* Results */}
+      <div ref={resultsTopRef} className="scroll-mt-40" />
+      {isError ? (
+        <EmptyState
+          icon={<X className="h-5 w-5" />}
+          title="Could not load jobs"
+          description={error instanceof Error ? error.message : "Unknown error"}
+          action={<Button onClick={() => refetch()}>Try again</Button>}
+        />
       ) : isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="p-5 rounded-2xl bg-slate-900 border border-slate-800 animate-pulse h-64 space-y-4">
-              <div className="flex gap-3">
-                <div className="h-10 w-10 bg-slate-800 rounded-xl" />
-                <div className="space-y-2 flex-1">
-                  <div className="h-4 bg-slate-800 rounded w-3/4" />
-                  <div className="h-3 bg-slate-800 rounded w-1/2" />
-                </div>
-              </div>
-              <div className="h-3 bg-slate-800 rounded w-full" />
-              <div className="h-3 bg-slate-800 rounded w-5/6" />
-              <div className="h-3 bg-slate-800 rounded w-4/5" />
-            </div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 9 }, (_, i) => (
+            <JobListCardSkeleton key={i} />
           ))}
         </div>
-      ) : allFilteredJobs.length === 0 ? (
-        /* Empty State */
-        <div className="p-12 text-center rounded-3xl bg-slate-900/90 border border-slate-700/80 space-y-5 my-6 shadow-xl">
-          <div className="h-16 w-16 rounded-3xl bg-blue-500/10 border border-blue-400/30 flex items-center justify-center mx-auto text-blue-400">
-            <Compass className="h-8 w-8" />
-          </div>
-          <div className="space-y-1.5">
-            <h3 className="text-xl font-bold text-white">No jobs found matching this filter</h3>
-            <p className="text-sm text-slate-300 max-w-md mx-auto">
-              Click below to scan 150+ job portals, BD tech companies, AI/ML boards & remote platforms for {currentScopeText} roles matching your skills.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              onClick={triggerLiveDiscovery}
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-bold shadow-lg shadow-blue-500/25 transition-all cursor-pointer flex items-center gap-2"
-            >
-              <Search className="h-4 w-4" />
-              Search 150+ Platforms for {currentScopeText}
-            </button>
-            <button
-              onClick={handleResetFilters}
-              className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold border border-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              Reset Filters
-            </button>
-            <Link
-              href="/profile"
-              className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold border border-slate-700 transition-all flex items-center gap-1.5"
-            >
-              <span>Edit Skills</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      ) : !isDiscovering && allFilteredJobs.length > 0 ? (
-        /* Jobs Grid + Pagination */
-        <div className="space-y-4 pt-2">
-          {/* Top Results & Page Controls Toolbar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 px-5 rounded-2xl bg-slate-900/90 border border-slate-700/80 shadow-md">
-            {/* Left: Visible slice count & page status */}
-            <div className="flex items-center flex-wrap gap-2 text-xs text-slate-300">
-              <span className="font-medium">
-                Showing <strong className="text-white font-bold">{total === 0 ? 0 : startIndex + 1}–{endIndex}</strong> of{" "}
-                <strong className="text-white font-bold">{total}</strong> {total < allTotal ? "matching roles" : "roles"}
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-slate-800 text-[11px] font-mono text-blue-300 border border-slate-700 font-semibold">
-                Page {safeCurrentPage} of {totalPages}
-              </span>
-              {total < allTotal && (
-                <button
-                  onClick={handleResetFilters}
-                  className="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/30 text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1"
-                >
-                  <span>Show all {allTotal}</span>
-                  <ArrowRight className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-
-            {/* Right: Quick Pagination Controls & Per-Page Selector */}
-            <div className="flex items-center gap-3 self-end sm:self-auto">
-              {totalPages > 1 && (
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => {
-                      setCurrentPage((p) => Math.max(1, p - 1));
-                      window.scrollTo({ top: 300, behavior: "smooth" });
-                    }}
-                    disabled={safeCurrentPage <= 1}
-                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-slate-800 text-slate-300 disabled:text-slate-600 border border-slate-700/60 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-all"
-                    title="Previous Page"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Prev</span>
-                  </button>
-                  <span className="text-xs font-bold text-slate-200 px-1.5 min-w-[3rem] text-center">
-                    {safeCurrentPage} / {totalPages}
-                  </span>
-                  <button
-                    onClick={() => {
-                      setCurrentPage((p) => Math.min(totalPages, p + 1));
-                      window.scrollTo({ top: 300, behavior: "smooth" });
-                    }}
-                    disabled={safeCurrentPage >= totalPages}
-                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-slate-800 text-slate-300 disabled:text-slate-600 border border-slate-700/60 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-all"
-                    title="Next Page"
-                  >
-                    <span className="hidden sm:inline">Next</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {/* Per Page Selector */}
-              <div className="flex items-center gap-1.5 pl-2 border-l border-slate-800">
-                <span className="text-[11px] text-slate-400 font-medium hidden md:inline">Per page:</span>
-                <div className="flex gap-1">
-                  {[6, 9, 12, 24].map((size) => (
-                    <button
-                      key={size}
-                      onClick={() => { setPageSize(size); setCurrentPage(1); }}
-                      className={`px-2 py-0.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        pageSize === size
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700/60"
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {paginatedJobs.map((job, jIdx) => (
-              <JobCard
-                key={`${job.id}-${jIdx}`}
+      ) : items.length === 0 ? (
+        data?.allTotal === 0 ? (
+          <EmptyState
+            icon={<Compass className="h-5 w-5" />}
+            title="Your job database is empty"
+            description="Run a scan to collect jobs from LinkedIn, remote job boards, company career pages and Bangladesh portals."
+            action={
+              <Button variant="primary" onClick={() => startScan.mutate()} disabled={discovery?.running}>
+                <Radar className="h-4 w-4" /> Scan for jobs
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<Search className="h-5 w-5" />}
+            title="No jobs match these filters"
+            description="Try a broader track, another location or a shorter search."
+            action={
+              <>
+                <Button onClick={clearAll}>
+                  <RotateCcw className="h-4 w-4" /> Clear filters
+                </Button>
+                {state.track !== "all" && <Button onClick={() => update({ track: "all" })}>Show all tech roles</Button>}
+              </>
+            }
+          />
+        )
+      ) : (
+        <div className={cn("space-y-4 transition-opacity", isFetching && "opacity-70")}>
+          <Pagination
+            page={data!.page}
+            totalPages={data!.totalPages}
+            total={data!.total}
+            pageSize={data!.pageSize}
+            onPageChange={goToPage}
+            itemLabel="jobs"
+            compact
+          />
+          <div className={cn(state.view === "list" ? "flex flex-col gap-2" : "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3")}>
+            {items.map((job) => (
+              <JobListCard
+                key={job.id}
                 job={job}
-                onSelectJob={(j) => setSelectedJob(j)}
-                onToggleSave={handleToggleSave}
+                onOpen={openJob}
+                onToggleSave={toggleSave}
+                layout={state.view === "list" ? "list" : "grid"}
               />
             ))}
           </div>
-
-          {/* Bottom Pagination Controls */}
-          <div className="space-y-4 pt-2">
-            {totalPages > 1 && (
-              <Pagination
-                currentPage={safeCurrentPage}
-                totalPages={totalPages}
-                onPageChange={(p) => {
-                  setCurrentPage(p);
-                  window.scrollTo({ top: 300, behavior: "smooth" });
-                }}
-              />
-            )}
-
-            {/* Bottom Info bar + page size */}
-            <div className="p-3 px-5 rounded-2xl bg-slate-900/60 border border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 max-w-3xl mx-auto">
-              <div className="flex items-center flex-wrap gap-2">
-                <span>
-                  Showing <strong className="text-slate-200">{total === 0 ? 0 : startIndex + 1}–{endIndex}</strong> of{" "}
-                  <strong className="text-slate-200">{total}</strong> {total < allTotal ? "matching roles" : "roles"}
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-800/80 text-[11px] font-mono text-slate-400 border border-slate-700/60">
-                  Page {safeCurrentPage} of {totalPages}
-                </span>
-                {total < allTotal && (
-                  <button
-                    onClick={handleResetFilters}
-                    className="px-2.5 py-0.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/30 text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1"
-                  >
-                    <span>View all {allTotal} discovered</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-slate-500 font-medium">Per page:</span>
-                <div className="flex gap-1">
-                  {[6, 9, 12, 24].map((size) => (
-                    <button
-                      key={size}
-                      onClick={() => { setPageSize(size); setCurrentPage(1); }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        pageSize === size
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700/60"
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+          <div className="border-t border-line pt-4">
+            <Pagination
+              page={data!.page}
+              totalPages={data!.totalPages}
+              total={data!.total}
+              pageSize={data!.pageSize}
+              pageSizes={PAGE_SIZES}
+              onPageSizeChange={(size) => update({ size })}
+              onPageChange={goToPage}
+              itemLabel="jobs"
+            />
           </div>
         </div>
-      ) : null}
+      )}
 
-      {/* Job Modal */}
-      <JobModal
-        job={selectedJob}
-        onClose={() => setSelectedJob(null)}
-        onUpdateStatus={handleUpdateStatusInModal}
-      />
+      {/* Filters panel */}
+      <Sheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filters"
+        description={data ? `${data.total.toLocaleString()} jobs match` : undefined}
+        widthClass="max-w-sm"
+        footer={
+          <div className="flex items-center justify-between">
+            <Button variant="ghost" onClick={clearAll}>
+              Reset all
+            </Button>
+            <Button variant="primary" onClick={() => setFiltersOpen(false)}>
+              Show {data ? data.total.toLocaleString() : ""} jobs
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-6 p-5">
+          <section>
+            <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-fg-subtle">Work type</h4>
+            <FacetOption active={state.remote === "all"} label="Any" onClick={() => update({ remote: "all" })} />
+            {REMOTE_TYPES.map((r) => (
+              <FacetOption
+                key={r.id}
+                active={state.remote === r.id}
+                label={r.label}
+                count={facetCount(data?.facets.remoteType, r.id)}
+                onClick={() => update({ remote: state.remote === r.id ? "all" : r.id })}
+              />
+            ))}
+          </section>
+          <section>
+            <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-fg-subtle">Seniority</h4>
+            <FacetOption active={state.seniority === "all"} label="Any" onClick={() => update({ seniority: "all" })} />
+            {SENIORITY_LEVELS.map((s) => (
+              <FacetOption
+                key={s.id}
+                active={state.seniority === s.id}
+                label={s.label}
+                count={facetCount(data?.facets.seniority, s.id)}
+                onClick={() => update({ seniority: state.seniority === s.id ? "all" : s.id })}
+              />
+            ))}
+          </section>
+          <section>
+            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-subtle">Minimum match</h4>
+            <Segmented
+              value={String(state.minMatch)}
+              onChange={(v) => update({ minMatch: Number(v) })}
+              options={MIN_MATCH_OPTIONS.map((m) => ({ id: String(m.id), label: m.label }))}
+              size="sm"
+            />
+          </section>
+          {resumes.length > 0 && (
+            <section>
+              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-subtle">Score against</h4>
+              <Select value={state.resume} onChange={(e) => update({ resume: e.target.value })}>
+                <option value="active">Active resume / profile</option>
+                {resumes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+              </Select>
+            </section>
+          )}
+          <section>
+            <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-fg-subtle">Source</h4>
+            <FacetOption active={state.source === "all"} label="All sources" onClick={() => update({ source: "all" })} />
+            {(data?.facets.source || []).map((s) => (
+              <FacetOption
+                key={s.value}
+                active={state.source === s.value}
+                label={capitalize(s.value)}
+                count={s.count}
+                onClick={() => update({ source: state.source === s.value ? "all" : s.value })}
+              />
+            ))}
+          </section>
+        </div>
+      </Sheet>
+
+      <JobDetails jobId={state.job || null} onClose={closeJob} />
     </div>
+  );
+}
+
+export default function DiscoverPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <JobListCardSkeleton key={i} />
+            ))}
+          </div>
+        </div>
+      }
+    >
+      <DiscoverView />
+    </Suspense>
   );
 }

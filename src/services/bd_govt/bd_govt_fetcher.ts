@@ -3,15 +3,14 @@ import path from "path";
 import { BdGovtJob } from "@/types/bd_govt_job";
 import { getStoredBdGovtJobs, saveStoredBdGovtJobs } from "@/lib/bd_govt_storage";
 
+/** Whole days until the deadline (0 = closes today, negative = expired). Unknown deadlines count as open. */
 export function calculateDaysRemaining(deadlineStr: string): number {
-  try {
-    const deadline = new Date(deadlineStr).getTime();
-    const now = Date.now();
-    const diffMs = deadline - now;
-    return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  } catch {
-    return 15;
-  }
+  const deadline = new Date(deadlineStr);
+  if (!deadlineStr || Number.isNaN(deadline.getTime())) return 999;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  deadline.setHours(0, 0, 0, 0);
+  return Math.round((deadline.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export async function runBdGovtLiveScan(): Promise<{
@@ -79,17 +78,14 @@ async function fetchLiveCircularsFromPython(): Promise<BdGovtJob[]> {
       const pythonProcess = spawn("python", [scriptPath]);
 
       let stdoutData = "";
-      let stderrData = "";
 
       pythonProcess.stdout.on("data", (data) => {
         stdoutData += data.toString();
       });
 
-      pythonProcess.stderr.on("data", (data) => {
-        stderrData += data.toString();
-      });
+      pythonProcess.stderr.on("data", () => {});
 
-      pythonProcess.on("close", (code) => {
+      pythonProcess.on("close", () => {
         try {
           const jsonStart = stdoutData.indexOf("[");
           const jsonEnd = stdoutData.lastIndexOf("]");

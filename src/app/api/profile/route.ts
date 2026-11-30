@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStoredProfile, saveStoredProfile, getStoredJobs, saveStoredJobs } from "@/lib/storage";
+import { getStoredProfile, saveStoredProfile } from "@/lib/storage";
 import { UserProfile } from "@/types/profile";
-import { computeJobMatch } from "@/services/ai/scorer";
+import { rescoreAllJobs } from "@/server/jobs/rescore";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const profile = await getStoredProfile();
     return NextResponse.json({ profile });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to load profile" }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to load profile" }, { status: 500 });
   }
 }
 
@@ -18,21 +20,11 @@ export async function PUT(req: NextRequest) {
     if (!body || !Array.isArray(body.skills)) {
       return NextResponse.json({ error: "Invalid profile data format" }, { status: 400 });
     }
-
     const updatedProfile = await saveStoredProfile(body);
-
-    // Recalculate AI match scores for all stored jobs with the updated profile
-    const currentJobs = await getStoredJobs();
-    const rescoredJobs = await Promise.all(
-      currentJobs.map(async (job) => {
-        const match = await computeJobMatch(job, updatedProfile);
-        return { ...job, match };
-      })
-    );
-    await saveStoredJobs(rescoredJobs);
-
-    return NextResponse.json({ profile: updatedProfile, rescoredCount: rescoredJobs.length });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to update profile" }, { status: 500 });
+    // Match scores depend on the profile, so refresh them for every stored job.
+    const rescoredCount = await rescoreAllJobs(updatedProfile);
+    return NextResponse.json({ profile: updatedProfile, rescoredCount });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to update profile" }, { status: 500 });
   }
 }

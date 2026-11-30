@@ -10,15 +10,16 @@
     "alert": "tsx scripts/job_alert.ts"
   },
   "dependencies": {
-    "@prisma/client": "^7.10.0",
     "@tanstack/react-query": "^5.102.8",
     "clsx": "^2.1.1",
+    "docx": "^9.16.2",
     "lucide-react": "^1.39.0",
+    "mammoth": "^1.13.0",
     "msedge-tts": "^2.1.0",
     "next": "16.3.3",
-    "pdf2json": "^4.1.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.6.0",
     "unpdf": "^1.9.1"
   },
@@ -29,7 +30,6 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.3",
-    "prisma": "^8.0.0-rc.12",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"

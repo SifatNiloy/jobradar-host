@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, ChevronRight, Sparkles, BookOpen, Briefcase, GraduationCap, ArrowRight } from "lucide-react";
 
 interface FormattedJobContentProps {
   content?: string | null;
@@ -14,7 +13,7 @@ const HEADING_REGEX = /^(?:#+\s*|\*\*)?(?:About the (?:Role|Job|Position|Company
 
 const BULLET_REGEX = /^[\s\t]*(?:[-*•✔✓►▪▫]|\d+[.)])\s+(.+)$/;
 
-function renderInlineStyledText(text: string, accent: string) {
+function renderInlineStyledText(text: string, _accent: string) {
   // Decode common HTML entities
   const cleaned = text
     .replace(/&nbsp;/g, " ")
@@ -56,13 +55,13 @@ function renderInlineStyledText(text: string, accent: string) {
 
     if (first.type === "bold") {
       parts.push(
-        <strong key={`b-${keyIdx++}`} className="font-semibold text-white [data-theme=light]:text-slate-900">
+        <strong key={`b-${keyIdx++}`} className="font-semibold text-white">
           {first.text}
         </strong>
       );
     } else if (first.type === "code") {
       parts.push(
-        <code key={`c-${keyIdx++}`} className="px-1.5 py-0.5 rounded bg-slate-800 [data-theme=light]:bg-slate-200 text-teal-300 [data-theme=light]:text-teal-800 font-mono text-xs">
+        <code key={`c-${keyIdx++}`} className="px-1.5 py-0.5 rounded bg-slate-800 text-teal-300 font-mono text-xs">
           {first.text}
         </code>
       );
@@ -159,29 +158,29 @@ export function FormattedJobContent({
 
   const accentClasses = {
     teal: {
-      heading: "text-teal-300 [data-theme=light]:text-teal-800 border-teal-500/20",
-      bulletDot: "bg-teal-400 [data-theme=light]:bg-teal-600 shadow-[0_0_8px_rgba(20,184,166,0.6)]",
+      heading: "text-teal-300 border-teal-500/20",
+      bulletDot: "bg-teal-400 shadow-[0_0_8px_rgba(20,184,166,0.6)]",
       badge: "bg-teal-500/10 text-teal-300 border-teal-500/30",
     },
     emerald: {
-      heading: "text-emerald-300 [data-theme=light]:text-emerald-800 border-emerald-500/20",
-      bulletDot: "bg-emerald-400 [data-theme=light]:bg-emerald-600 shadow-[0_0_8px_rgba(16,185,129,0.6)]",
+      heading: "text-emerald-300 border-emerald-500/20",
+      bulletDot: "bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.6)]",
       badge: "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
     },
     blue: {
-      heading: "text-blue-300 [data-theme=light]:text-blue-800 border-blue-500/20",
-      bulletDot: "bg-blue-400 [data-theme=light]:bg-blue-600 shadow-[0_0_8px_rgba(59,130,246,0.6)]",
+      heading: "text-blue-300 border-blue-500/20",
+      bulletDot: "bg-blue-400 shadow-[0_0_8px_rgba(59,130,246,0.6)]",
       badge: "bg-blue-500/10 text-blue-300 border-blue-500/30",
     },
     purple: {
-      heading: "text-purple-300 [data-theme=light]:text-purple-800 border-purple-500/20",
-      bulletDot: "bg-purple-400 [data-theme=light]:bg-purple-600 shadow-[0_0_8px_rgba(168,85,247,0.6)]",
+      heading: "text-purple-300 border-purple-500/20",
+      bulletDot: "bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.6)]",
       badge: "bg-purple-500/10 text-purple-300 border-purple-500/30",
     },
   }[accentColor];
 
   return (
-    <div className={`space-y-4 text-sm leading-relaxed text-slate-200 [data-theme=light]:text-slate-800 ${className}`}>
+    <div className={`space-y-4 text-sm leading-relaxed text-slate-200 ${className}`}>
       {sections.map((sec, idx) => {
         if (sec.type === "heading") {
           return (
@@ -198,7 +197,7 @@ export function FormattedJobContent({
           return (
             <ul key={idx} className="space-y-2.5 my-2 pl-1 sm:pl-2">
               {sec.items.map((bullet, bIdx) => (
-                <li key={bIdx} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-300 [data-theme=light]:text-slate-700 leading-relaxed group">
+                <li key={bIdx} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed group">
                   <span className={`h-1.5 w-1.5 rounded-full ${accentClasses.bulletDot} shrink-0 mt-2 transition-transform group-hover:scale-125`} />
                   <div className="flex-1">
                     {renderInlineStyledText(bullet, accentColor)}
@@ -212,7 +211,7 @@ export function FormattedJobContent({
         return (
           <p
             key={idx}
-            className="text-xs sm:text-sm text-slate-300 [data-theme=light]:text-slate-700 leading-relaxed my-2"
+            className="text-xs sm:text-sm text-slate-300 leading-relaxed my-2"
           >
             {renderInlineStyledText(sec.text, accentColor)}
           </p>

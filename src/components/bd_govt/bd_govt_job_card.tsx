@@ -3,9 +3,8 @@
 import { BdGovtJob } from "@/types/bd_govt_job";
 import { resolveGovtJobUrls } from "@/lib/bd_govt_urls";
 import {
-  Landmark, Building2, Calendar, Clock, DollarSign,
-  GraduationCap, ExternalLink, ArrowRight, ShieldCheck,
-  CheckCircle2, AlertTriangle, Users
+  Landmark, Building2, Clock, DollarSign,
+  GraduationCap, ExternalLink, Users
 } from "lucide-react";
 
 interface BdGovtJobCardProps {
@@ -53,7 +52,7 @@ export function BdGovtJobCard({ job, onSelect }: BdGovtJobCardProps) {
   const { applyUrl } = resolveGovtJobUrls(job);
 
   return (
-    <div className="group rounded-3xl bg-slate-900/90 [data-theme=light]:bg-white border border-slate-700/80 [data-theme=light]:border-slate-200/90 hover:border-emerald-500/50 [data-theme=light]:hover:border-emerald-400 p-5 sm:p-6 shadow-xl hover:shadow-2xl hover:shadow-emerald-950/20 transition-all flex flex-col justify-between relative overflow-hidden backdrop-blur-sm">
+    <div className="group rounded-3xl bg-slate-900/90 border border-slate-700/80 hover:border-emerald-500/50 p-5 sm:p-6 shadow-xl hover:shadow-2xl hover:shadow-emerald-950/20 transition-all flex flex-col justify-between relative overflow-hidden backdrop-blur-sm">
       {/* Top Sector Indicator Line */}
       <div className={`absolute top-0 left-0 right-0 h-1 ${
         job.sector === "govt" ? "bg-emerald-500" : job.sector === "govt_bank" ? "bg-blue-500" : "bg-purple-500"
@@ -98,17 +97,17 @@ export function BdGovtJobCard({ job, onSelect }: BdGovtJobCardProps) {
         <div>
           <h3
             onClick={() => onSelect(job)}
-            className="text-base sm:text-lg font-black text-white [data-theme=light]:text-slate-900 group-hover:text-emerald-400 [data-theme=light]:group-hover:text-emerald-600 transition-colors cursor-pointer leading-snug line-clamp-2"
+            className="text-base sm:text-lg font-black text-white group-hover:text-emerald-400 transition-colors cursor-pointer leading-snug line-clamp-2"
           >
             {job.title}
           </h3>
 
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 [data-theme=light]:text-slate-600 mt-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mt-1.5">
             <Building2 className={`h-3.5 w-3.5 ${style.iconColor} shrink-0`} />
             <span className="truncate">{job.organization}</span>
           </div>
           {job.organizationBn && (
-            <p className="text-[11px] text-slate-400 [data-theme=light]:text-slate-500 truncate mt-0.5 font-normal">
+            <p className="text-[11px] text-slate-400 truncate mt-0.5 font-normal">
               {job.organizationBn}
             </p>
           )}
@@ -116,21 +115,21 @@ export function BdGovtJobCard({ job, onSelect }: BdGovtJobCardProps) {
 
         {/* Key Metrics Chips */}
         <div className="grid grid-cols-2 gap-2 pt-1">
-          <div className="p-2.5 rounded-xl bg-slate-800/60 [data-theme=light]:bg-slate-50 border border-slate-700/60 [data-theme=light]:border-slate-200">
+          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60">
             <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
               Total Posts
             </span>
-            <span className="text-xs font-black text-white [data-theme=light]:text-slate-900 mt-0.5 flex items-center gap-1">
+            <span className="text-xs font-black text-white mt-0.5 flex items-center gap-1">
               <Users className="h-3 w-3 text-cyan-400" />
               <span className="truncate">{job.vacancyCount || "Multiple"}</span>
             </span>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-slate-800/60 [data-theme=light]:bg-slate-50 border border-slate-700/60 [data-theme=light]:border-slate-200">
+          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60">
             <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
               Scale / Grade
             </span>
-            <span className="text-xs font-black text-white [data-theme=light]:text-slate-900 mt-0.5 flex items-center gap-1">
+            <span className="text-xs font-black text-white mt-0.5 flex items-center gap-1">
               <DollarSign className="h-3 w-3 text-emerald-400" />
               <span className="truncate" title={job.gradeOrSalary}>{job.gradeOrSalary || "Pay Scale"}</span>
             </span>
@@ -139,7 +138,7 @@ export function BdGovtJobCard({ job, onSelect }: BdGovtJobCardProps) {
 
         {/* Education Preview Snippet */}
         {job.educationRequirement && (
-          <div className="flex items-start gap-1.5 text-[11px] text-slate-400 [data-theme=light]:text-slate-600 line-clamp-2 pt-1">
+          <div className="flex items-start gap-1.5 text-[11px] text-slate-400 line-clamp-2 pt-1">
             <GraduationCap className="h-3.5 w-3.5 text-blue-400 shrink-0 mt-0.5" />
             <span className="leading-snug">{job.educationRequirement}</span>
           </div>
@@ -147,15 +146,15 @@ export function BdGovtJobCard({ job, onSelect }: BdGovtJobCardProps) {
       </div>
 
       {/* Card Action Footer */}
-      <div className="pt-5 mt-4 border-t border-slate-800 [data-theme=light]:border-slate-200 flex items-center justify-between gap-2">
+      <div className="pt-5 mt-4 border-t border-slate-800 flex items-center justify-between gap-2">
         <span className="text-[11px] text-slate-400 font-medium truncate">
-          Deadline: <strong className="text-slate-200 [data-theme=light]:text-slate-800 font-bold">{job.deadline}</strong>
+          Deadline: <strong className="text-slate-200 font-bold">{job.deadline}</strong>
         </span>
 
         <div className="flex items-center gap-2">
           <button
             onClick={() => onSelect(job)}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 [data-theme=light]:bg-slate-100 [data-theme=light]:hover:bg-slate-200 text-slate-200 [data-theme=light]:text-slate-800 text-xs font-semibold border border-slate-700 [data-theme=light]:border-slate-300 transition-colors"
+            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors"
           >
             Details
           </button>
