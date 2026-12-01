@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { DirectJob } from "@/types/direct_job";
 import {
-  ExternalLink, Clock, Building2, MapPin, Sparkles,
+  ExternalLink, Clock, Building2, MapPin, Target,
   Mail, Check, DollarSign, MessageSquare, Globe,
   ArrowUpRight, BookOpen, School, GraduationCap
 } from "lucide-react";
@@ -193,10 +193,10 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
         )}
 
         {/* Suitability Badge - Relaxing Fresh Palette */}
-        <div className="p-2.5 rounded-2xl bg-gradient-to-r from-teal-950/30 to-emerald-950/30 border border-teal-500/25 space-y-1">
+        <div className="p-2.5 rounded-2xl bg-teal-950/30 border border-teal-500/25 space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-teal-300">
             <span className="flex items-center gap-1">
-              <Sparkles className="h-3.5 w-3.5 text-teal-400" />
+              <Target className="h-3.5 w-3.5 text-teal-400" />
               <span>Tailored For Your Profile</span>
             </span>
             <span className="px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-200 text-[11px] font-black border border-teal-500/30">
@@ -274,7 +274,7 @@ export function DirectJobCard({ job, onSelect }: DirectJobCardProps) {
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             title={`Open original post: ${job.sourceUrl}`}
-            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold text-xs shadow-md shadow-teal-700/20 transition-all flex items-center gap-1 hover:scale-105 active:scale-95 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs transition-all flex items-center gap-1 active:scale-95 cursor-pointer"
           >
             <span>Open Post</span>
             <ExternalLink className="h-3 w-3" />

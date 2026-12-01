@@ -10,7 +10,7 @@ import { formatSalary, formatRelativeTime, decodeHtmlEntities } from "@/lib/util
 import Link from "next/link";
 import { 
   X, Building2, MapPin, ExternalLink, Globe, 
-  CheckCircle2, Link2, Bot, Send, Target, Copy, Check,
+  CheckCircle2, Link2, MessageSquare, Send, Target, Copy, Check,
   RefreshCw, Clock, Mic, FileText
 } from "lucide-react";
 
@@ -244,7 +244,7 @@ function JobModalContent({
                 href={job.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-blue-500/25 hover:scale-105 cursor-pointer border border-blue-400/30"
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border border-blue-400/30"
                 title={`Apply directly on ${job.sourceName || "Job Platform"}`}
               >
                 <span>Apply on {job.sourceName || "Portal"}</span>
@@ -265,7 +265,7 @@ function JobModalContent({
             <Link
               href={`/interview?jobId=${job.id}`}
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 hover:from-teal-500 hover:via-emerald-500 hover:to-cyan-500 text-white text-xs font-bold transition-all flex items-center gap-2 shadow-md shadow-teal-950/40 hover:scale-105 cursor-pointer border border-emerald-400/25"
+              className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition-all flex items-center gap-2 cursor-pointer border border-emerald-400/25"
               title="Practice Mock Interview for this Job"
             >
               <Mic className="h-4 w-4 text-emerald-200" />
@@ -310,7 +310,7 @@ function JobModalContent({
             </div>
 
             {/* Can I Apply & Executive Summary */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950/20 to-slate-900 border border-indigo-500/30 space-y-3">
+            <div className="p-4 sm:p-5 rounded-2xl bg-slate-900 border border-indigo-500/30 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Target className="h-3.5 w-3.5 text-indigo-400" />
@@ -352,7 +352,7 @@ function JobModalContent({
                   <ul className="space-y-1 text-xs text-slate-300">
                     {job.match.applicationTips.map((tip, idx) => (
                       <li key={idx} className="flex items-start gap-2">
-                        <span className="text-emerald-400 font-bold shrink-0">✓</span>
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
                         <span>{tip}</span>
                       </li>
                     ))}
@@ -462,13 +462,13 @@ function JobModalContent({
             {/* Chat Panel Header */}
             <div className="p-4 border-b border-slate-800 bg-slate-900 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-                  <Bot className="h-4 w-4" />
+                <div className="h-8 w-8 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
+                  <MessageSquare className="h-4 w-4" />
                 </div>
                 <div>
                   <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
                     AI Job Assistant
-                    <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-gradient-to-r from-blue-500/20 to-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-medium truncate max-w-[150px]">
+                    <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-blue-500/20 text-indigo-300 border border-indigo-500/30 font-medium truncate max-w-[150px]">
                       {activeChatModel || aiStatus?.displayName || "AI Assistant"}
                     </span>
                   </h3>
@@ -494,7 +494,7 @@ function JobModalContent({
                   disabled={isAiLoading}
                   className="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-blue-600/30 text-slate-300 hover:text-blue-300 text-[11px] font-medium border border-slate-700 hover:border-blue-500/40 transition-all whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer"
                 >
-                  <Bot className="h-2.5 w-2.5 text-blue-400" />
+                  <MessageSquare className="h-3 w-3 text-blue-400" />
                   {qp.label}
                 </button>
               ))}
@@ -533,12 +533,12 @@ function JobModalContent({
                         >
                           {copiedId === msg.id ? (
                             <>
-                              <Check className="h-2.5 w-2.5 text-emerald-400" />
+                              <Check className="h-3 w-3 text-emerald-400" />
                               <span className="text-emerald-400">Copied</span>
                             </>
                           ) : (
                             <>
-                              <Copy className="h-2.5 w-2.5" />
+                              <Copy className="h-3 w-3" />
                               <span>Copy</span>
                             </>
                           )}
@@ -605,7 +605,7 @@ function JobModalContent({
             <Link
               href={`/interview?jobId=${job.id}`}
               onClick={onClose}
-              className="flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 hover:from-teal-500 hover:via-emerald-500 hover:to-cyan-500 text-white text-xs sm:text-sm font-bold shadow-md shadow-teal-950/40 transition-all cursor-pointer hover:scale-105 border border-emerald-400/30"
+              className="flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-bold transition-all cursor-pointer border border-emerald-400/30"
             >
               <Mic className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-200" />
               <span>Take Mock Interview for this Job</span>
@@ -615,7 +615,7 @@ function JobModalContent({
               href={job.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-blue-500/25 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold transition-all cursor-pointer"
             >
               <span>Apply on Original Job Post Page</span>
               <ExternalLink className="h-3.5 w-3.5 sm:h-4 sm:w-4" />

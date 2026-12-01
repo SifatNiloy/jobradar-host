@@ -181,7 +181,7 @@ export function EducationManager({ education, onChange }: EducationManagerProps)
       {/* List of Degrees */}
       {education.length === 0 ? (
         <div className="text-center py-8 border border-dashed border-slate-800 rounded-xl">
-          <GraduationCap className="h-8 w-8 text-slate-600 mx-auto mb-2" />
+          <GraduationCap className="h-6 w-6 text-slate-600 mx-auto mb-2" />
           <p className="text-sm font-semibold text-slate-400">No education entries added</p>
           <p className="text-xs text-slate-500 mt-1">Add your degree to improve AI matching with academic criteria.</p>
         </div>

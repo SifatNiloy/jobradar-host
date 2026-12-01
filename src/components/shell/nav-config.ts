@@ -1,13 +1,14 @@
 import {
-  Brain,
   Compass,
   FileText,
   Landmark,
   ListChecks,
   LucideIcon,
   Mic,
+  NotebookPen,
   Radio,
   Target,
+  TrendingUp,
   User,
 } from "lucide-react";
 
@@ -38,6 +39,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Career tools",
     items: [
       { label: "Resume builder", href: "/resume-builder", icon: FileText, description: "Tailored, ATS-friendly resumes and CVs", badge: "New" },
+      { label: "Skill insights", href: "/resume-builder/insights", icon: TrendingUp, description: "What your target jobs ask for and what to learn next", badge: "New" },
       { label: "Job fit analyzer", href: "/analyzer", icon: Target, description: "Check any job posting against your profile" },
       { label: "Mock interview", href: "/interview", icon: Mic, description: "Voice interview practice with feedback" },
     ],
@@ -46,7 +48,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "You",
     items: [
       { label: "Profile & skills", href: "/profile", icon: User, description: "Skills, experience and uploaded resumes" },
-      { label: "AI memory", href: "/memory", icon: Brain, description: "Facts the AI remembers about you" },
+      { label: "AI memory", href: "/memory", icon: NotebookPen, description: "Facts the AI remembers about you" },
     ],
   },
 ];
@@ -54,5 +56,8 @@ export const NAV_GROUPS: NavGroup[] = [
 export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items.map((item) => ({ ...item, group: g.label })));
 
 export function findNavItem(pathname: string) {
-  return ALL_NAV_ITEMS.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  // Longest match wins, so /resume-builder/insights is not taken for /resume-builder.
+  return [...ALL_NAV_ITEMS]
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
 }

@@ -51,21 +51,29 @@ Data model in `src/types/resume.ts`:
 
 Pipeline (`src/server/resume/`):
 
-1. `extract.ts` reads PDF (unpdf + fallbacks in `lib/pdf-parser.ts`), DOCX (mammoth) or text.
+1. `extract.ts` reads PDF (unpdf + fallbacks in `lib/pdf-parser.ts`), DOCX (mammoth) or text, and lists the addresses embedded behind clickable words (PDF annotations, DOCX anchors) at the top of the text. `import-document.ts` turns one upload into an editable document without rewriting it.
 2. `career.ts` merges all sources into the career profile with Gemini, with a rule-based fallback from `profile.json`.
 3. `tailor.ts`
-   - `analyzeTarget` produces keywords, strengths, gaps, a section order and clarifying questions. It also adds a deterministic "which of these missing skills have you used?" question.
+   - `analyzeTarget` produces keywords, strengths, gaps, a section order, clarifying questions, a **fit assessment** (level, score, verdict, blockers) and **requirements** (canonical skill names typed hard / soft / qualification, must / nice, met). Without AI, `lib/resume/fit.ts` derives both from dictionary keywords. It also adds a deterministic "which of these missing skills have you used?" question.
    - `generateTailored` writes the sections. Without AI it uses `lib/resume/assemble.ts`, which ranks entries and bullets by keyword relevance.
    - `findUnverifiedSkills` lists skills in the output that are absent from the profile and answers; the editor shows them for review.
 4. `assist.ts`: per-bullet rewrites, summary options, bullet suggestions and cover letters.
-5. `docx.ts`: Word export using the `docx` package, mirroring the template, with hyperlinks.
+5. `docx.ts`: Word export using the `docx` package, mirroring the design settings, photo and hyperlinks.
+
+What gets printed is decided in one place, `lib/resume/layout.ts` (`printableSections`, `headerContent`): hidden entries and links, hidden header details, and company projects listed under their job. The preview, PDF, Word and text exports all use it. `lib/resume/projects.ts` handles the two project kinds (`workprojects` and `projects`), including moving a header link onto a project (`/api/resume/links/move`).
+6. `insights.ts`: the skill-gap tracker (`data/skill_insights.json`). `/api/resume/analyze` records every real posting (a database job or a description of 200+ characters) keyed by job id or a hash of the text, so re-analysis replaces it; an AI analysis is never replaced by a rule-based one. `getInsights` groups requirements across jobs by `skillKey` (normalized, de-pluralized) and decides "have" live from the career profile text, or from any AI analysis that marked it met. Skill statuses (learning, ignored) and the AI learning plan live in the same file. On first use it backfills from saved resumes that have an analysis.
+
+**Links** (`lib/resume/links.ts`): the career profile is the single store of addresses. Saving a document or the profile diffs the links, copies additions and edits to the profile and other documents (`store.spreadLinks`), and removes links deleted from the profile. Entries are matched by company or project name (`entryKey`). AI output never supplies URLs directly: the writer's URLs are discarded and saved links attached (`attachSavedLinks`); imports and profile merges keep only URLs that literally appear in the source material. The editor reloads on window focus so a stale tab does not save old links over new ones.
+
+**Compatibility**: `store.ts` upgrades stored documents on read (`sanitizeDesign`, normalizers). Give any new design field a default in `lib/resume/design.ts`.
 
 Every prompt includes `TRUTHFULNESS_RULES` from `ai.ts`. AI calls use `quotaWaitCycles: 0` so the UI fails fast instead of waiting a minute on rate limits (the alert keeps the default wait).
 
 Rendering (`src/components/resume/`):
 
-- `resume-paper.tsx` is the single renderer used by the live preview, template thumbnails and `/resume-print/[id]`, so the PDF matches the preview. It outputs semantic HTML (h1/h2/ul/a), a single column and inline styles independent of the app theme.
-- `resume-preview.tsx` scales to fit, measures content height and draws page-break guides.
+- `resume-paper.tsx` is the single renderer used by the live preview, template thumbnails and `/resume-print/[id]`, so the PDF matches the preview. It outputs semantic HTML (h1/h2/ul/a), one reading order and inline styles independent of the app theme. Every style choice is a field of `ResumeDesign` (`headingStyle`, `headerStyle`, `skillsLayout`, `bullet`, `datePlacement`, `linkColor`, …); templates in `lib/resume/templates.ts` are only presets of those fields. Colored blocks use `print-color-adjust: exact` so they print without "Background graphics".
+- `resume-preview.tsx` scales to fit, pushes `data-block` elements across page boundaries the way print does, counts pages and draws page-break guides.
+- The "Detailed CV" gutter headings use zero height, not floats: floats reorder text in the PDF, which breaks ATS reading order.
 - `lib/resume/ats.ts` is a pure, client-side ATS report recomputed on every edit.
 - PDF export opens `/resume-print/[id]?auto=1`, which sets `@page` size and margins and calls `window.print()`.
 

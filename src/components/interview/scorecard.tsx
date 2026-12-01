@@ -39,15 +39,15 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
   const getVerdictStyle = (v: string) => {
     switch (v) {
       case "Strong Hire":
-        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 from-emerald-500/20 to-teal-500/10";
+        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
       case "Hire":
-        return "bg-blue-500/20 text-blue-300 border-blue-500/40 from-blue-500/20 to-indigo-500/10";
+        return "bg-blue-500/20 text-blue-300 border-blue-500/40";
       case "Leaning Hire":
-        return "bg-amber-500/20 text-amber-300 border-amber-500/40 from-amber-500/20 to-orange-500/10";
+        return "bg-amber-500/20 text-amber-300 border-amber-500/40";
       case "Leaning No Hire":
-        return "bg-orange-500/20 text-orange-300 border-orange-500/40 from-orange-500/20 to-rose-500/10";
+        return "bg-orange-500/20 text-orange-300 border-orange-500/40";
       default:
-        return "bg-rose-500/20 text-rose-300 border-rose-500/40 from-rose-500/20 to-red-500/10";
+        return "bg-rose-500/20 text-rose-300 border-rose-500/40";
     }
   };
 
@@ -60,7 +60,7 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
       {/* Hero 100-Mark Score Banner */}
-      <div className={`p-6 sm:p-8 rounded-3xl bg-gradient-to-br ${getVerdictStyle(verdict)} border shadow-2xl backdrop-blur-xl relative overflow-hidden`}>
+      <div className={`p-6 sm:p-8 rounded-3xl ${getVerdictStyle(verdict)} border relative overflow-hidden`}>
         <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
@@ -92,7 +92,7 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
               Final Score
             </span>
             <div className="flex items-baseline gap-1">
-              <span className="text-5xl sm:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-300 to-emerald-400">
+              <span className="text-5xl sm:text-6xl font-black text-blue-400">
                 {overallScore}
               </span>
               <span className="text-xl font-bold text-slate-500">/100</span>
@@ -117,11 +117,11 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
 
             <div className="space-y-3.5">
               {[
-                { label: "Technical Accuracy", score: session.categoryBreakdown.technicalAccuracy ?? 0, color: "from-blue-500 to-indigo-500" },
-                { label: "Communication Clarity", score: session.categoryBreakdown.communicationClarity ?? 0, color: "from-emerald-500 to-teal-500" },
-                { label: "Problem Solving & Architecture", score: session.categoryBreakdown.problemSolving ?? 0, color: "from-purple-500 to-pink-500" },
-                { label: "Depth of Experience", score: session.categoryBreakdown.experienceDepth ?? 0, color: "from-amber-500 to-orange-500" },
-                { label: "Behavioral & Culture Fit", score: session.categoryBreakdown.behavioralCulture ?? 0, color: "from-indigo-500 to-cyan-500" },
+                { label: "Technical Accuracy", score: session.categoryBreakdown.technicalAccuracy ?? 0, color: "bg-blue-500" },
+                { label: "Communication Clarity", score: session.categoryBreakdown.communicationClarity ?? 0, color: "bg-emerald-500" },
+                { label: "Problem Solving & Architecture", score: session.categoryBreakdown.problemSolving ?? 0, color: "bg-purple-500" },
+                { label: "Depth of Experience", score: session.categoryBreakdown.experienceDepth ?? 0, color: "bg-amber-500" },
+                { label: "Behavioral & Culture Fit", score: session.categoryBreakdown.behavioralCulture ?? 0, color: "bg-indigo-500" },
               ].map((cat, i) => (
                 <div key={i} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -131,7 +131,7 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
                   <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
                     <div
                       style={{ width: `${Math.max(0, Math.min(100, cat.score))}%` }}
-                      className={`h-full bg-gradient-to-r ${cat.color} rounded-full transition-all duration-500`}
+                      className={`h-full ${cat.color} rounded-full transition-all duration-500`}
                     />
                   </div>
                 </div>
@@ -337,7 +337,7 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
 
                     {/* Ideal / Model Answer */}
                     {evalData?.idealAnswer && (
-                      <div className="p-4 rounded-xl bg-gradient-to-br from-blue-950/30 to-indigo-950/30 border border-blue-500/30 space-y-2">
+                      <div className="p-4 rounded-xl bg-blue-950/30 border border-blue-500/30 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-blue-300 flex items-center gap-1.5">
                             <CheckCircle2 className="h-3.5 w-3.5 text-blue-400" />
@@ -393,7 +393,7 @@ export function Scorecard({ session, onRetake, onStartNew }: ScorecardProps) {
 
           <button
             onClick={onStartNew}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition-all shadow-lg shadow-blue-500/25 hover:scale-[1.02] cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer"
           >
             <span>Practice Another Job</span>
             <ArrowRight className="h-4 w-4" />

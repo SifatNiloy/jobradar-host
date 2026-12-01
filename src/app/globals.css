@@ -115,6 +115,11 @@
   }
 }
 
+/* One line weight for every icon, a little lighter than the library default. */
+.lucide {
+  stroke-width: 1.75;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -201,7 +206,7 @@
   color: #0f172a !important;
 }
 [data-theme="light"] .legacy-ui :is(button, a)[class*="bg-blue-6"],
-[data-theme="light"] .legacy-ui :is(button, a)[class*="bg-gradient"],
+[data-theme="light"] .legacy-ui :is(button, a)[class*="bg-purple-6"],
 [data-theme="light"] .legacy-ui :is(button, a)[class*="bg-indigo-6"],
 [data-theme="light"] .legacy-ui :is(button, a)[class*="bg-emerald-6"],
 [data-theme="light"] .legacy-ui :is(button, a)[class*="bg-teal-6"] {

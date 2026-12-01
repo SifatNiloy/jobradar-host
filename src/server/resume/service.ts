@@ -1,10 +1,12 @@
-import { CareerProfile, CareerSource, ResumeDesign, ResumeDocument, ResumeFormat, TemplateId } from "@/types/resume";
+import { CareerProfile, CareerSource, ResumeDocument, ResumeFormat } from "@/types/resume";
 import { getStoredProfile } from "@/lib/storage";
 import { normalizeBasics, normalizeSection } from "@/lib/resume/assemble";
-import { ACCENT_COLORS, FONTS, TEMPLATES, designForTemplate } from "@/lib/resume/templates";
+import { sanitizeDesign } from "@/lib/resume/design";
+import { applyLinkChanges, careerAsHolder, diffLinks, hasChanges } from "@/lib/resume/links";
+import { defaultTemplate, designForTemplate } from "@/lib/resume/templates";
 import { newId } from "@/lib/resume/text";
 import { careerFromRules } from "./career";
-import { getCareerProfile, saveCareerProfile } from "./store";
+import { getCareerProfile, saveCareerProfile, spreadLinks } from "./store";
 
 /** Resumes already uploaded on the Profile page, as career sources. */
 export async function profileResumeSources(): Promise<CareerSource[]> {
@@ -31,28 +33,7 @@ export async function ensureCareerProfile(): Promise<CareerProfile> {
   return saveCareerProfile(career);
 }
 
-const TEMPLATE_IDS = new Set(TEMPLATES.map((t) => t.id));
-
-export function sanitizeDesign(raw: unknown, fallbackTemplate: TemplateId = "classic"): ResumeDesign {
-  const r = (raw || {}) as Partial<ResumeDesign>;
-  const template = TEMPLATE_IDS.has(r.template as TemplateId) ? (r.template as TemplateId) : fallbackTemplate;
-  const base = designForTemplate(template);
-  const num = (v: unknown, min: number, max: number, def: number) =>
-    typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
-  return {
-    template,
-    fontFamily: r.fontFamily && r.fontFamily in FONTS ? r.fontFamily : base.fontFamily,
-    fontSize: num(r.fontSize, 8, 13, base.fontSize),
-    lineHeight: num(r.lineHeight, 1, 1.8, base.lineHeight),
-    margin: num(r.margin, 6, 30, base.margin),
-    sectionSpacing: num(r.sectionSpacing, 2, 24, base.sectionSpacing),
-    accentColor: typeof r.accentColor === "string" && /^#[0-9a-f]{6}$/i.test(r.accentColor) ? r.accentColor : base.accentColor || ACCENT_COLORS[0],
-    paper: r.paper === "letter" ? "letter" : "a4",
-    linkStyle: r.linkStyle === "url" ? "url" : "label",
-    dateFormat: r.dateFormat === "MM/YYYY" || r.dateFormat === "YYYY" ? r.dateFormat : "MMM YYYY",
-    headerAlign: r.headerAlign === "center" || r.headerAlign === "left" ? r.headerAlign : base.headerAlign,
-  };
-}
+export { sanitizeDesign };
 
 /** Validates a document coming from the editor. Server-owned fields are preserved from `existing`. */
 export function sanitizeDocument(raw: unknown, existing: ResumeDocument): ResumeDocument {
@@ -84,11 +65,24 @@ export function newDocumentShell(partial: Partial<ResumeDocument> & Pick<ResumeD
     answers: partial.answers || [],
     basics: partial.basics,
     sections: partial.sections,
-    design: partial.design || designForTemplate(partial.format === "cv" ? "academic" : "classic"),
+    design: partial.design || designForTemplate(defaultTemplate(partial.format)),
     generatedBy: partial.generatedBy || "blank",
     aiModel: partial.aiModel ?? null,
     unverifiedSkills: partial.unverifiedSkills || [],
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/**
+ * Saves addresses added or edited in a document to the career profile and copies them to the other
+ * documents, so each link only has to be typed once.
+ */
+export function rememberLinks(previous: ResumeDocument | null, next: ResumeDocument) {
+  const before = previous || { basics: { ...next.basics, links: [] }, sections: [] };
+  const changes = diffLinks(before, next);
+  if (!hasChanges(changes)) return;
+  const career = getCareerProfile();
+  if (career && applyLinkChanges(careerAsHolder(career), changes)) saveCareerProfile(career);
+  spreadLinks(changes, { except: next.id });
 }

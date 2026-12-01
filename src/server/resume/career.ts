@@ -1,6 +1,8 @@
 import { CareerProfile, CareerSource, ResumeLink } from "@/types/resume";
 import { UserProfile } from "@/types/profile";
 import { emptyCareer, normalizeCareer } from "@/lib/resume/assemble";
+import { attachSavedLinks, careerAsHolder, urlKey } from "@/lib/resume/links";
+import { keepProjectKinds } from "@/lib/resume/projects";
 import { defaultLinkLabel, detectLinkKind, newId, normalizeUrl } from "@/lib/resume/text";
 import { aiJson } from "./ai";
 
@@ -9,15 +11,22 @@ const CAREER_SCHEMA = `{
               "links": [{ "label": "LinkedIn", "url": "https://...", "kind": "linkedin|github|portfolio|website|scholar|other" }] },
   "summary": "3-4 sentence professional summary grounded in the facts",
   "experience": [{ "title": "Job title", "organization": "Company", "location": "", "startDate": "YYYY-MM", "endDate": "YYYY-MM or empty",
-                   "current": false, "summary": "optional one line", "bullets": ["achievement-focused bullet", "..."], "tags": ["tools used"] }],
-  "projects": [{ "title": "Project name", "organization": "context (personal / company / university)", "url": "", "startDate": "", "endDate": "",
-                 "summary": "", "bullets": [""], "tags": ["tech"] }],
+                   "current": false, "summary": "optional one line", "bullets": ["achievement-focused bullet", "..."], "tags": ["tools used"],
+                   "orgUrl": "company website, only if given", "links": [{ "label": "Live preview", "url": "", "kind": "live|github|website|other" }] }],
+  "workprojects": [{ "title": "Project built as part of a job", "organization": "that employer, written exactly as in experience", "startDate": "",
+                     "endDate": "", "summary": "", "bullets": [""], "tags": ["tech"], "links": [{ "label": "Live preview", "url": "", "kind": "live|github|website|other" }] }],
+  "projects": [{ "title": "Personal, university or open-source project", "organization": "context, e.g. Personal or the university", "startDate": "", "endDate": "",
+                 "summary": "", "bullets": [""], "tags": ["tech"], "links": [{ "label": "Live preview", "url": "", "kind": "live|github|website|other" }] }],
   "education": [{ "title": "Degree and field", "organization": "Institution", "location": "", "startDate": "YYYY", "endDate": "YYYY",
                   "summary": "GPA / honours / thesis if given", "bullets": [] }],
   "skills": [{ "name": "Group name e.g. Languages, Frameworks, Tools, Testing, Soft skills", "skills": ["..."] }],
-  "certifications": [{ "title": "", "organization": "issuer", "endDate": "YYYY-MM", "url": "" , "bullets": [] }],
+  "certifications": [{ "title": "", "organization": "issuer", "endDate": "YYYY-MM", "links": [{ "label": "Credential", "url": "" }], "bullets": [] }],
   "awards": [{ "title": "", "organization": "", "endDate": "", "summary": "", "bullets": [] }],
-  "publications": [{ "title": "", "organization": "venue", "endDate": "", "url": "", "summary": "authors", "bullets": [] }],
+  "publications": [{ "title": "", "organization": "venue", "endDate": "", "links": [{ "label": "Paper", "url": "" }], "summary": "authors", "bullets": [] }],
+  "training": [{ "title": "Course or training", "organization": "provider", "endDate": "", "bullets": [] }],
+  "memberships": [{ "title": "Membership or role", "organization": "body", "bullets": [] }],
+  "personalDetails": ["Label: value, only for details the candidate states, e.g. Date of Birth, Nationality, Father's Name"],
+  "references": ["Name, title, organization, contact, one person per item"],
   "volunteer": [{ "title": "", "organization": "", "startDate": "", "endDate": "", "bullets": [] }],
   "languages": ["English (Fluent)"],
   "interests": []
@@ -47,7 +56,8 @@ function profileFacts(profile: UserProfile | null): string {
 
 function linksFromText(text: string): ResumeLink[] {
   const urls = new Set<string>();
-  for (const m of text.matchAll(/\b(?:https?:\/\/)?(?:www\.)?(linkedin\.com\/in\/[\w-]+|github\.com\/[\w-]+|gitlab\.com\/[\w-]+)\/?/gi)) {
+  // Profile addresses only: "github.com/user/repo" is a project link, not the profile.
+  for (const m of text.matchAll(/\b(?:https?:\/\/)?(?:www\.)?(linkedin\.com\/in\/[\w%-]+|github\.com\/[\w-]+|gitlab\.com\/[\w-]+)(?![\w%-]|\/[\w-])/gi)) {
     urls.add(normalizeUrl(m[1]));
   }
   return [...urls].map((url) => {
@@ -114,9 +124,7 @@ export function careerFromRules(profile: UserProfile | null, sources: CareerSour
 
   if (!base.basics.email) base.basics.email = allText.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] || "";
   if (!base.basics.phone) base.basics.phone = allText.match(/(?:\+?88)?0?1[3-9]\d{2}[-\s]?\d{6}|\+?\d[\d\s-]{8,14}\d/)?.[0]?.trim() || "";
-  for (const link of linksFromText(allText)) {
-    if (!base.basics.links.some((l) => l.url === link.url)) base.basics.links.push(link);
-  }
+  base.basics.links = mergeHeaderLinks(base.basics.links, linksFromText(`${allText}\n${aboutMe}`));
 
   base.aboutMe = aboutMe || base.aboutMe;
   base.sources = mergeSources(base.sources, sources);
@@ -125,10 +133,54 @@ export function careerFromRules(profile: UserProfile | null, sources: CareerSour
   return base;
 }
 
+/** Adds links found in documents. A real address replaces an unconfirmed guess of the same kind. */
+export function mergeHeaderLinks(current: ResumeLink[], found: ResumeLink[]): ResumeLink[] {
+  const out = [...current];
+  for (const link of found) {
+    if (out.some((l) => urlKey(l.url) === urlKey(link.url))) {
+      const i = out.findIndex((l) => urlKey(l.url) === urlKey(link.url));
+      out[i] = { ...out[i], unverified: undefined };
+      continue;
+    }
+    const guess = out.findIndex((l) => l.unverified && l.kind === link.kind);
+    if (guess >= 0) out[guess] = { ...link, id: out[guess].id, label: out[guess].label };
+    else out.push(link);
+  }
+  return out;
+}
+
+/** Drops addresses that do not literally appear in the candidate's material (AI inventions). */
+function groundLinks(career: CareerProfile, evidence: string, previous: CareerProfile | null) {
+  const haystack = evidence.toLowerCase();
+  const known = new Map<string, ResumeLink>();
+  if (previous) {
+    const holder = careerAsHolder(previous);
+    for (const l of [...holder.basics.links, ...holder.sections.flatMap((s) => (s.entries || []).flatMap((e) => e.links || []))]) {
+      known.set(urlKey(l.url), l);
+    }
+  }
+  const keep = (links: ResumeLink[]) =>
+    links.flatMap((l) => {
+      const saved = known.get(urlKey(l.url));
+      if (saved) return [saved];
+      return haystack.includes(urlKey(l.url)) ? [l] : [];
+    });
+  career.basics.links = keep(career.basics.links);
+  for (const section of careerAsHolder(career).sections) {
+    for (const e of section.entries || []) {
+      const links = keep(e.links || []);
+      e.links = links.length ? links : undefined;
+      if (e.orgUrl && !haystack.includes(urlKey(e.orgUrl))) e.orgUrl = undefined;
+    }
+  }
+}
+
 export function mergeSources(existing: CareerSource[], incoming: CareerSource[]): CareerSource[] {
   const out = [...existing];
   for (const s of incoming) {
     const dup = out.findIndex((o) => (o.fileName && o.fileName === s.fileName) || o.text === s.text);
+    // A freshly uploaded file keeps its embedded links; the older Profile-page copy does not.
+    if (dup >= 0 && out[dup].kind === "upload" && s.kind === "profile-resume") continue;
     if (dup >= 0) out[dup] = s;
     else out.push(s);
   }
@@ -153,7 +205,13 @@ export async function buildCareerProfile(input: {
     .slice(0, 45000);
 
   const previousJson = input.previous
-    ? JSON.stringify({ ...input.previous, sources: undefined, facts: undefined, aboutMe: undefined })
+    ? JSON.stringify({
+        ...input.previous,
+        basics: { ...input.previous.basics, photo: undefined },
+        sources: undefined,
+        facts: undefined,
+        aboutMe: undefined,
+      })
     : "none";
   const facts = (input.previous?.facts || []).map((f) => `- ${f.question ? `${f.question} → ` : ""}${f.answer}`).join("\n");
 
@@ -186,7 +244,13 @@ Rules:
 - Dates as "YYYY-MM" or "YYYY"; leave endDate empty and set current=true for ongoing roles.
 - 3-7 bullets per role, each starting with a strong past-tense verb (present tense for current roles).
 - Group skills into 3-7 meaningful groups.
-- Links must be full URLs found in the sources.
+- "workprojects" are only projects the sources show were built for an employer; everything else goes in "projects". Keep every
+  project of the existing profile in the list it is already in: the candidate sorted them.
+- basics.links holds ONLY the candidate's own profile pages (LinkedIn, GitHub, portfolio, scholar, personal website). Project,
+  product, demo and company addresses go on their entry, never in basics.links.
+- Links must be full URLs that literally appear in the sources (see any "HYPERLINKS EMBEDDED IN THIS DOCUMENT" list; use the line
+  text there to attach each project or company link to the right entry). NEVER guess or construct a URL from a name or an email
+  address. If you only see the word "LinkedIn" or "GitHub" without an address, leave that link out.
 
 Return ONLY JSON matching this schema:
 ${CAREER_SCHEMA}`;
@@ -202,12 +266,34 @@ ${CAREER_SCHEMA}`;
   career.facts = input.previous?.facts || [];
   career.builtWith = "ai";
   // Keep contact details the AI may have dropped.
-  const fallback = careerFromRules(input.profile, input.sources, input.aboutMe, null).basics;
+  const fallback = careerFromRules(input.profile, sources, input.aboutMe, null).basics;
   for (const key of ["name", "headline", "email", "phone", "location"] as const) {
     career.basics[key] ||= fallback[key];
   }
-  for (const link of fallback.links) {
-    if (!career.basics.links.some((l) => l.url === link.url)) career.basics.links.push(link);
+
+  const previous = input.previous;
+  const evidence = [sourceText, ...sources.map((s) => s.text), profileFacts(input.profile), career.aboutMe, facts, input.memories].join("\n");
+  groundLinks(career, evidence, previous);
+  // Demo and certificate addresses never belong in the header.
+  career.basics.links = career.basics.links.filter((l) => l.kind !== "live" && l.kind !== "other");
+  career.basics.links = mergeHeaderLinks(
+    previous?.basics.links.length ? mergeHeaderLinks(previous.basics.links, career.basics.links) : career.basics.links,
+    fallback.links
+  );
+  if (previous) {
+    // Things the AI must never lose: the photo, saved links and personal details.
+    career.basics.photo = previous.basics.photo;
+    keepProjectKinds(career, previous);
+    if (!career.workprojects.length) career.workprojects = previous.workprojects;
+    const saved = careerAsHolder(previous);
+    for (const section of careerAsHolder(career).sections) {
+      const [merged] = attachSavedLinks([section], saved);
+      merged.entries?.forEach((e, i) => Object.assign(section.entries![i], e));
+    }
+    if (!career.personalDetails.length) career.personalDetails = previous.personalDetails;
+    if (!career.references.length) career.references = previous.references;
+    if (!career.training.length) career.training = previous.training;
+    if (!career.memberships.length) career.memberships = previous.memberships;
   }
   return { career, usedAI: true, model: result.model };
 }

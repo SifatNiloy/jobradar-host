@@ -42,7 +42,7 @@ function PrintView({ id }: { id: string }) {
   return (
     <>
       <style>{`
-        @page { size: ${PAGE_SIZE[doc.design.paper]}; margin: ${doc.design.margin}mm; }
+        @page { size: ${PAGE_SIZE[doc.design.paper]}; margin: ${doc.design.marginY}mm ${doc.design.margin}mm; }
         html, body { background: #e5e7eb; }
         @media print { html, body { background: #fff !important; } .print-sheet { box-shadow: none !important; margin: 0 !important; width: auto !important; padding: 0 !important; } }
       `}</style>
@@ -80,7 +80,7 @@ function PrintView({ id }: { id: string }) {
         style={{
           width: doc.design.paper === "letter" ? "215.9mm" : "210mm",
           margin: "24px auto",
-          padding: `${doc.design.margin}mm`,
+          padding: `${doc.design.marginY}mm ${doc.design.margin}mm`,
           background: "#fff",
           boxShadow: "0 4px 24px rgba(0,0,0,0.15)",
           boxSizing: "border-box",

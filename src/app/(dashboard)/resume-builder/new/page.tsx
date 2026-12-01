@@ -17,7 +17,8 @@ import {
   Link2,
   Loader2,
   ScrollText,
-  Sparkles,
+  ClipboardCheck,
+  FilePlus2,
 } from "lucide-react";
 import {
   CareerProfile,
@@ -33,7 +34,11 @@ import { Job } from "@/types/job";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Badge, Card, Field, Input, PageHeader, Segmented, Select, Switch, Textarea } from "@/components/ui/primitives";
 import { TemplateThumb } from "@/components/resume/template-thumb";
-import { TEMPLATES } from "@/lib/resume/templates";
+import { UploadResume } from "@/components/resume/upload-resume";
+import { FitCard, Tracker } from "@/components/resume/fit-card";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/resume/draft";
+import { TEMPLATES, defaultTemplate, templatesFor } from "@/lib/resume/templates";
+import { ResumeDocumentSummary } from "@/types/resume";
 import { emptyCareer } from "@/lib/resume/assemble";
 import { cn } from "@/lib/utils";
 
@@ -103,7 +108,7 @@ function QuestionCard({
                         on ? "border-accent bg-accent text-accent-fg" : "border-line-strong"
                       )}
                     >
-                      {on && <Check className="h-2.5 w-2.5" />}
+                      {on && <Check className="h-3 w-3" />}
                     </span>
                     {opt}
                   </button>
@@ -131,6 +136,8 @@ function NewResumeWizard() {
   const router = useRouter();
   const params = useSearchParams();
   const jobIdParam = params.get("jobId");
+  const analyzedParam = params.get("analyzed");
+  const draftParam = params.get("draft") === "1";
 
   const [step, setStep] = useState<Step>("target");
   const [source, setSource] = useState<Source>(jobIdParam ? "saved" : "paste");
@@ -143,7 +150,26 @@ function NewResumeWizard() {
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
   const [remember, setRemember] = useState(true);
   const [usedAI, setUsedAI] = useState(true);
+  const [analyzedJobId, setAnalyzedJobId] = useState<string | null>(null);
+  const [tracker, setTracker] = useState<Tracker | null>(null);
+  const [fitAccepted, setFitAccepted] = useState(true);
+  const [autoAnalyze, setAutoAnalyze] = useState(false);
   const prefilled = useRef(false);
+  const [baseId, setBaseId] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const { data: docsData } = useQuery<{ documents: ResumeDocumentSummary[] }>({
+    queryKey: ["resume-docs"],
+    queryFn: async () => (await fetch("/api/resume/documents")).json(),
+  });
+
+  const chooseBase = (id: string, summary?: { format: ResumeFormat; template: TemplateId }) => {
+    setBaseId(id);
+    const doc = summary || docsData?.documents.find((d) => d.id === id);
+    if (doc) {
+      setFormat(doc.format);
+      setTemplate(doc.template);
+    }
+  };
 
   const { data: careerData } = useQuery<{ career: CareerProfile | null; aiAvailable: boolean }>({
     queryKey: ["resume-career"],
@@ -165,15 +191,42 @@ function NewResumeWizard() {
       seniority: job.seniorityLevel || t.seniority,
     }));
 
-  // Started from a job card ("Tailor resume"): load the full job.
+  // Started from a job card ("Tailor resume"), from the skill tracker, or back from adding background.
   useEffect(() => {
-    if (!jobIdParam || prefilled.current) return;
+    if (prefilled.current) return;
+    if (draftParam) {
+      prefilled.current = true;
+      const draft = loadDraft();
+      if (!draft) return;
+      setSource(draft.source);
+      setTarget(draft.target);
+      setFormat(draft.format);
+      setTemplate(draft.template);
+      setBaseId(draft.baseId);
+      setLinkUrl(draft.linkUrl);
+      setAutoAnalyze(true);
+      return;
+    }
+    if (analyzedParam) {
+      prefilled.current = true;
+      fetch(`/api/resume/insights?job=${encodeURIComponent(analyzedParam)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body) => {
+          const job = body?.job;
+          if (!job) return;
+          setSource(job.jobId ? "saved" : "paste");
+          setTarget({ jobTitle: job.title, company: job.company, jobDescription: job.description, jobId: job.jobId, jobUrl: job.jobUrl });
+        })
+        .catch(() => {});
+      return;
+    }
+    if (!jobIdParam) return;
     prefilled.current = true;
     fetch(`/api/jobs/${encodeURIComponent(jobIdParam)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((body) => body?.job && applyJob(body.job))
       .catch(() => {});
-  }, [jobIdParam]);
+  }, [jobIdParam, analyzedParam, draftParam]);
 
   const fetchLink = useMutation({
     mutationFn: async () => {
@@ -208,12 +261,22 @@ function NewResumeWizard() {
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Analysis failed");
-      return body as { analysis: TargetAnalysis; questions: ClarifyingQuestion[]; usedAI: boolean };
+      return body as {
+        analysis: TargetAnalysis;
+        questions: ClarifyingQuestion[];
+        usedAI: boolean;
+        analyzedJobId: string | null;
+        tracker: Tracker | null;
+      };
     },
     onSuccess: (r) => {
       setAnalysis(r.analysis);
       setQuestions(r.questions);
       setUsedAI(r.usedAI);
+      setAnalyzedJobId(r.analyzedJobId);
+      setTracker(r.tracker);
+      // Weak and partial matches ask first: add background, or go ahead anyway.
+      setFitAccepted(!r.analysis.fit || r.analysis.fit.level === "strong" || r.analysis.fit.level === "good");
       setAnswers(Object.fromEntries(r.questions.map((q) => [q.id, { questionId: q.id, question: q.question, selected: [], text: "" }])));
       setStep("questions");
       window.scrollTo({ top: 0 });
@@ -232,6 +295,8 @@ function NewResumeWizard() {
           answers: skipAnswers ? [] : Object.values(answers),
           format,
           template,
+          baseDocumentId: baseId || undefined,
+          analyzedJobId: analyzedJobId || undefined,
           rememberAnswers: remember,
         }),
       });
@@ -241,6 +306,7 @@ function NewResumeWizard() {
     },
     onMutate: () => setStep("generating"),
     onSuccess: (r) => {
+      clearDraft();
       if (!r.usedAI) toast("AI was unavailable, so the resume was assembled from your profile without rewriting.");
       router.replace(`/resume-builder/${r.document.id}?new=1`);
     },
@@ -249,6 +315,34 @@ function NewResumeWizard() {
       toast.error(e instanceof Error ? e.message : "Generation failed");
     },
   });
+
+  // Back from the profile page: check the fit again with the new background.
+  useEffect(() => {
+    if (!autoAnalyze || !target.jobTitle) return;
+    setAutoAnalyze(false);
+    analyze.mutate();
+  }, [autoAnalyze, target.jobTitle, analyze]);
+
+  const addBackground = () => {
+    const fit = analysis?.fit;
+    // Named requirements make better writing prompts than the fit check's sentences.
+    const rank = { qualification: 0, hard: 1, soft: 2 } as const;
+    const unmet = (analysis?.requirements || [])
+      .filter((r) => !r.met)
+      .sort((a, b) => (a.importance === b.importance ? rank[a.type] - rank[b.type] : a.importance === "must" ? -1 : 1))
+      .map((r) => r.skill);
+    saveDraft({
+      source,
+      target,
+      format,
+      template,
+      baseId,
+      linkUrl,
+      gaps: (unmet.length ? unmet : fit?.blockers || []).slice(0, 10),
+      suggestion: fit?.suggestion,
+    });
+    router.push("/resume-builder/profile?from=new");
+  };
 
   const career = careerData?.career || null;
   const answeredCount = Object.values(answers).filter((a) => a.selected.length || a.text.trim()).length;
@@ -264,7 +358,7 @@ function NewResumeWizard() {
   if (step === "generating") {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center px-4 py-24 text-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent" />
+        <Loader2 className="h-6 w-6 animate-spin text-accent" />
         <h1 className="mt-4 text-lg font-semibold text-fg">Writing your {format === "cv" ? "CV" : "resume"} for {target.jobTitle}</h1>
         <ul className="mt-6 space-y-2 text-left text-sm text-fg-muted">
           <li>• Reading your career profile and answers</li>
@@ -284,11 +378,13 @@ function NewResumeWizard() {
       </Link>
 
       <PageHeader
-        title={step === "target" ? "New tailored resume" : "A few questions"}
+        title={step === "target" ? "New tailored resume" : fitAccepted ? "A few questions" : "Fit check"}
         description={
           step === "target"
             ? "Tell the builder what you are applying for. It works for any role, even far from your current one."
-            : "Answer what you can. Everything is optional, and your answers are saved to your career profile for next time."
+            : fitAccepted
+              ? "Answer what you can. Everything is optional, and your answers are saved to your career profile for next time."
+              : "Before anything is written, here is how well your background matches this job."
         }
         eyebrow={
           <div className="flex items-center gap-2 text-xs text-fg-muted">
@@ -316,6 +412,40 @@ function NewResumeWizard() {
 
       {step === "target" && (
         <>
+          <Card className="space-y-4 p-5">
+            <div>
+              <h2 className="text-sm font-semibold text-fg">Start from your current resume (optional)</h2>
+              <p className="mt-0.5 text-xs text-fg-muted">
+                Upload it, or pick one you already have. The new version keeps its strong wording and links, and changes what this job needs.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="Build on" className="min-w-64 flex-1">
+                <Select value={baseId} onChange={(e) => chooseBase(e.target.value)} aria-label="Resume to build on">
+                  <option value="">Only my career profile</option>
+                  {docsData?.documents.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.format === "cv" ? "CV" : "Resume"})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Button onClick={() => setUploading(!uploading)} aria-expanded={uploading}>
+                {uploading ? "Close upload" : "Upload current resume"}
+              </Button>
+            </div>
+            {uploading && (
+              <UploadResume
+                defaultFormat={format}
+                submitLabel="Upload and build on it"
+                onImported={(doc) => {
+                  chooseBase(doc.id, { format: doc.format, template: doc.design.template });
+                  setUploading(false);
+                }}
+              />
+            )}
+          </Card>
+
           <Card className="space-y-5 p-5">
             <Segmented value={source} onChange={setSource} options={SOURCES} size="sm" className="flex-wrap" />
 
@@ -412,9 +542,8 @@ function NewResumeWizard() {
                   key={f.id}
                   type="button"
                   onClick={() => {
+                    if (f.id !== format) setTemplate(defaultTemplate(f.id));
                     setFormat(f.id);
-                    if (f.id === "cv" && template !== "academic") setTemplate("academic");
-                    if (f.id === "resume" && template === "academic") setTemplate("classic");
                   }}
                   className={cn(
                     "flex items-start gap-3 rounded-xl border p-4 text-left transition-colors",
@@ -433,9 +562,12 @@ function NewResumeWizard() {
 
           <section className="space-y-3">
             <h2 className="text-sm font-semibold text-fg">Template</h2>
-            <p className="text-xs text-fg-muted">All templates are single-column with real text and standard headings, so applicant tracking systems read them correctly. You can switch later.</p>
+            <p className="text-xs text-fg-muted">
+              All templates use real text and standard headings, so applicant tracking systems can read them. CV layouts can include your photo
+              and personal details. You can switch later.
+            </p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {TEMPLATES.map((t) => (
+              {templatesFor(format).map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -466,14 +598,29 @@ function NewResumeWizard() {
               Skip questions
             </Button>
             <Button variant="primary" size="lg" onClick={() => analyze.mutate()} loading={analyze.isPending} disabled={!canAnalyze}>
-              {!analyze.isPending && <Sparkles className="h-4 w-4" />}
-              {analyze.isPending ? "Analyzing the target…" : "Analyze & continue"}
+              {!analyze.isPending && <ClipboardCheck className="h-4 w-4" />}
+              {analyze.isPending ? "Checking your fit…" : "Check fit & continue"}
             </Button>
           </div>
         </>
       )}
 
-      {step === "questions" && analysis && (
+      {step === "questions" && analysis?.fit && (
+        <FitCard
+          fit={analysis.fit}
+          tracker={tracker}
+          usedAI={usedAI}
+          gated={!fitAccepted}
+          onAddBackground={addBackground}
+          onProceed={() => setFitAccepted(true)}
+          onChangeJob={() => {
+            setStep("target");
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      )}
+
+      {step === "questions" && analysis && fitAccepted && (
         <>
           <Card className="space-y-4 p-5">
             <div className="flex flex-wrap items-center gap-2">
@@ -535,7 +682,7 @@ function NewResumeWizard() {
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>
               <Button variant="primary" size="lg" onClick={() => generate.mutate(false)}>
-                <Sparkles className="h-4 w-4" /> Generate {format === "cv" ? "CV" : "resume"}
+                <FilePlus2 className="h-4 w-4" /> Generate {format === "cv" ? "CV" : "resume"}
                 {questions.length > 0 && <span className="text-accent-fg/80">({answeredCount}/{questions.length} answered)</span>}
               </Button>
             </div>

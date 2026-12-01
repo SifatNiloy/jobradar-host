@@ -40,7 +40,7 @@ export function BdGovtJobModal({ job, onClose }: BdGovtJobModalProps) {
         className="relative w-full max-w-3xl rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col cursor-default"
       >
         {/* Header Ribbon */}
-        <div className="p-6 border-b border-slate-700/80 bg-gradient-to-r from-emerald-950/50 via-slate-900 to-blue-950/40 relative shrink-0">
+        <div className="p-6 border-b border-slate-700/80 bg-emerald-950/50 relative shrink-0">
           <button
             onClick={onClose}
             className="absolute top-5 right-5 p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
@@ -206,7 +206,7 @@ export function BdGovtJobModal({ job, onClose }: BdGovtJobModalProps) {
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
               title={`Direct application portal: ${applyUrl}`}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-1.5 hover:scale-[1.02] active:scale-95 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
             >
               <span>Apply Online Now</span>
               <ExternalLink className="h-4 w-4 shrink-0" />

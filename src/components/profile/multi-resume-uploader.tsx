@@ -83,7 +83,7 @@ export function MultiResumeUploader({
       }
 
       setNewResumeLabel("");
-      const successMsg = `🎉 Extracted & synchronized details from "${data.resume.label}" into your profile!`;
+      const successMsg = `Extracted & synchronized details from "${data.resume.label}" into your profile.`;
       setSuccessBanner(successMsg);
       onProfileUpdated(data.profile, successMsg);
       setTimeout(() => setSuccessBanner(null), 5000);
@@ -230,7 +230,7 @@ export function MultiResumeUploader({
       {/* Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
         <div className="flex items-start sm:items-center gap-3.5">
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-tr from-blue-600/20 to-indigo-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0 shadow-inner">
+          <div className="h-11 w-11 rounded-2xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
             <Layers className="h-6 w-6" />
           </div>
           <div>
@@ -256,7 +256,7 @@ export function MultiResumeUploader({
                 key={idx}
                 className={`h-2.5 w-2.5 rounded-full transition-all ${
                   idx < resumes.length
-                    ? "bg-gradient-to-r from-blue-500 to-indigo-500 shadow-sm shadow-blue-500/50"
+                    ? "bg-blue-500"
                     : "bg-slate-800 border border-slate-700/60"
                 }`}
               />
@@ -395,7 +395,7 @@ export function MultiResumeUploader({
 
                           {resume.targetTitle && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-slate-700 flex items-center gap-1">
-                              <Target className="h-2.5 w-2.5 text-indigo-400" />
+                              <Target className="h-3 w-3 text-indigo-400" />
                               {resume.targetTitle}
                             </span>
                           )}
@@ -525,7 +525,7 @@ export function MultiResumeUploader({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploading}
-              className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-blue-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isUploading ? (
                 <>

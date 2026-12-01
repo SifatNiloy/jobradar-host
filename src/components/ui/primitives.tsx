@@ -108,7 +108,7 @@ export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<H
 });
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("text-xs font-medium text-fg-muted", className)} {...props} />;
+  return <label className={cn("block text-xs font-medium text-fg-muted", className)} {...props} />;
 }
 
 export function Field({

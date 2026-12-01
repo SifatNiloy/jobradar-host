@@ -4,23 +4,29 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  ArrowLeftRight,
+  BookUser,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
-  Link2,
+  Eye,
+  EyeOff,
+  ListPlus,
   Loader2,
+  PenLine,
   Plus,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
-import { AssistAction, ResumeBasics, ResumeEntry, ResumeLink, SectionKind, SkillGroup } from "@/types/resume";
+import { AssistAction, ResumeBasics, ResumeEntry, SectionKind, SkillGroup } from "@/types/resume";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Switch } from "@/components/ui/primitives";
 import { Popover, MenuItem } from "@/components/ui/overlay";
-import { defaultLinkLabel, detectLinkKind, newId, normalizeUrl } from "@/lib/resume/text";
+import { newId, normalizeUrl } from "@/lib/resume/text";
 import { cn } from "@/lib/utils";
+import { ENTRY_PRESETS, HEADER_PRESETS, LinksEditor, MoveToProject, TestLink } from "./link-editor";
+import { PhotoInput } from "./cv-editors";
 
 // ---------------------------------------------------------------------------
 // Small building blocks
@@ -162,13 +168,25 @@ export function move<T>(list: T[], index: number, delta: number): T[] {
 // Basics (header)
 // ---------------------------------------------------------------------------
 
-export function BasicsEditor({ value, onChange }: { value: ResumeBasics; onChange: (v: ResumeBasics) => void }) {
+export function BasicsEditor({
+  value,
+  onChange,
+  hideableLinks,
+  onMoveToProject,
+  companies,
+}: {
+  value: ResumeBasics;
+  onChange: (v: ResumeBasics) => void;
+  hideableLinks?: boolean;
+  onMoveToProject?: MoveToProject;
+  /** Employers, offered when moving a link to a company project. */
+  companies?: string[];
+}) {
   const set = (patch: Partial<ResumeBasics>) => onChange({ ...value, ...patch });
-  const setLink = (i: number, patch: Partial<ResumeLink>) =>
-    set({ links: value.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
 
   return (
     <div className="space-y-3">
+      <PhotoInput value={value.photo} onChange={(photo) => set({ photo })} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Full name">
           <Input value={value.name} onChange={(e) => set({ name: e.target.value })} />
@@ -188,46 +206,18 @@ export function BasicsEditor({ value, onChange }: { value: ResumeBasics; onChang
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-fg-muted">Links (shown as clickable text)</span>
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => set({ links: [...value.links, { id: newId("lnk"), label: "LinkedIn", url: "", kind: "linkedin" }] })}
-          >
-            <Plus className="h-3.5 w-3.5" /> Add link
-          </Button>
-        </div>
-        {value.links.length === 0 && (
-          <p className="text-xs text-fg-subtle">Add LinkedIn, GitHub or a portfolio. They appear as clickable words like “LinkedIn”.</p>
-        )}
-        {value.links.map((link, i) => (
-          <div key={link.id} className="flex items-center gap-2">
-            <Link2 className="h-4 w-4 shrink-0 text-fg-subtle" />
-            <Input
-              value={link.label}
-              onChange={(e) => setLink(i, { label: e.target.value })}
-              placeholder="Label"
-              className="w-28 shrink-0"
-              aria-label="Link label"
-            />
-            <Input
-              value={link.url}
-              onChange={(e) => setLink(i, { url: e.target.value })}
-              onBlur={(e) => {
-                const url = normalizeUrl(e.target.value);
-                if (!url) return;
-                const kind = detectLinkKind(url);
-                setLink(i, { url, kind, label: link.label || defaultLinkLabel(kind) });
-              }}
-              placeholder="linkedin.com/in/you"
-              aria-label="Link URL"
-            />
-            <IconAction label="Remove link" danger onClick={() => set({ links: value.links.filter((_, j) => j !== i) })}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </IconAction>
-          </div>
-        ))}
+        <span className="text-xs font-medium text-fg-muted">Profile links (LinkedIn, GitHub, portfolio)</span>
+        <LinksEditor
+          links={value.links}
+          presets={HEADER_PRESETS}
+          onChange={(links) => set({ links })}
+          hideable={hideableLinks}
+          onMoveToProject={onMoveToProject}
+          companies={companies}
+        />
+        <p className="text-[11px] text-fg-subtle">
+          Saved automatically and reused on every resume. Project links belong on the project itself, not here.
+        </p>
       </div>
     </div>
   );
@@ -295,7 +285,7 @@ function BulletRow({
               align="end"
               trigger={({ toggle }) => (
                 <IconAction label="AI rewrite" onClick={toggle} disabled={loading || !value.trim()}>
-                  {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}
                 </IconAction>
               )}
             >
@@ -401,7 +391,7 @@ export function BulletsEditor({
               }
             }}
           >
-            {!suggesting && <Sparkles className="h-3.5 w-3.5" />} Suggest bullets
+            {!suggesting && <ListPlus className="h-3.5 w-3.5" />} Suggest bullets
           </Button>
         )}
       </div>
@@ -437,21 +427,47 @@ export function BulletsEditor({
 // Entries (experience, education, projects, ...)
 // ---------------------------------------------------------------------------
 
-const ENTRY_LABELS: Partial<Record<SectionKind, { title: string; org: string; summary?: string; url?: boolean; dates?: "range" | "single" }>> = {
+const ENTRY_LABELS: Partial<Record<SectionKind, { title: string; org: string; summary?: string; dates?: "range" | "single" }>> = {
   experience: { title: "Job title", org: "Company", summary: "One-line description (optional)", dates: "range" },
-  projects: { title: "Project name", org: "Context (Personal, Company, University)", summary: "What it is (optional)", url: true, dates: "range" },
+  workprojects: { title: "Project name", org: "Company you built it at", summary: "What it is (optional)", dates: "range" },
+  projects: { title: "Project name", org: "Context (Personal, University, Open source)", summary: "What it is (optional)", dates: "range" },
   education: { title: "Degree and field", org: "Institution", summary: "GPA, honours, thesis (optional)", dates: "range" },
-  certifications: { title: "Certification", org: "Issuer", url: true, dates: "single" },
+  certifications: { title: "Certification", org: "Issuer", dates: "single" },
   awards: { title: "Award or achievement", org: "Awarded by", summary: "Short description (optional)", dates: "single" },
-  publications: { title: "Title", org: "Journal / conference", summary: "Authors", url: true, dates: "single" },
+  publications: { title: "Title", org: "Journal / conference", summary: "Authors", dates: "single" },
+  training: { title: "Course or training", org: "Provider", summary: "Short description (optional)", dates: "range" },
+  conferences: { title: "Event or talk", org: "Organizer", summary: "Short description (optional)", dates: "single" },
+  memberships: { title: "Membership or role", org: "Organization", dates: "range" },
   research: { title: "Role / project", org: "Lab or institution", dates: "range" },
   teaching: { title: "Role / course", org: "Institution", dates: "range" },
   volunteer: { title: "Role", org: "Organization", dates: "range" },
   leadership: { title: "Role", org: "Organization", dates: "range" },
 };
 
+/** What the second field of an entry is called in other labels. */
+const ORG_NOUN: Partial<Record<SectionKind, string>> = {
+  experience: "company", workprojects: "company", education: "institution", certifications: "issuer", training: "provider", publications: "publisher",
+};
+
 export function blankEntry(): ResumeEntry {
   return { id: newId("ent"), title: "", bullets: [""] };
+}
+
+export function SpaceControl({ value, onChange }: { value?: number; onChange: (v: number | undefined) => void }) {
+  return (
+    <Field label={`Extra space above: ${value ? `${value > 0 ? "+" : ""}${value}pt` : "none"}`}>
+      <input
+        type="range"
+        min={-8}
+        max={40}
+        step={1}
+        value={value || 0}
+        onChange={(e) => onChange(Number(e.target.value) || undefined)}
+        className="w-full accent-[var(--jr-accent)]"
+        aria-label="Extra space above"
+      />
+    </Field>
+  );
 }
 
 function EntryEditor({
@@ -460,7 +476,11 @@ function EntryEditor({
   onChange,
   assist,
   onSuggestBullets,
+  layoutControls,
+  companies,
 }: {
+  layoutControls?: boolean;
+  companies?: string[];
   entry: ResumeEntry;
   kind: SectionKind;
   onChange: (e: ResumeEntry) => void;
@@ -469,7 +489,8 @@ function EntryEditor({
 }) {
   const labels = ENTRY_LABELS[kind] || ENTRY_LABELS.experience!;
   const set = (patch: Partial<ResumeEntry>) => onChange({ ...entry, ...patch });
-  const showBullets = !["certifications", "publications"].includes(kind) || entry.bullets.length > 0;
+  const showBullets = !["certifications", "publications", "conferences", "memberships"].includes(kind) || entry.bullets.length > 0;
+  const linkCount = (entry.links?.length || 0) + (entry.orgUrl ? 1 : 0);
 
   return (
     <div className="space-y-3 pt-3">
@@ -478,7 +499,18 @@ function EntryEditor({
           <Input value={entry.title} onChange={(e) => set({ title: e.target.value })} />
         </Field>
         <Field label={labels.org}>
-          <Input value={entry.organization || ""} onChange={(e) => set({ organization: e.target.value })} />
+          <Input
+            value={entry.organization || ""}
+            onChange={(e) => set({ organization: e.target.value })}
+            list={companies?.length ? `companies-${entry.id}` : undefined}
+          />
+          {Boolean(companies?.length) && (
+            <datalist id={`companies-${entry.id}`}>
+              {companies!.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          )}
         </Field>
         {labels.dates === "range" ? (
           <>
@@ -505,22 +537,55 @@ function EntryEditor({
         <Field label="Location" className={labels.dates === "single" ? "" : "sm:col-span-2"}>
           <Input value={entry.location || ""} onChange={(e) => set({ location: e.target.value })} placeholder="Dhaka / Remote" />
         </Field>
-        {labels.url && (
-          <>
-            <Field label="Link URL">
-              <Input value={entry.url || ""} onChange={(e) => set({ url: e.target.value })} onBlur={(e) => set({ url: normalizeUrl(e.target.value) || undefined })} placeholder="github.com/you/project" />
-            </Field>
-            <Field label="Link text" hint="Shown as a clickable word">
-              <Input value={entry.urlLabel || ""} onChange={(e) => set({ urlLabel: e.target.value })} placeholder="Live demo / GitHub / Credential" />
-            </Field>
-          </>
-        )}
         {labels.summary && (
           <Field label={labels.summary} className="sm:col-span-2">
             <Input value={entry.summary || ""} onChange={(e) => set({ summary: e.target.value })} />
           </Field>
         )}
       </div>
+
+      <div className="space-y-2 rounded-lg border border-line bg-surface p-3">
+        <span className="text-xs font-semibold text-fg">Links{linkCount ? ` (${linkCount})` : ""}</span>
+        <Field label={`Website of the ${ORG_NOUN[kind] || "organization"} (makes its name clickable)`}>
+          <div className="flex items-center gap-1.5">
+            <Input
+              value={entry.orgUrl || ""}
+              onChange={(e) => set({ orgUrl: e.target.value.trim() || undefined })}
+              onBlur={(e) => set({ orgUrl: normalizeUrl(e.target.value) || undefined })}
+              placeholder="https://…"
+              inputMode="url"
+              aria-label="Organization website"
+            />
+            <TestLink url={entry.orgUrl || ""} />
+          </div>
+        </Field>
+        <LinksEditor links={entry.links || []} presets={ENTRY_PRESETS} onChange={(links) => set({ links })} />
+      </div>
+
+      {layoutControls && (
+        <div className="space-y-3 rounded-lg border border-line bg-surface p-3">
+          <span className="text-xs font-semibold text-fg">Layout of this entry</span>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={`Position of the ${ORG_NOUN[kind] || "organization"} name`}>
+              <Select
+                value={entry.orgPlacement || ""}
+                onChange={(e) => set({ orgPlacement: (e.target.value || undefined) as ResumeEntry["orgPlacement"] })}
+                aria-label="Organization placement"
+              >
+                <option value="">As set in Design</option>
+                <option value="same-line">Same line as the title</option>
+                <option value="next-line">On the next line</option>
+              </Select>
+            </Field>
+            <SpaceControl value={entry.spaceBefore} onChange={(spaceBefore) => set({ spaceBefore })} />
+          </div>
+          <Switch
+            checked={Boolean(entry.pageBreakBefore)}
+            onChange={(v) => set({ pageBreakBefore: v || undefined })}
+            label={<span className="text-xs">Start this entry on a new page</span>}
+          />
+        </div>
+      )}
       {showBullets && (
         <div className="space-y-1.5">
           <span className="text-xs font-medium text-fg-muted">Bullet points</span>
@@ -532,7 +597,7 @@ function EntryEditor({
           />
         </div>
       )}
-      {["experience", "projects", "research"].includes(kind) && (
+      {["experience", "workprojects", "projects", "research"].includes(kind) && (
         <Field label="Technologies / tools" hint="Shown as “Tech: …” in templates that support it">
           <TagInput values={entry.tags || []} onChange={(tags) => set({ tags })} />
         </Field>
@@ -548,7 +613,19 @@ export function EntryListEditor({
   assist,
   onSuggestBullets,
   addLabel = "Add entry",
+  layoutControls,
+  companies,
+  switchKind,
+  saved,
 }: {
+  /** Show per-entry spacing, placement and visibility controls (used in the resume editor). */
+  layoutControls?: boolean;
+  /** Employers suggested for the company field. */
+  companies?: string[];
+  /** Moves a project to the other project list. */
+  switchKind?: { label: string; onSwitch: (id: string) => void };
+  /** Career profile entries not yet in this section. */
+  saved?: ResumeEntry[];
   entries: ResumeEntry[];
   kind: SectionKind;
   onChange: (e: ResumeEntry[]) => void;
@@ -563,7 +640,7 @@ export function EntryListEditor({
       {entries.map((entry, i) => {
         const isOpen = open === entry.id;
         return (
-          <div key={entry.id} className="rounded-lg border border-line bg-surface-2/50">
+          <div key={entry.id} className={cn("rounded-lg border bg-surface-2/50", entry.hidden ? "border-dashed border-line" : "border-line")}>
             <div className="flex items-center gap-1 px-2 py-1.5">
               <button
                 type="button"
@@ -572,8 +649,11 @@ export function EntryListEditor({
                 aria-expanded={isOpen}
               >
                 {isOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-fg-subtle" /> : <ChevronRight className="h-4 w-4 shrink-0 text-fg-subtle" />}
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-fg">{entry.title || "Untitled"}</span>
+                <span className={cn("min-w-0", entry.hidden && "opacity-60")}>
+                  <span className="block truncate text-sm font-medium text-fg">
+                    {entry.title || "Untitled"}
+                    {entry.hidden && <span className="ml-1.5 text-xs font-normal text-fg-subtle">(hidden)</span>}
+                  </span>
                   <span className="block truncate text-xs text-fg-muted">
                     {[entry.organization, entry.current ? `${entry.startDate || ""} – Present` : [entry.startDate, entry.endDate].filter(Boolean).join(" – ")]
                       .filter(Boolean)
@@ -581,6 +661,14 @@ export function EntryListEditor({
                   </span>
                 </span>
               </button>
+              {layoutControls && (
+                <IconAction
+                  label={entry.hidden ? "Show on this resume" : "Hide from this resume"}
+                  onClick={() => onChange(entries.map((x, j) => (j === i ? { ...x, hidden: x.hidden ? undefined : true } : x)))}
+                >
+                  {entry.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                </IconAction>
+              )}
               <IconAction label="Move up" onClick={() => onChange(move(entries, i, -1))} disabled={i === 0}>
                 <ArrowUp className="h-3.5 w-3.5" />
               </IconAction>
@@ -596,29 +684,62 @@ export function EntryListEditor({
             </div>
             {isOpen && (
               <div className="border-t border-line px-3 pb-3">
+                {switchKind && (
+                  <Button size="xs" variant="secondary" className="mt-3" onClick={() => switchKind.onSwitch(entry.id)}>
+                    <ArrowLeftRight className="h-3.5 w-3.5" /> {switchKind.label}
+                  </Button>
+                )}
                 <EntryEditor
+                  companies={companies}
                   entry={entry}
                   kind={kind}
                   onChange={(e) => onChange(entries.map((x, j) => (j === i ? e : x)))}
                   assist={assist}
                   onSuggestBullets={onSuggestBullets}
+                  layoutControls={layoutControls}
                 />
               </div>
             )}
           </div>
         );
       })}
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={() => {
-          const e = blankEntry();
-          onChange([...entries, e]);
-          setOpen(e.id);
-        }}
-      >
-        <Plus className="h-4 w-4" /> {addLabel}
-      </Button>
+      <div className="flex flex-wrap gap-1">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            const e = blankEntry();
+            onChange([...entries, e]);
+            setOpen(e.id);
+          }}
+        >
+          <Plus className="h-4 w-4" /> {addLabel}
+        </Button>
+        {Boolean(saved?.length) && (
+          <Popover
+            className="max-h-64 w-72 overflow-y-auto"
+            trigger={({ toggle }) => (
+              <Button size="sm" variant="ghost" onClick={toggle}>
+                <BookUser className="h-4 w-4" /> Add from my profile ({saved!.length})
+              </Button>
+            )}
+          >
+            {(close) =>
+              saved!.map((s) => (
+                <MenuItem
+                  key={s.id}
+                  onClick={() => {
+                    close();
+                    onChange([...entries, { ...structuredClone(s), id: newId("ent"), hidden: undefined }]);
+                  }}
+                >
+                  {s.title || s.organization}
+                </MenuItem>
+              ))
+            }
+          </Popover>
+        )}
+      </div>
     </div>
   );
 }

@@ -10,7 +10,15 @@ import {
   getCategoryMeta,
 } from "@/types/memory";
 import {
-  Brain,
+  Ban,
+  Briefcase,
+  Code2,
+  MessageSquareText,
+  NotebookPen,
+  SlidersHorizontal,
+  Tag,
+  Target,
+  Users,
   Plus,
   Search,
   Pin,
@@ -23,7 +31,6 @@ import {
   ChevronDown,
   AlertTriangle,
   Clock,
-  Bot,
   User,
   LayoutGrid,
   List,
@@ -33,6 +40,23 @@ import { cn } from "@/lib/utils";
 
 type ViewMode = "grid" | "list";
 type FilterCategory = MemoryCategory | "all";
+
+const CATEGORY_ICONS: Record<MemoryCategory, typeof User> = {
+  background: User,
+  skills_interests: Code2,
+  career_goals: Target,
+  preferences: SlidersHorizontal,
+  experience: Briefcase,
+  personality: Users,
+  constraints: Ban,
+  feedback: MessageSquareText,
+  other: Tag,
+};
+
+function CategoryIcon({ category }: { category: MemoryCategory }) {
+  const Icon = CATEGORY_ICONS[category] || Tag;
+  return <Icon className="h-3.5 w-3.5 shrink-0" />;
+}
 
 export default function MemoryPage() {
   const queryClient = useQueryClient();
@@ -277,8 +301,8 @@ export default function MemoryPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-purple-600 via-fuchsia-500 to-pink-400 flex items-center justify-center shadow-lg shadow-purple-500/20">
-              <Brain className="h-5 w-5 text-white" />
+            <div className="h-9 w-9 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
+              <NotebookPen className="h-5 w-5" />
             </div>
             <h1 className="text-2xl font-extrabold text-white tracking-tight">
               AI Memory
@@ -307,7 +331,7 @@ export default function MemoryPage() {
 
           <button
             onClick={() => setShowAddForm(true)}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-sm font-semibold shadow-lg shadow-purple-500/20 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold transition-all cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>Add Memory</span>
@@ -321,7 +345,7 @@ export default function MemoryPage() {
           {
             label: "Total Memories",
             value: totalCount,
-            icon: Brain,
+            icon: NotebookPen,
             color: "purple",
           },
           {
@@ -333,7 +357,7 @@ export default function MemoryPage() {
           {
             label: "AI Inferred",
             value: aiInferredCount,
-            icon: Bot,
+            icon: MessageSquareText,
             color: "cyan",
           },
           {
@@ -382,7 +406,7 @@ export default function MemoryPage() {
         <div className="bg-slate-900/95 border border-purple-500/30 rounded-3xl p-6 shadow-2xl space-y-5 animate-fade-in">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Brain className="h-4 w-4 text-purple-400" />
+              <NotebookPen className="h-4 w-4 text-purple-400" />
               Add New Memory
             </h3>
             <button
@@ -424,7 +448,7 @@ export default function MemoryPage() {
                         : "text-slate-400 hover:text-white hover:bg-slate-800 border-slate-800"
                     )}
                   >
-                    <span>{cat.icon}</span>
+                    <CategoryIcon category={cat.value} />
                     <span className="truncate">{cat.label}</span>
                   </button>
                 ))}
@@ -526,7 +550,7 @@ export default function MemoryPage() {
                     )}
                   >
                     <span className="flex items-center gap-2">
-                      <span>{cat.icon}</span>
+                      <CategoryIcon category={cat.value} />
                       <span>{cat.label}</span>
                     </span>
                     <span className="text-[10px] text-slate-500">{count}</span>
@@ -568,7 +592,7 @@ export default function MemoryPage() {
       {sortedMemories.length === 0 && (
         <div className="p-16 text-center border-2 border-dashed border-slate-800 rounded-3xl">
           <div className="h-16 w-16 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mx-auto mb-4">
-            <Brain className="h-8 w-8 text-purple-400" />
+            <NotebookPen className="h-6 w-6 text-purple-400" />
           </div>
           <h3 className="text-lg font-bold text-white mb-2">
             {searchQuery || filterCategory !== "all"
@@ -648,12 +672,12 @@ export default function MemoryPage() {
                           getCategoryColor(memory.category, "border")
                         )}
                       >
-                        <span>{meta.icon}</span>
+                        <CategoryIcon category={memory.category} />
                         <span>{meta.label}</span>
                       </span>
                       {memory.source === "ai_inferred" && (
                         <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center gap-1">
-                          <Bot className="h-2.5 w-2.5" />
+                          <MessageSquareText className="h-3 w-3" />
                           AI
                         </span>
                       )}
@@ -681,13 +705,13 @@ export default function MemoryPage() {
                             type="button"
                             onClick={() => setEditCategory(cat.value)}
                             className={cn(
-                              "text-[10px] font-semibold px-2 py-0.5 rounded-lg border cursor-pointer transition-all",
+                              "inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-lg border cursor-pointer transition-all",
                               editCategory === cat.value
                                 ? "bg-purple-600/20 text-purple-300 border-purple-500/40"
                                 : "text-slate-500 hover:text-slate-300 border-slate-800 hover:border-slate-700"
                             )}
                           >
-                            {cat.icon} {cat.label}
+                            <CategoryIcon category={cat.value} /> {cat.label}
                           </button>
                         ))}
                       </div>
@@ -783,9 +807,9 @@ export default function MemoryPage() {
 
                       <span className="ml-auto text-[10px] text-slate-600 flex items-center gap-1">
                         {memory.source === "user" ? (
-                          <User className="h-2.5 w-2.5" />
+                          <User className="h-3 w-3" />
                         ) : (
-                          <Bot className="h-2.5 w-2.5" />
+                          <MessageSquareText className="h-3 w-3" />
                         )}
                         {memory.source === "user"
                           ? "Added by you"
@@ -823,7 +847,7 @@ export default function MemoryPage() {
                   )}
                 >
                   <span className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-                    <span>{cat.icon}</span>
+                    <CategoryIcon category={cat.value} />
                     <span>{cat.label}</span>
                   </span>
                   <span className="text-xs font-bold text-white bg-slate-800 px-2 py-0.5 rounded-md">
@@ -838,7 +862,7 @@ export default function MemoryPage() {
       {/* Info note */}
       <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800/60 flex items-start gap-3">
         <div className="h-8 w-8 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center shrink-0">
-          <Brain className="h-4 w-4 text-purple-400" />
+          <NotebookPen className="h-4 w-4 text-purple-400" />
         </div>
         <div>
           <p className="text-xs font-bold text-slate-300">

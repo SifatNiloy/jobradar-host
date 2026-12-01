@@ -69,7 +69,7 @@ export function BdGovtJobCard({ job, onSelect }: BdGovtJobCardProps) {
 
             {job.featured && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse">
-                ★ FEATURED CIRCULAR
+                FEATURED CIRCULAR
               </span>
             )}
           </div>
@@ -165,7 +165,7 @@ export function BdGovtJobCard({ job, onSelect }: BdGovtJobCardProps) {
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             title={`Apply online at ${applyUrl}`}
-            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-600/30 transition-all flex items-center gap-1 hover:scale-105 active:scale-95 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all flex items-center gap-1 active:scale-95 cursor-pointer"
           >
             <span>Apply</span>
             <ExternalLink className="h-3 w-3" />

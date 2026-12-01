@@ -312,7 +312,7 @@ export function VoiceSelector({ selectedVoiceId, onChange, compact = false }: Vo
           aria-expanded={isOpen}
           className="flex flex-1 items-center gap-3 min-w-0 pl-4 py-3.5 cursor-pointer text-left"
         >
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-900 to-indigo-900 border border-blue-700/50 flex items-center justify-center shrink-0">
+          <div className="h-9 w-9 rounded-xl bg-blue-900 border border-blue-700/50 flex items-center justify-center shrink-0">
             <Volume2 className="h-4 w-4 text-blue-300" />
           </div>
           <div className="min-w-0 text-left">
@@ -427,7 +427,7 @@ function VoiceList({
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              {f === "Male" ? "♂ Male" : f === "Female" ? "♀ Female" : "All"}
+              {f}
             </button>
           ))}
         </div>
@@ -450,12 +450,12 @@ function VoiceList({
               }`}
             >
               {/* Left: Voice Icon + Gender */}
-              <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 text-lg font-black border ${
+              <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 text-sm font-bold border ${
                 voice.gender === "Male"
                   ? "bg-blue-950/60 border-blue-700/40 text-blue-200"
                   : "bg-pink-950/60 border-pink-700/40 text-pink-200"
               }`}>
-                {voice.gender === "Male" ? "♂" : "♀"}
+                {voice.name.charAt(0)}
               </div>
 
               {/* Middle: Voice Details */}
@@ -480,11 +480,11 @@ function VoiceList({
                 <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                   {voice.accent && (
                     <span className="text-[10px] font-semibold text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded-md">
-                      🌐 {voice.accent}
+                      {voice.accent}
                     </span>
                   )}
                   <span className={`text-[10px] font-semibold ${getPaceColor(voice.pace)} bg-slate-800 px-1.5 py-0.5 rounded-md`}>
-                    ⚡ {voice.pace}
+                    {voice.pace}
                   </span>
                   <span className="text-[10px] font-semibold text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded-md">
                     {getPitchIcon(voice.pitch)} {voice.pitch}
@@ -528,7 +528,7 @@ function VoiceList({
       <div className="px-4 py-3 border-t border-slate-800 flex items-center gap-2">
         <Mic className="h-3.5 w-3.5 text-slate-500 shrink-0" />
         <p className="text-[10px] text-slate-500 leading-snug">
-          Click <span className="text-slate-400 font-semibold">🎤 preview</span> to hear the voice before starting your interview.
+          Click the <span className="text-slate-400 font-semibold">microphone button</span> to hear a voice before starting your interview.
         </p>
       </div>
     </>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deleteResumeDocument, getResumeDocument, saveResumeDocument } from "@/server/resume/store";
-import { sanitizeDocument } from "@/server/resume/service";
+import { rememberLinks, sanitizeDocument } from "@/server/resume/service";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,8 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   try {
     const body = await req.json();
     const saved = saveResumeDocument(sanitizeDocument(body, existing));
+    // New or edited addresses are remembered and reused by the career profile and other documents.
+    rememberLinks(existing, saved);
     return NextResponse.json({ document: saved });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid document" }, { status: 400 });

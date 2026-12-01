@@ -1,5 +1,6 @@
 import { AtsCheck, AtsReport, ResumeDocument, ResumeEntry } from "@/types/resume";
 import { containsKeyword, extractKeywords, normalizeKeyword } from "./keywords";
+import { headerContent } from "./layout";
 import { resumeToPlainText, stripInline } from "./text";
 
 const WEAK_OPENERS = ["responsible for", "worked on", "helped", "assisted with", "duties included", "involved in", "tasked with"];
@@ -7,15 +8,18 @@ const PRONOUN_RE = /\b(i|me|my|mine|we|our)\b/i;
 const NUMBER_RE = /(\d|%|\$|৳|tk\.?\s?\d|\bk\b|\bm\b)/i;
 const STANDARD_TITLES = [
   "summary", "professional summary", "profile", "objective", "experience", "work experience", "professional experience",
-  "employment", "projects", "education", "skills", "technical skills", "core competencies", "certifications", "licenses",
+  "employment", "projects", "professional projects", "personal projects", "company projects", "work projects", "education",
+  "skills", "technical skills", "core competencies", "certifications", "licenses",
   "awards", "achievements", "publications", "research", "teaching", "volunteer", "leadership", "activities", "languages",
-  "interests", "references", "additional information",
+  "interests", "references", "additional information", "training", "conferences & seminars", "professional memberships",
+  "personal details", "declaration", "awards & achievements", "research experience", "teaching experience",
+  "volunteer experience", "leadership & activities",
 ];
 
 function allBullets(doc: ResumeDocument): string[] {
   return doc.sections
-    .filter((s) => s.visible && ["experience", "projects", "research", "teaching", "volunteer", "leadership"].includes(s.kind))
-    .flatMap((s) => (s.entries || []).flatMap((e) => e.bullets))
+    .filter((s) => s.visible && ["experience", "workprojects", "projects", "research", "teaching", "volunteer", "leadership"].includes(s.kind))
+    .flatMap((s) => (s.entries || []).filter((e) => !e.hidden).flatMap((e) => e.bullets))
     .map((b) => stripInline(b).trim())
     .filter(Boolean);
 }
@@ -46,8 +50,9 @@ export function analyzeAts(doc: ResumeDocument, targetKeywords?: string[]): AtsR
   const keywordScore = keywords.length ? Math.round((matchedKeywords.length / keywords.length) * 100) : 0;
 
   const checks: AtsCheck[] = [];
-  const b = doc.basics;
-  const visible = doc.sections.filter((s) => s.visible);
+  const shown = headerContent(doc.basics, doc.design);
+  const b = { ...doc.basics, ...shown };
+  const visible = doc.sections.filter((s) => s.visible).map((s) => ({ ...s, entries: s.entries?.filter((e) => !e.hidden) }));
   const has = (kind: string) => visible.some((s) => s.kind === kind && ((s.entries?.length || 0) > 0 || s.text || s.skillGroups?.length || s.items?.length));
 
   checks.push({
@@ -81,12 +86,13 @@ export function analyzeAts(doc: ResumeDocument, targetKeywords?: string[]): AtsR
             : `${summaryWords} words, a good length.`,
   });
 
+  const hasWork = has("experience") || has("workprojects") || has("projects");
   checks.push({
     id: "sections",
     label: "Core sections",
-    status: has("experience") || has("projects") ? (has("education") && has("skills") ? "pass" : "warn") : "fail",
+    status: hasWork ? (has("education") && has("skills") ? "pass" : "warn") : "fail",
     detail:
-      has("experience") || has("projects")
+      hasWork
         ? has("education") && has("skills")
           ? "Experience, education and skills are all present."
           : `Add ${[!has("education") && "education", !has("skills") && "skills"].filter(Boolean).join(" and ")}.`
@@ -166,6 +172,25 @@ export function analyzeAts(doc: ResumeDocument, targetKeywords?: string[]): AtsR
           : wordCount < 250
             ? `${wordCount} words; add more detail about your impact.`
             : `${wordCount} words.`,
+    });
+  }
+
+  if (doc.format === "resume" && doc.design.showPhoto && b.photo) {
+    checks.push({
+      id: "photo",
+      label: "Photo on a resume",
+      status: "warn",
+      detail: "Many employers, especially abroad, prefer resumes without a photo. Turn it off in Design unless the job asks for one.",
+    });
+  }
+
+  const guessed = [...b.links, ...visible.flatMap((s) => (s.entries || []).flatMap((e) => e.links || []))].filter((l) => l.unverified);
+  if (guessed.length) {
+    checks.push({
+      id: "unverified-links",
+      label: "Unchecked links",
+      status: "fail",
+      detail: `Open and confirm: ${guessed.map((l) => l.url).join(", ")}`,
     });
   }
 

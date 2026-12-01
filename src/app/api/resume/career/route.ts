@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCareerProfile, saveCareerProfile } from "@/server/resume/store";
+import { getCareerProfile, saveCareerProfile, spreadLinks } from "@/server/resume/store";
+import { careerAsHolder, diffLinks, removedLinks } from "@/lib/resume/links";
 import { profileResumeSources } from "@/server/resume/service";
 import { emptyCareer, normalizeCareer } from "@/lib/resume/assemble";
 import { isGeminiAvailable } from "@/services/ai/gemini";
@@ -22,12 +23,18 @@ export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
     const previous = getCareerProfile() || emptyCareer();
-    const next = normalizeCareer(body, previous);
+    const next = normalizeCareer(body, structuredClone(previous));
     next.sources = previous.sources;
     if (!Array.isArray(body.facts)) next.facts = previous.facts;
     if (previous.builtWith === null) next.builtWith = "manual";
     const saved = saveCareerProfile(next);
-    return NextResponse.json({ career: { ...saved, sources: saved.sources.map((s) => ({ ...s, text: undefined })) } });
+    const before = careerAsHolder(previous);
+    const after = careerAsHolder(saved);
+    const documentsUpdated = spreadLinks(diffLinks(before, after), { removed: removedLinks(before, after) });
+    return NextResponse.json({
+      career: { ...saved, sources: saved.sources.map((s) => ({ ...s, text: undefined })) },
+      documentsUpdated,
+    });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not save" }, { status: 400 });
   }

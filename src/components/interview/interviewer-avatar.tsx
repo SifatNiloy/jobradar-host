@@ -96,7 +96,7 @@ export function InterviewerAvatar({
         <div className="flex items-center gap-3">
           <div className="w-32 h-2 rounded-full bg-slate-800 overflow-hidden hidden sm:block">
             <div
-              className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-300 rounded-full"
+              className="h-full bg-blue-500 transition-all duration-300 rounded-full"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -105,14 +105,14 @@ export function InterviewerAvatar({
       </div>
 
       {/* Interviewer Card */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900/90 to-indigo-950/20 border border-slate-700/80 shadow-2xl relative overflow-hidden">
+      <div className="p-5 sm:p-6 rounded-3xl bg-slate-900 border border-slate-700/80 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex items-start gap-4">
           {/* Avatar with speaking sound wave pulse */}
           <div className="relative shrink-0">
             <div
-              className={`h-14 w-14 rounded-2xl flex items-center justify-center text-2xl bg-gradient-to-tr from-slate-800 to-slate-700 border transition-all duration-300 ${
+              className={`h-14 w-14 rounded-2xl flex items-center justify-center text-2xl bg-slate-800 border transition-all duration-300 ${
                 isSpeaking
                   ? "border-blue-400 shadow-lg shadow-blue-500/30 scale-105"
                   : "border-slate-700 shadow-md"
@@ -125,9 +125,7 @@ export function InterviewerAvatar({
             {isSpeaking && (
               <span className="absolute -bottom-1 -right-1 flex h-4 w-4">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-4 w-4 bg-blue-500 text-[9px] text-white items-center justify-center font-bold">
-                  ♫
-                </span>
+                <span className="relative inline-flex rounded-full h-4 w-4 bg-blue-500" />
               </span>
             )}
           </div>

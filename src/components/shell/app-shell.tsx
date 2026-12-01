@@ -53,6 +53,7 @@ function Brand({ collapsed }: { collapsed?: boolean }) {
 
 function NavList({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const current = findNavItem(pathname)?.href;
   return (
     <nav className="flex flex-col gap-5" aria-label="Main">
       {NAV_GROUPS.map((group) => (
@@ -64,7 +65,7 @@ function NavList({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: 
           )}
           <ul className="flex flex-col gap-0.5">
             {group.items.map((item) => {
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const active = current === item.href;
               const Icon = item.icon;
               return (
                 <li key={item.href}>

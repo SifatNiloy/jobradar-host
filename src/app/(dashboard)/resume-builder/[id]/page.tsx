@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { toast } from "sonner";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowDown,
@@ -21,12 +22,14 @@ import {
   FileCode2,
   FileText,
   Loader2,
+  Mail,
   Minimize2,
+  PenLine,
   Plus,
   Printer,
   Redo2,
-  RotateCcw,
-  Sparkles,
+  RefreshCw,
+  SeparatorHorizontal,
   Trash2,
   Undo2,
   XCircle,
@@ -36,26 +39,31 @@ import {
   ResumeDesign,
   ResumeDocument,
   ResumeEntry,
+  ResumeLink,
   ResumeSection,
   SectionKind,
+  CareerProfile,
 } from "@/types/resume";
 import { Button } from "@/components/ui/button";
-import { Badge, Card, Field, Input, ProgressRing, Segmented, Select, Textarea } from "@/components/ui/primitives";
+import { Badge, Card, Field, Input, ProgressRing, Segmented, Select, Switch, Textarea } from "@/components/ui/primitives";
 import { MenuItem, Popover } from "@/components/ui/overlay";
 import { ResumePreview, PageMeasure } from "@/components/resume/resume-preview";
-import { TemplateThumb } from "@/components/resume/template-thumb";
 import {
   AutoTextarea,
   BasicsEditor,
-  DateFormatSelect,
   EntryListEditor,
   SkillGroupsEditor,
-  StringListEditor,
+  SpaceControl,
   TagInput,
   move,
 } from "@/components/resume/editors";
+import { DetailsEditor, ReferencesEditor } from "@/components/resume/cv-editors";
+import { DesignPanel } from "@/components/resume/design-panel";
+import { FormatSwitchDialog } from "@/components/resume/format-switch";
 import { analyzeAts } from "@/lib/resume/ats";
-import { ACCENT_COLORS, ENTRY_KINDS, FONTS, LIST_KINDS, SECTION_TITLES, TEMPLATES, TEXT_KINDS, designForTemplate } from "@/lib/resume/templates";
+import { DEFAULT_DECLARATION, ENTRY_KINDS, LIST_KINDS, SECTION_TITLES, TEXT_KINDS } from "@/lib/resume/templates";
+import { entryKey } from "@/lib/resume/links";
+import { ProjectKind, isProjectKind, switchProjectKind } from "@/lib/resume/projects";
 import { newId, resumeToPlainText } from "@/lib/resume/text";
 import { cn } from "@/lib/utils";
 import { downloadUrl } from "@/lib/download";
@@ -63,13 +71,27 @@ import { downloadUrl } from "@/lib/download";
 type Tab = "content" | "design" | "ats" | "ai";
 type SaveState = "saved" | "dirty" | "saving" | "error";
 
-const ADDABLE: SectionKind[] = [
-  "summary", "experience", "projects", "education", "skills", "certifications", "awards", "publications", "research",
-  "teaching", "volunteer", "leadership", "languages", "interests", "references", "custom",
-];
+const ADDABLE = Object.keys(SECTION_TITLES) as SectionKind[];
 
-function newSection(kind: SectionKind): ResumeSection {
+const CAREER_ENTRIES: Partial<Record<SectionKind, keyof CareerProfile>> = {
+  experience: "experience", workprojects: "workprojects", projects: "projects", education: "education", certifications: "certifications", awards: "awards",
+  publications: "publications", volunteer: "volunteer", training: "training", memberships: "memberships",
+};
+
+/** A new section, pre-filled with whatever the career profile already knows. */
+function newSection(kind: SectionKind, career?: CareerProfile | null): ResumeSection {
   const base = { id: newId("sec"), kind, title: SECTION_TITLES[kind], visible: true };
+  const source = CAREER_ENTRIES[kind];
+  if (career) {
+    if (source) return { ...base, entries: structuredClone(career[source] as ResumeEntry[]) };
+    if (kind === "personal") return { ...base, items: [...career.personalDetails] };
+    if (kind === "references") return { ...base, items: [...career.references] };
+    if (kind === "languages") return { ...base, items: [...career.languages] };
+    if (kind === "interests") return { ...base, items: [...career.interests] };
+    if (kind === "skills") return { ...base, skillGroups: structuredClone(career.skills) };
+    if (kind === "summary") return { ...base, text: career.summary };
+  }
+  if (kind === "declaration") return { ...base, text: DEFAULT_DECLARATION };
   if (TEXT_KINDS.includes(kind)) return { ...base, text: "" };
   if (kind === "skills") return { ...base, skillGroups: [] };
   if (LIST_KINDS.includes(kind)) return { ...base, items: [] };
@@ -79,10 +101,15 @@ function newSection(kind: SectionKind): ResumeSection {
 /** One step of "fit to one page": shrink spacing first, then margins, line height and finally font size. */
 function shrinkStep(d: ResumeDesign): ResumeDesign | null {
   if (d.sectionSpacing > 6) return { ...d, sectionSpacing: Math.max(6, d.sectionSpacing - 1) };
+  if (d.entrySpacing > 3) return { ...d, entrySpacing: Math.max(3, d.entrySpacing - 0.5) };
+  if (d.bulletSpacing > 0.5) return { ...d, bulletSpacing: Math.max(0.5, d.bulletSpacing - 0.5) };
+  if (d.headingSpacing > 2.5) return { ...d, headingSpacing: Math.max(2.5, d.headingSpacing - 0.5) };
+  if (d.marginY > 10) return { ...d, marginY: Math.max(10, d.marginY - 1) };
   if (d.margin > 11) return { ...d, margin: Math.max(11, d.margin - 1) };
   if (d.lineHeight > 1.18) return { ...d, lineHeight: Math.max(1.18, Math.round((d.lineHeight - 0.03) * 100) / 100) };
   if (d.fontSize > 9) return { ...d, fontSize: Math.max(9, d.fontSize - 0.25) };
   if (d.margin > 8) return { ...d, margin: d.margin - 1 };
+  if (d.marginY > 8) return { ...d, marginY: d.marginY - 1 };
   return null;
 }
 
@@ -99,6 +126,9 @@ function useResumeDocument(id: string) {
   const lastPush = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   const latest = useRef<ResumeDocument | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saving = useRef(0);
+  /** The last version that failed to save must not be replaced by the copy on disk. */
+  const unsaved = useRef(false);
   const [history, setHistory] = useState({ undo: 0, redo: 0 });
   const syncHistory = () => setHistory({ undo: past.current.length, redo: future.current.length });
 
@@ -117,18 +147,26 @@ function useResumeDocument(id: string) {
     async (keepalive = false) => {
       const current = latest.current;
       if (!current) return;
+      saveTimer.current = null;
+      saving.current++;
       setSaveState("saving");
       try {
+        const payload = JSON.stringify(current);
         const res = await fetch(`/api/resume/documents/${encodeURIComponent(id)}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(current),
-          keepalive,
+          body: payload,
+          // Browsers reject keepalive bodies over 64 KB (a document with a photo can be larger).
+          keepalive: keepalive && payload.length < 60_000,
         });
         if (!res.ok) throw new Error();
+        unsaved.current = false;
         setSaveState(latest.current === current ? "saved" : "dirty");
       } catch {
+        unsaved.current = true;
         setSaveState("error");
+      } finally {
+        saving.current--;
       }
     },
     [id]
@@ -182,6 +220,37 @@ function useResumeDocument(id: string) {
     scheduleSave();
   }, [scheduleSave]);
 
+  // Links saved elsewhere ("My links", another resume) change this document on disk. Reload when the
+  // tab is returned to, so an old copy is never saved over the newer one.
+  useEffect(() => {
+    const refresh = async () => {
+      const before = latest.current;
+      const busy = () => Boolean(saveTimer.current) || saving.current > 0 || unsaved.current;
+      if (document.visibilityState !== "visible" || !before || busy()) return;
+      try {
+        const res = await fetch(`/api/resume/documents/${encodeURIComponent(id)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const fresh: ResumeDocument = (await res.json()).document;
+        const content = (d: ResumeDocument) => JSON.stringify([d.basics, d.sections]);
+        // Skip if the user typed while this was loading.
+        if (latest.current !== before || busy() || content(fresh) === content(before)) return;
+        latest.current = fresh;
+        past.current = [];
+        future.current = [];
+        setDoc(fresh);
+        syncHistory();
+      } catch {
+        // Offline: keep what is on screen.
+      }
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [id]);
+
   // Flush pending changes when leaving the page.
   useEffect(() => {
     const flush = () => {
@@ -204,7 +273,22 @@ function useResumeDocument(id: string) {
       saveTimer.current = null;
     }
     await save();
+    return !unsaved.current;
   }, [save]);
+
+  /** Loads the saved copy after the server changed it. Undo history is dropped so it cannot revert that. */
+  const reload = useCallback(async () => {
+    const res = await fetch(`/api/resume/documents/${encodeURIComponent(id)}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const fresh: ResumeDocument = (await res.json()).document;
+    latest.current = fresh;
+    past.current = [];
+    future.current = [];
+    lastPush.current = { key: "", at: 0 };
+    setDoc(fresh);
+    setSaveState("saved");
+    syncHistory();
+  }, [id]);
 
   return {
     doc,
@@ -216,6 +300,7 @@ function useResumeDocument(id: string) {
     canUndo: history.undo > 0,
     canRedo: history.redo > 0,
     flushNow,
+    reload,
   };
 }
 
@@ -233,7 +318,14 @@ function SectionCard({
   assist,
   suggestBullets,
   suggestSummary,
+  companies,
+  saved,
+  onSwitchKind,
 }: {
+  companies: string[];
+  /** Career profile entries of this section's kind that the resume does not have yet. */
+  saved?: ResumeEntry[];
+  onSwitchKind: (kind: ProjectKind, entryId: string) => void;
   section: ResumeSection;
   index: number;
   count: number;
@@ -268,6 +360,31 @@ function SectionCard({
           aria-label="Section title"
         />
         {count_ !== undefined && <span className="text-xs tabular-nums text-fg-subtle">{count_}</span>}
+        <Popover
+          align="end"
+          className="w-64 space-y-3 p-3"
+          trigger={({ toggle }) => (
+            <button
+              type="button"
+              onClick={toggle}
+              className={cn(
+                "rounded p-1.5 hover:bg-surface-2 hover:text-fg",
+                section.spaceBefore || section.pageBreakBefore ? "text-accent" : "text-fg-subtle"
+              )}
+              title="Spacing and page break"
+              aria-label="Section spacing"
+            >
+              <SeparatorHorizontal className="h-3.5 w-3.5" />
+            </button>
+          )}
+        >
+          <SpaceControl value={section.spaceBefore} onChange={(spaceBefore) => onChange({ ...section, spaceBefore }, `space-${section.id}`)} />
+          <Switch
+            checked={Boolean(section.pageBreakBefore)}
+            onChange={(v) => onChange({ ...section, pageBreakBefore: v || undefined })}
+            label={<span className="text-xs">Start on a new page</span>}
+          />
+        </Popover>
         <button
           type="button"
           onClick={() => onChange({ ...section, visible: !section.visible })}
@@ -319,7 +436,7 @@ function SectionCard({
                     }
                   }}
                 >
-                  {!loadingSummary && <Sparkles className="h-3.5 w-3.5" />} Write summary options
+                  {!loadingSummary && <PenLine className="h-3.5 w-3.5" />} Write summary options
                 </Button>
               )}
               {summaryOptions && (
@@ -349,20 +466,30 @@ function SectionCard({
               onChange={(entries) => onChange({ ...section, entries }, `entries-${section.id}`)}
               assist={assist}
               onSuggestBullets={suggestBullets}
+              layoutControls
+              saved={saved}
+              companies={section.kind === "workprojects" ? companies : undefined}
+              switchKind={
+                isProjectKind(section.kind)
+                  ? {
+                      label: section.kind === "projects" ? "Make it a company project" : "Make it a personal project",
+                      onSwitch: (entryId) => onSwitchKind(section.kind as ProjectKind, entryId),
+                    }
+                  : undefined
+              }
             />
           )}
           {section.kind === "skills" && (
             <SkillGroupsEditor groups={section.skillGroups || []} onChange={(skillGroups) => onChange({ ...section, skillGroups }, `skills-${section.id}`)} />
           )}
-          {(section.kind === "languages" || section.kind === "interests") && (
+          {["languages", "interests", "competencies"].includes(section.kind) && (
             <TagInput values={section.items || []} onChange={(items) => onChange({ ...section, items })} />
           )}
+          {section.kind === "personal" && (
+            <DetailsEditor items={section.items || []} onChange={(items) => onChange({ ...section, items }, `items-${section.id}`)} />
+          )}
           {section.kind === "references" && (
-            <StringListEditor
-              items={section.items || []}
-              onChange={(items) => onChange({ ...section, items }, `items-${section.id}`)}
-              placeholder="Name, Title, Company — email / phone (or “Available on request”)"
-            />
+            <ReferencesEditor items={section.items || []} onChange={(items) => onChange({ ...section, items }, `items-${section.id}`)} />
           )}
         </div>
       )}
@@ -377,7 +504,8 @@ function SectionCard({
 function EditorView({ id }: { id: string }) {
   const router = useRouter();
   const params = useSearchParams();
-  const { doc, error, saveState, update, undo, redo, canUndo, canRedo, flushNow } = useResumeDocument(id);
+  const queryClient = useQueryClient();
+  const { doc, error, saveState, update, undo, redo, canUndo, canRedo, flushNow, reload } = useResumeDocument(id);
   const [tab, setTab] = useState<Tab>("content");
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [zoom, setZoom] = useState<"fit" | number>("fit");
@@ -388,6 +516,12 @@ function EditorView({ id }: { id: string }) {
   const [coverLetter, setCoverLetter] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const shownWelcome = useRef(false);
+  const [formatDialog, setFormatDialog] = useState<ResumeDocument["format"] | null>(null);
+  const { data: careerData } = useQuery<{ career: CareerProfile | null }>({
+    queryKey: ["resume-career"],
+    queryFn: async () => (await fetch("/api/resume/career")).json(),
+  });
+  const career = careerData?.career || null;
 
   const deferredDoc = useDeferredValue(doc);
   const ats = useMemo(() => (deferredDoc ? analyzeAts(deferredDoc, deferredDoc.analysis?.keywords) : null), [deferredDoc]);
@@ -493,6 +627,35 @@ function EditorView({ id }: { id: string }) {
   const setSection = (i: number, s: ResumeSection, key?: string) =>
     update((d) => ({ ...d, sections: d.sections.map((x, j) => (j === i ? s : x)) }), key);
 
+  // Employers named on this resume or in the career profile.
+  const companies = [...new Set(
+    [...doc.sections.filter((s) => s.kind === "experience").flatMap((s) => s.entries || []), ...(career?.experience || [])]
+      .map((e) => e.organization)
+      .filter((o): o is string => Boolean(o))
+  )];
+
+  const savedEntries = (section: ResumeSection): ResumeEntry[] | undefined => {
+    const source = CAREER_ENTRIES[section.kind];
+    if (!source || !career) return undefined;
+    // A project already listed under either project section is not offered again.
+    const have = new Set(doc.sections.flatMap((s) => (s.entries || []).map((e) => entryKey(s.kind, e))));
+    return ((career[source] as ResumeEntry[]) || []).filter((e) => !have.has(entryKey(section.kind, e)));
+  };
+
+  const moveLink = async (link: ResumeLink, kind: ProjectKind, organization?: string) => {
+    if (!(await flushNow())) return void toast.error("Save failed, so the link was not moved. Try again.");
+    const res = await fetch("/api/resume/links/move", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: link.url, kind, organization }),
+    });
+    const body = await res.json();
+    if (!res.ok) return void toast.error(body.error || "Could not move the link");
+    await reload();
+    void queryClient.invalidateQueries({ queryKey: ["resume-career"] });
+    toast.success(`Moved “${link.label}” to ${kind === "workprojects" ? "company" : "personal"} projects on all your resumes`);
+  };
+
   const exportPdf = async () => {
     await flushNow();
     window.open(`/resume-print/${doc.id}?auto=1`, "_blank", "noopener");
@@ -542,7 +705,7 @@ function EditorView({ id }: { id: string }) {
         />
         <Segmented
           value={doc.format}
-          onChange={(format) => update((d) => ({ ...d, format }))}
+          onChange={(format) => format !== doc.format && setFormatDialog(format)}
           options={[
             { id: "resume", label: "Resume", title: "One-page resume" },
             { id: "cv", label: "CV", title: "Multi-page CV" },
@@ -621,6 +784,14 @@ function EditorView({ id }: { id: string }) {
           </Popover>
         </div>
       </div>
+
+      <FormatSwitchDialog
+        target={formatDialog}
+        doc={doc}
+        career={career}
+        onClose={() => setFormatDialog(null)}
+        onApply={(next) => update(() => next, "format")}
+      />
 
       <div className="flex min-h-0 flex-1">
         {/* Editor panel */}
@@ -703,10 +874,36 @@ function EditorView({ id }: { id: string }) {
                 <details className="group rounded-xl border border-line bg-surface" open={!doc.basics.name}>
                   <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-semibold text-fg">
                     <ChevronRight className="h-4 w-4 text-fg-subtle transition-transform group-open:rotate-90" />
-                    Header · contact & links
+                    Header · contact, photo & links
                   </summary>
                   <div className="border-t border-line p-3">
-                    <BasicsEditor value={doc.basics} onChange={(basics) => update((d) => ({ ...d, basics }), "basics")} />
+                    <BasicsEditor
+                      hideableLinks
+                      companies={companies}
+                      onMoveToProject={(link, kind, organization) => void moveLink(link, kind, organization)}
+                      value={doc.basics}
+                      onChange={(basics) => {
+                        const newPhoto = basics.photo && basics.photo !== doc.basics.photo;
+                        update((d) => ({ ...d, basics, design: newPhoto ? { ...d.design, showPhoto: true } : d.design }), "basics");
+                        // A new photo is remembered for other documents too.
+                        if (newPhoto && career) {
+                          void fetch("/api/resume/career", {
+                            method: "PUT",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ basics: { ...career.basics, photo: basics.photo } }),
+                          }).then(() => queryClient.invalidateQueries({ queryKey: ["resume-career"] }));
+                        }
+                      }}
+                    />
+                    {!doc.basics.photo && career?.basics.photo && (
+                      <button
+                        type="button"
+                        className="mt-2 text-xs text-accent hover:underline"
+                        onClick={() => update((d) => ({ ...d, basics: { ...d.basics, photo: career.basics.photo }, design: { ...d.design, showPhoto: true } }))}
+                      >
+                        Use the photo saved in my career profile
+                      </button>
+                    )}
                   </div>
                 </details>
 
@@ -722,6 +919,9 @@ function EditorView({ id }: { id: string }) {
                     assist={assist}
                     suggestBullets={suggestBullets}
                     suggestSummary={suggestSummary}
+                    companies={companies}
+                    saved={savedEntries(s)}
+                    onSwitchKind={(kind, entryId) => update((d) => ({ ...d, sections: switchProjectKind(d.sections, kind, entryId) }), "switch-kind")}
                   />
                 ))}
 
@@ -739,7 +939,7 @@ function EditorView({ id }: { id: string }) {
                         key={k}
                         onClick={() => {
                           close();
-                          update((d) => ({ ...d, sections: [...d.sections, newSection(k)] }));
+                          update((d) => ({ ...d, sections: [...d.sections, newSection(k, career)] }));
                         }}
                       >
                         {SECTION_TITLES[k]}
@@ -755,139 +955,16 @@ function EditorView({ id }: { id: string }) {
             )}
 
             {tab === "design" && (
-              <div className="space-y-5">
-                <section className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Template</h3>
-                  <div className="grid grid-cols-3 gap-2">
-                    {TEMPLATES.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() =>
-                          update((d) => ({
-                            ...d,
-                            design: { ...designForTemplate(t.id), paper: d.design.paper, linkStyle: d.design.linkStyle, dateFormat: d.design.dateFormat },
-                          }))
-                        }
-                        className={cn(
-                          "flex flex-col items-center gap-1.5 rounded-lg border p-2 transition-colors",
-                          doc.design.template === t.id ? "border-accent bg-accent/8" : "border-line hover:border-line-strong"
-                        )}
-                        title={t.description}
-                      >
-                        <TemplateThumb templateId={t.id} format={doc.format} doc={doc} scale={0.17} />
-                        <span className="text-xs font-medium text-fg">{t.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Font">
-                    <Select value={doc.design.fontFamily} onChange={(e) => setDesign({ fontFamily: e.target.value as ResumeDesign["fontFamily"] })}>
-                      {Object.entries(FONTS).map(([id, f]) => (
-                        <option key={id} value={id}>
-                          {f.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label="Date format">
-                    <DateFormatSelect value={doc.design.dateFormat} onChange={(v) => setDesign({ dateFormat: v as ResumeDesign["dateFormat"] })} />
-                  </Field>
-                </div>
-
-                {(
-                  [
-                    ["fontSize", "Font size", 8.5, 12.5, 0.25, "pt"],
-                    ["lineHeight", "Line spacing", 1.05, 1.7, 0.01, "×"],
-                    ["margin", "Page margins", 8, 25, 1, "mm"],
-                    ["sectionSpacing", "Section spacing", 3, 20, 1, "pt"],
-                  ] as const
-                ).map(([key, label, min, max, step, unit]) => (
-                  <div key={key} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-fg-muted">{label}</span>
-                      <span className="tabular-nums text-fg">
-                        {doc.design[key]}
-                        {unit}
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={min}
-                      max={max}
-                      step={step}
-                      value={doc.design[key]}
-                      onChange={(e) => setDesign({ [key]: Number(e.target.value) }, `design-${key}`)}
-                      className="w-full accent-[var(--jr-accent)]"
-                      aria-label={label}
-                    />
-                  </div>
-                ))}
-
-                <section className="space-y-2">
-                  <h3 className="text-xs font-medium text-fg-muted">Accent color</h3>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {ACCENT_COLORS.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setDesign({ accentColor: c })}
-                        className={cn("h-7 w-7 rounded-full ring-offset-2 ring-offset-canvas", doc.design.accentColor === c && "ring-2 ring-accent")}
-                        style={{ background: c }}
-                        aria-label={`Accent ${c}`}
-                      />
-                    ))}
-                    <input
-                      type="color"
-                      value={doc.design.accentColor}
-                      onChange={(e) => setDesign({ accentColor: e.target.value }, "design-color")}
-                      className="h-7 w-9 cursor-pointer rounded border border-line bg-transparent"
-                      aria-label="Custom accent color"
-                    />
-                  </div>
-                </section>
-
-                <div className="grid gap-3">
-                  <Field label="Header alignment">
-                    <Segmented value={doc.design.headerAlign} onChange={(v) => setDesign({ headerAlign: v })} options={[{ id: "left", label: "Left" }, { id: "center", label: "Center" }]} size="sm" />
-                  </Field>
-                  <Field label="Paper size" hint="A4 for Bangladesh, Europe and Asia; Letter for the US and Canada.">
-                    <Segmented value={doc.design.paper} onChange={(v) => setDesign({ paper: v })} options={[{ id: "a4", label: "A4" }, { id: "letter", label: "US Letter" }]} size="sm" />
-                  </Field>
-                  <Field
-                    label="Header links"
-                    hint={
-                      doc.design.linkStyle === "label"
-                        ? "Clickable words like “LinkedIn”. Some ATS read only visible text, so the short-URL style is safer for very old systems."
-                        : "Shows short URLs like linkedin.com/in/you, readable even when printed."
-                    }
-                  >
-                    <Segmented
-                      value={doc.design.linkStyle}
-                      onChange={(v) => setDesign({ linkStyle: v })}
-                      options={[{ id: "label", label: "Clickable labels" }, { id: "url", label: "Short URLs" }]}
-                      size="sm"
-                    />
-                  </Field>
-                </div>
-
-                <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-                  <Button size="sm" onClick={() => { fitSteps.current = 0; setFitting(true); }} disabled={pages <= 1} loading={fitting}>
-                    {!fitting && <Minimize2 className="h-4 w-4" />} Fit to one page
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      update((d) => ({ ...d, design: { ...designForTemplate(d.design.template), paper: d.design.paper, linkStyle: d.design.linkStyle, dateFormat: d.design.dateFormat } }))
-                    }
-                  >
-                    <RotateCcw className="h-4 w-4" /> Reset to template defaults
-                  </Button>
-                </div>
-              </div>
+              <DesignPanel
+                doc={doc}
+                pages={pages}
+                fitting={fitting}
+                onFit={() => {
+                  fitSteps.current = 0;
+                  setFitting(true);
+                }}
+                onDesign={setDesign}
+              />
             )}
 
             {tab === "ats" && ats && (
@@ -1022,7 +1099,7 @@ function EditorView({ id }: { id: string }) {
                       }
                     }}
                   >
-                    {busy !== "cover" && <Sparkles className="h-4 w-4" />} {coverLetter ? "Write another version" : "Write cover letter"}
+                    {busy !== "cover" && <Mail className="h-4 w-4" />} {coverLetter ? "Write another version" : "Write cover letter"}
                   </Button>
                   {coverLetter !== null && (
                     <>
@@ -1086,7 +1163,7 @@ function EditorView({ id }: { id: string }) {
                       }
                     }}
                   >
-                    {busy !== "regen" && <Sparkles className="h-4 w-4" />} Generate new version
+                    {busy !== "regen" && <RefreshCw className="h-4 w-4" />} Generate new version
                   </Button>
                   <Link href="/resume-builder/new" className="block text-xs text-accent hover:underline">
                     Tailor for a different job →

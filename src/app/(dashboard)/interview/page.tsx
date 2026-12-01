@@ -50,7 +50,7 @@ export default function InterviewPage() {
 function InterviewLoadingFallback() {
   return (
     <div className="min-h-[70vh] flex flex-col items-center justify-center p-8 space-y-4">
-      <Loader2 className="h-10 w-10 text-blue-500 animate-spin" />
+      <Loader2 className="h-6 w-6 text-blue-500 animate-spin" />
       <p className="text-slate-400 text-sm font-medium">Loading Mock Interview Studio...</p>
     </div>
   );
@@ -376,8 +376,8 @@ function InterviewPageContent() {
     return (
       <div className="min-h-[75vh] flex flex-col items-center justify-center p-6 max-w-2xl mx-auto text-center space-y-6">
         <div className="relative">
-          <div className="h-24 w-24 rounded-3xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-emerald-500 flex items-center justify-center shadow-2xl shadow-blue-500/30 animate-pulse text-white">
-            <Award className="h-12 w-12" />
+          <div className="h-14 w-14 rounded-2xl bg-blue-600 flex items-center justify-center animate-pulse text-white">
+            <Award className="h-6 w-6" />
           </div>
           <div className="absolute -bottom-2 -right-2 h-8 w-8 rounded-full bg-slate-900 border-2 border-slate-700 flex items-center justify-center">
             <Loader2 className="h-4 w-4 text-emerald-400 animate-spin" />
@@ -573,7 +573,7 @@ function InterviewPageContent() {
 
         {pastInterviews.length === 0 ? (
           <div className="p-12 text-center rounded-3xl bg-slate-900/60 border border-slate-800 space-y-3">
-            <Trophy className="h-10 w-10 text-slate-600 mx-auto" />
+            <Trophy className="h-6 w-6 text-slate-600 mx-auto" />
             <p className="text-slate-300 font-semibold">No interviews completed yet</p>
             <p className="text-slate-500 text-xs">Start your first mock interview to build your readiness report!</p>
           </div>
@@ -611,7 +611,7 @@ function InterviewPageContent() {
                 <div className="flex items-center gap-3 self-end sm:self-center">
                   {sess.overallScore !== undefined && (
                     <div className="text-right">
-                      <div className="text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">
+                      <div className="text-lg font-black text-blue-400">
                         {sess.overallScore}/100
                       </div>
                     </div>
@@ -650,7 +650,7 @@ function InterviewPageContent() {
   return (
     <div className="py-6 sm:py-10 px-4 max-w-4xl mx-auto space-y-8">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-blue-950/40 via-slate-900 to-indigo-950/30 border border-slate-700/80 shadow-2xl backdrop-blur-xl relative">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-blue-950/40 border border-slate-700/80 relative">
         <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
           <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl" />
         </div>
@@ -704,7 +704,7 @@ function InterviewPageContent() {
 
         {/* Discovered Job Quick Status Card */}
         {prefilledJobId && company && jobTitle && (
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-teal-950/40 via-emerald-950/30 to-slate-900 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+          <div className="p-4 rounded-2xl bg-teal-950/40 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
               <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                 <Target className="h-3.5 w-3.5" />
@@ -720,7 +720,7 @@ function InterviewPageContent() {
 
             <button
               onClick={handleInitiateSetup}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 hover:from-teal-500 hover:via-emerald-500 hover:to-cyan-500 text-white text-xs font-bold shadow-md shadow-emerald-900/30 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-center"
+              className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-center"
             >
               <span>Start Interview for this Job</span>
               <ChevronRight className="h-3.5 w-3.5" />
@@ -944,7 +944,7 @@ function InterviewPageContent() {
                         : "bg-slate-950/60 border-slate-800 hover:border-slate-700"
                     }`}
                   >
-                    <span className="text-2xl p-2 rounded-xl bg-slate-900 border border-slate-800 shrink-0">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 shrink-0">
                       {persona.avatar}
                     </span>
                     <div className="space-y-0.5 min-w-0">
@@ -990,7 +990,7 @@ function InterviewPageContent() {
           <button
             onClick={handleInitiateSetup}
             disabled={startInterviewMutation.isPending}
-            className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 hover:from-teal-500 hover:via-emerald-500 hover:to-cyan-500 text-white font-extrabold text-sm flex items-center gap-2 shadow-xl shadow-emerald-900/30 transition-all hover:scale-[1.02] cursor-pointer disabled:opacity-50"
+            className="px-8 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-sm flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
           >
             {startInterviewMutation.isPending ? (
               <>

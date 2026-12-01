@@ -137,7 +137,7 @@ export function CertificationsManager({ qualifications, onChange }: Certificatio
       {/* List */}
       {qualifications.length === 0 ? (
         <div className="text-center py-6 border border-dashed border-slate-800 rounded-xl">
-          <BadgeCheck className="h-7 w-7 text-slate-600 mx-auto mb-1.5" />
+          <BadgeCheck className="h-6 w-6 text-slate-600 mx-auto mb-1.5" />
           <p className="text-sm font-semibold text-slate-400">No certifications listed</p>
           <p className="text-xs text-slate-500 mt-0.5">Certifications signal specialized proficiency to AI scoring.</p>
         </div>
@@ -162,7 +162,7 @@ export function CertificationsManager({ qualifications, onChange }: Certificatio
                     rel="noreferrer"
                     className="text-[10px] text-cyan-400 hover:underline flex items-center gap-1 mt-0.5 inline-block"
                   >
-                    Verify Credential <ExternalLink className="h-2.5 w-2.5 inline" />
+                    Verify Credential <ExternalLink className="h-3 w-3 inline" />
                   </a>
                 )}
               </div>

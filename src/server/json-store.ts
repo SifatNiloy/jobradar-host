@@ -14,7 +14,8 @@ import path from "path";
  * Use `updateJson`/`writeJson` to change data.
  */
 
-export const DATA_DIR = path.join(process.cwd(), "data");
+/** `JOBRADAR_DATA_DIR` points the app at another folder, e.g. to try changes on a copy of the data. */
+export const DATA_DIR = process.env.JOBRADAR_DATA_DIR || path.join(process.cwd(), "data");
 
 interface CacheEntry {
   mtimeMs: number;

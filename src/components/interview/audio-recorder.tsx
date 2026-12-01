@@ -305,7 +305,7 @@ export function AudioRecorder({
             <button
               onClick={startRecording}
               disabled={isSubmitting || isAiTranscribing}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-2 transition-all shadow-lg shadow-blue-500/25 hover:scale-[1.02] cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
             >
               <Mic className="h-4 w-4 text-white" />
               <span>
@@ -328,7 +328,7 @@ export function AudioRecorder({
                   <span
                     key={i}
                     style={{ height: `${height}%` }}
-                    className="w-1 bg-gradient-to-t from-blue-500 to-emerald-400 rounded-full transition-all duration-75"
+                    className="w-1 bg-blue-500 rounded-full transition-all duration-75"
                   />
                 );
               })}
@@ -387,16 +387,16 @@ export function AudioRecorder({
         <div className="p-3 bg-slate-900/40 border-t border-slate-800/80 flex items-center justify-between gap-3">
           <span className="text-xs text-slate-400">
             {isRecording
-              ? "🔴 Microphone active — speak naturally"
+              ? "Microphone active — speak naturally"
               : isWrapUpPhase
               ? "Ask a question about the team, or say 'all good'"
-              : "💡 Tip: Ask for clarification anytime before answering"}
+              : "Tip: Ask for clarification anytime before answering"}
           </span>
 
           <button
             onClick={handleManualSubmit}
             disabled={isSubmitting || !transcript.trim()}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition-all shadow-lg shadow-emerald-500/25 hover:scale-[1.02] cursor-pointer disabled:opacity-40 disabled:scale-100"
+            className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer disabled:opacity-40 disabled:scale-100"
           >
             {isSubmitting ? (
               <>

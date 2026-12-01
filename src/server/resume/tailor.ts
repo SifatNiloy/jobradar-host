@@ -9,35 +9,44 @@ import {
   SectionKind,
   TargetAnalysis,
 } from "@/types/resume";
-import { assembleSections, normalizeSection } from "@/lib/resume/assemble";
+import { assembleSections, normalizeSection, plainProjectsTitle, withCvDetails } from "@/lib/resume/assemble";
+import { sortProjects, withProjectKinds } from "@/lib/resume/projects";
 import { containsKeyword, extractKeywords, normalizeKeyword } from "@/lib/resume/keywords";
-import { DEFAULT_ORDER, getTemplate } from "@/lib/resume/templates";
-import { newId } from "@/lib/resume/text";
+import { LinkHolder, attachSavedLinks, careerAsHolder } from "@/lib/resume/links";
+import { DEFAULT_ORDER, SECTION_KINDS, getTemplate } from "@/lib/resume/templates";
+import { newId, resumeToPlainText } from "@/lib/resume/text";
+import { cleanFit, cleanRequirements, fallbackFit } from "@/lib/resume/fit";
+import { ResumeDocument } from "@/types/resume";
 import { aiJson, TRUTHFULNESS_RULES } from "./ai";
 
-function careerText(c: CareerProfile): string {
+/** Everything the career profile says, as plain text, for keyword and skill checks. */
+export function careerText(c: CareerProfile): string {
   return [
     c.basics.headline,
     c.summary,
     c.aboutMe,
     ...c.experience.flatMap((e) => [e.title, e.organization, e.summary, ...e.bullets, ...(e.tags || [])]),
-    ...c.projects.flatMap((e) => [e.title, e.summary, ...e.bullets, ...(e.tags || [])]),
-    ...c.education.map((e) => `${e.title} ${e.organization}`),
+    ...[...c.workprojects, ...c.projects].flatMap((e) => [e.title, e.summary, ...e.bullets, ...(e.tags || [])]),
+    ...c.education.map((e) => `${e.title} ${e.organization} ${e.summary || ""}`),
     ...c.skills.flatMap((g) => g.skills),
     ...c.certifications.map((e) => e.title),
+    ...(c.training || []).map((e) => e.title),
     ...c.facts.map((f) => f.answer),
+    // Languages count too; Bangla and Bengali are the same language.
+    ...c.languages.map((l) => (/bengali|bangla/i.test(l) ? `${l} Bangla Bengali` : l)),
   ]
     .filter(Boolean)
     .join("\n");
 }
 
-/** Compact JSON of the career profile for prompts (drops raw source text). */
+/** Compact JSON of the career profile for prompts. Leaves out source text, the photo, personal details and references. */
 function careerForPrompt(c: CareerProfile): string {
   return JSON.stringify({
-    basics: c.basics,
+    basics: { ...c.basics, photo: undefined },
     summary: c.summary,
     aboutMe: c.aboutMe,
     experience: c.experience,
+    workprojects: c.workprojects,
     projects: c.projects,
     education: c.education,
     skills: c.skills,
@@ -45,6 +54,8 @@ function careerForPrompt(c: CareerProfile): string {
     awards: c.awards,
     publications: c.publications,
     volunteer: c.volunteer,
+    training: c.training,
+    memberships: c.memberships,
     languages: c.languages,
     interests: c.interests,
     factsFromQA: c.facts.map((f) => (f.question ? `${f.question} → ${f.answer}` : f.answer)),
@@ -64,10 +75,8 @@ function targetForPrompt(t: ResumeTarget): string {
     .join("\n");
 }
 
-const SECTION_KINDS = new Set<SectionKind>([
-  "summary", "experience", "projects", "education", "skills", "certifications", "awards", "publications", "research",
-  "teaching", "volunteer", "leadership", "languages", "interests", "references", "custom",
-]);
+/** Sections copied from the career profile word for word; the AI never writes them. */
+const VERBATIM = new Set<SectionKind>(["personal", "references", "declaration"]);
 
 function cleanQuestions(raw: unknown): ClarifyingQuestion[] {
   if (!Array.isArray(raw)) return [];
@@ -109,7 +118,10 @@ function keywordQuestion(keywords: string[], career: CareerProfile): ClarifyingQ
 function fallbackAnalysis(career: CareerProfile, target: ResumeTarget, format: ResumeFormat): TargetAnalysis {
   const keywords = extractKeywords(`${target.jobTitle}\n${target.jobDescription || ""}`);
   const text = normalizeKeyword(careerText(career));
+  const { fit, requirements } = fallbackFit(keywords, careerText(career));
   return {
+    fit,
+    requirements,
     roleFamily: target.jobTitle,
     summary: target.jobDescription
       ? `Keywords were extracted from the job description without AI. Configure a Gemini key for a deeper analysis.`
@@ -124,7 +136,9 @@ function fallbackAnalysis(career: CareerProfile, target: ResumeTarget, format: R
 }
 
 function fallbackQuestions(career: CareerProfile, target: ResumeTarget): ClarifyingQuestion[] {
-  const experiences = [...career.experience, ...career.projects].map((e) => [e.title, e.organization].filter(Boolean).join(" — ")).slice(0, 8);
+  const experiences = [...career.experience, ...career.workprojects, ...career.projects]
+    .map((e) => [e.title, e.organization].filter(Boolean).join(" — "))
+    .slice(0, 8);
   const questions: ClarifyingQuestion[] = [];
   if (experiences.length > 1) {
     questions.push({
@@ -174,8 +188,9 @@ Tasks:
 1. Identify the role family and what this employer really screens for.
 2. List 15-30 ATS keywords exactly as recruiters/ATS would search them (skills, tools, methods, domain terms, soft skills).
 3. List the must-have requirements, the candidate's strongest matching evidence, and the gaps.
-4. Recommend the best section order for this target (use only: summary, experience, projects, education, skills, certifications,
-   awards, publications, research, teaching, volunteer, leadership, languages, interests, references).
+4. Recommend the best section order for this target (use only: summary, experience, workprojects (company projects), projects (personal projects), education, skills, competencies,
+   training, certifications, conferences, awards, publications, research, teaching, memberships, volunteer, leadership,
+   languages, interests, personal, references, declaration).
 5. Write 3-6 clarifying questions whose answers would materially improve THIS resume. Ask only about things that are missing
    or ambiguous in the profile (metrics/outcomes, relevant experience not yet described, which projects to feature, leadership or
    domain exposure, transferable experience for a career switch, preferences such as tone). Each question must offer 2-6 concrete
@@ -183,18 +198,40 @@ Tasks:
    Do NOT ask for information already in the profile. Do NOT ask about salary, age, religion, marital status or other personal data.
    Each option must be ONE unambiguous claim: never combine alternatives with "or" (write "Playwright" and "Selenium" as separate options
    in a multi-select question instead of "Playwright or Selenium").
+6. FIT CHECK. Before any resume is written, judge honestly, like a recruiter screening applications, whether this candidate is a
+   realistic match. Weigh the field and level of education the job requires, the type and years of experience, the domain,
+   licences or certifications, must-have hard skills and language. Do not be encouraging for its own sake.
+   - level: "strong" (meets nearly all must-haves), "good" (meets the core with a few gaps), "partial" (relevant background but
+     missing important must-haves), "weak" (the core background, meaning field of study or main experience, does not fit; for
+     example a software engineer applying for a school teaching post that requires a B.Ed or classroom experience).
+   - score: 0-100, the chance of passing the first screening.
+   - verdict: 1-2 direct sentences to the candidate ("You ...").
+   - reasons: 2-5 short points covering what matches and what does not.
+   - blockers: requirements the profile clearly does not meet (degree subject, years, licence, domain), each named as the
+     requirement itself, e.g. "B.Ed degree (mandatory)" or "3+ years of classroom teaching", not "Lack of ...". Empty if none.
+   - suggestion: background the candidate might have but has not listed that would improve the match (e.g. "tutoring or
+     teaching experience; your Chemistry degree"). Empty if nothing would.
+7. REQUIREMENTS. List 8-25 things the posting asks for, each with a short canonical name of 1-4 words, so the same skill gets
+   the same name in every job: "Python", "Selenium", "REST APIs", "Classroom Management", "Communication", "Leadership",
+   "B.Ed", "IELTS". Split combined items ("Python/Django" becomes two). Leave out years of experience and salary.
+   - type: "hard" (tools, technical or domain skills), "soft" (interpersonal skills and work habits), "qualification"
+     (degree, certification, licence).
+   - importance: "must" if required, "nice" if preferred or a plus.
+   - met: true only when the profile clearly shows it (clear synonyms count).
 
 Return ONLY JSON:
 {
   "analysis": {
     "roleFamily": "", "summary": "1-2 sentences", "keywords": [""], "mustHaves": [""], "strengths": [""], "gaps": [""],
-    "recommendedFormat": "resume|cv", "sectionOrder": ["summary", "experience"]
+    "recommendedFormat": "resume|cv", "sectionOrder": ["summary", "experience"],
+    "fit": { "level": "strong|good|partial|weak", "score": 0, "verdict": "", "reasons": [""], "blockers": [""], "suggestion": "" },
+    "requirements": [{ "skill": "", "type": "hard|soft|qualification", "importance": "must|nice", "met": false }]
   },
   "questions": [{ "question": "", "why": "", "multi": true, "options": [""], "allowText": true, "placeholder": "" }]
 }`;
 
   const result = await aiJson<{ analysis?: Record<string, unknown>; questions?: unknown }>(prompt, {
-    maxTokens: 4096,
+    maxTokens: 8000,
     temperature: 0.3,
   });
 
@@ -206,7 +243,7 @@ Return ONLY JSON:
 
   const a = result.data.analysis;
   const list = (v: unknown, max = 30) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()).slice(0, max) : []);
-  const order = list(a.sectionOrder, 16).filter((k): k is SectionKind => SECTION_KINDS.has(k as SectionKind));
+  const order = list(a.sectionOrder, 24).filter((k): k is SectionKind => SECTION_KINDS.includes(k as SectionKind));
   const analysis: TargetAnalysis = {
     roleFamily: typeof a.roleFamily === "string" ? a.roleFamily : target.jobTitle,
     summary: typeof a.summary === "string" ? a.summary : "",
@@ -217,8 +254,16 @@ Return ONLY JSON:
     recommendedFormat: a.recommendedFormat === "cv" ? "cv" : "resume",
     sectionOrder: order.length ? order : DEFAULT_ORDER[format],
   };
+  const requirements = cleanRequirements(a.requirements);
+  const fit = cleanFit(a.fit);
+  const fallback = fallbackFit(analysis.keywords, careerText(career));
+  analysis.requirements = requirements.length ? requirements : fallback.requirements;
+  analysis.fit = fit || fallback.fit;
+
   const questions = cleanQuestions(result.data.questions);
-  const kwQ = keywordQuestion(analysis.keywords, career);
+  // Ask about missing hard skills the posting needs, plus any ATS keywords the profile lacks.
+  const unmet = analysis.requirements.filter((r) => !r.met && r.type === "hard").map((r) => r.skill);
+  const kwQ = keywordQuestion([...unmet, ...analysis.keywords.filter((k) => !unmet.includes(k))], career);
   return { analysis, questions: kwQ ? [...questions, kwQ] : questions, usedAI: true };
 }
 
@@ -272,10 +317,16 @@ export async function generateTailored(input: {
   answers: QuestionAnswer[];
   format: ResumeFormat;
   templateId: string;
+  /** An existing resume the new one should be built on. */
+  base?: ResumeDocument | null;
 }): Promise<GeneratedContent> {
   const career = withConfirmedSkills(input.career, input.answers);
   const template = getTemplate(input.templateId);
-  const order = (input.analysis?.sectionOrder?.length ? input.analysis.sectionOrder : template.preferredOrder) || DEFAULT_ORDER[input.format];
+  const wanted = (input.analysis?.sectionOrder?.length ? input.analysis.sectionOrder : template.preferredOrder) || DEFAULT_ORDER[input.format];
+  const order = withProjectKinds(input.format === "cv" ? [...wanted, ...DEFAULT_ORDER.cv.filter((k) => !wanted.includes(k))] : wanted);
+  // Links come from saved data only, never from the AI.
+  const linkSources: LinkHolder[] = [careerAsHolder(career), ...(input.base ? [input.base] : [])];
+  const withLinks = (sections: ResumeSection[]) => linkSources.reduce((acc, source) => attachSavedLinks(acc, source), sections);
   const keywords = input.analysis?.keywords || extractKeywords(`${input.target.jobTitle} ${input.target.jobDescription || ""}`);
   const basics = structuredClone(career.basics);
 
@@ -284,7 +335,7 @@ export async function generateTailored(input: {
       ? `FORMAT: ONE-PAGE RESUME (about 450-650 words in total).
 - Summary: 2-3 sentences aimed at the target.
 - Experience: the 2-4 most relevant roles. Most relevant/recent role 3-5 bullets, older roles 2-3 bullets. Each bullet under 28 words.
-- Projects: 1-3 most relevant (fewer when experience is strong).
+- Projects: 1-4 most relevant across company and personal projects (fewer when experience is strong), 1-2 bullets each.
 - Skills: 3-5 groups, most relevant skills first. Include confirmed skills only.
 - Education: degrees only, no coursework unless the candidate is a fresh graduate.
 - Omit sections that do not help this target.`
@@ -309,16 +360,28 @@ ${answersForPrompt(input.answers) || "(none)"}
 
 CANDIDATE CAREER PROFILE (JSON):
 ${careerForPrompt(career)}
-
+${
+  input.base
+    ? `
+CURRENT RESUME the candidate wants to build on. Its facts are true. Keep its structure and strong wording where they suit the
+target, and change what the target calls for:
+${resumeToPlainText(input.base).slice(0, 9000)}
+`
+    : ""
+}
 ${lengthRules}
 
 Writing rules:
 - Lead each bullet with a strong action verb, then what you did, how, and the result. Use the job's terminology where truthful.
 - For a career switch (e.g. engineer → QA or executive roles), frame real experience in terms of the target's needs (transferable skills).
 - Headline: a short professional title line suited to the target and true to the candidate's background (e.g. "Software Engineer | Test Automation & Quality").
-- Keep links (url) on projects/certifications when present. Inline links in text may use [label](https://url).
+- Do not output any URLs; links are added afterwards from the candidate's saved data. Keep organization and project names exactly
+  as written in the profile so they can be matched.
+- Company projects (profile "workprojects") go in a section of kind "workprojects" titled "Professional Projects", with
+  organization set to the company. Personal projects (profile "projects") go in kind "projects" titled "Personal Projects".
+  Never move a project from one kind to the other.
 - Section order: ${order.join(", ")}.
-- Section titles must be standard (Summary, Experience, Projects, Skills, Education, Certifications, Awards & Achievements, Publications, Languages...).
+- Section titles must be standard (Summary, Experience, Professional Projects, Personal Projects, Skills, Education, Certifications, Awards & Achievements, Publications, Languages...).
 
 Return ONLY JSON:
 {
@@ -337,18 +400,18 @@ Return ONLY JSON:
     timeoutMs: 120_000,
   });
 
-  const sections = (result?.data?.sections || [])
+  const written = (result?.data?.sections || [])
     .map(normalizeSection)
-    .filter((s): s is ResumeSection => s !== null && Boolean(s.text || s.entries?.length || s.skillGroups?.length || s.items?.length));
+    .filter((s): s is ResumeSection => s !== null && Boolean(s.text || s.entries?.length || s.skillGroups?.length || s.items?.length))
+    .filter((s) => !VERBATIM.has(s.kind))
+    .map((s) => ({ ...s, entries: s.entries?.map((e) => ({ ...e, links: undefined, orgUrl: undefined })) }));
 
-  if (!result || sections.length < 2) {
-    return {
-      basics,
-      sections: assembleSections(career, { format: input.format, keywords, order, templateId: input.templateId }),
-      usedAI: false,
-      unverified: [],
-    };
+  const assembled = assembleSections(career, { format: input.format, keywords, order, templateId: input.templateId });
+  const finish = (sections: ResumeSection[]) => withLinks(input.format === "cv" ? withCvDetails(sections) : sections);
+  if (!result || written.length < 2) {
+    return { basics, sections: finish(assembled), usedAI: false, unverified: [] };
   }
+  const sections = finish(plainProjectsTitle(sortProjects([...written, ...assembled.filter((s) => VERBATIM.has(s.kind))], career)));
 
   if (typeof result.data.headline === "string" && result.data.headline.trim()) {
     basics.headline = result.data.headline.trim().slice(0, 160);

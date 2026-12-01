@@ -6,7 +6,7 @@ import { FormattedJobContent } from "@/components/ui/formatted_job_content";
 import {
   X, Building2, Calendar, Clock, DollarSign,
   GraduationCap, Briefcase, ExternalLink, Mail,
-  Check, Sparkles, MapPin, MessageSquare,
+  Check, Target, MapPin, MessageSquare,
   Globe, ShieldCheck, ArrowUpRight, Copy, School, BookOpen
 } from "lucide-react";
 
@@ -60,7 +60,7 @@ export function DirectJobModal({ job, onClose }: DirectJobModalProps) {
         className="relative w-full max-w-3xl rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col cursor-default"
       >
         {/* Header Ribbon - Fresh & Relaxing Teal / Ocean gradient */}
-        <div className="p-6 border-b border-slate-700/80 bg-gradient-to-r from-teal-950/40 via-slate-900 to-emerald-950/40 relative shrink-0">
+        <div className="p-6 border-b border-slate-700/80 bg-teal-950/40 relative shrink-0">
           <button
             onClick={onClose}
             className="absolute top-5 right-5 p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer"
@@ -83,8 +83,8 @@ export function DirectJobModal({ job, onClose }: DirectJobModalProps) {
               <span>Posted {job.postedAgo || `${job.postedDaysAgo}d ago`}</span>
             </span>
 
-            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-teal-500/20 to-emerald-500/20 text-teal-300 border border-teal-500/30 flex items-center gap-1">
-              <Sparkles className="h-3.5 w-3.5 text-teal-400" />
+            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30 flex items-center gap-1">
+              <Target className="h-3.5 w-3.5 text-teal-400" />
               <span>{job.suitabilityScore}% Profile Match</span>
             </span>
 
@@ -199,9 +199,9 @@ export function DirectJobModal({ job, onClose }: DirectJobModalProps) {
           </div>
 
           {/* AI Tailored Match Banner */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-teal-950/30 to-emerald-950/30 border border-teal-500/30 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-teal-950/30 border border-teal-500/30 space-y-1.5">
             <h4 className="font-bold text-teal-300 text-sm flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-teal-400" />
+              <Target className="h-4 w-4 text-teal-400" />
               <span>Why This Job Is Highly Suitable For You</span>
             </h4>
             <p className="text-xs leading-relaxed text-slate-300">
@@ -320,7 +320,7 @@ export function DirectJobModal({ job, onClose }: DirectJobModalProps) {
               href={job.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-xs sm:text-sm shadow-xl shadow-teal-700/30 transition-all flex items-center gap-2 hover:scale-[1.02] active:scale-95 cursor-pointer"
+              className="px-5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-500 text-white font-black text-xs sm:text-sm transition-all flex items-center gap-2 active:scale-95 cursor-pointer"
             >
               <span>Open Original Circular / Post</span>
               <ExternalLink className="h-4 w-4" />

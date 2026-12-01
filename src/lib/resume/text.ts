@@ -1,4 +1,7 @@
 import { ResumeDesign, ResumeDocument, ResumeEntry, ResumeLink, ResumeSection } from "@/types/resume";
+import { headerContent, printableItems, printableSections } from "./layout";
+
+export { printableItems };
 
 export function newId(prefix = "id"): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -61,11 +64,22 @@ export function detectLinkKind(url: string): ResumeLink["kind"] {
   if (u.includes("linkedin.com")) return "linkedin";
   if (u.includes("github.com") || u.includes("gitlab.com")) return "github";
   if (u.includes("scholar.google")) return "scholar";
+  if (u.includes("vercel.app") || u.includes("netlify.app") || u.includes("github.io")) return "live";
   return "website";
 }
 
+/** True once the text looks like a finished address, so half-typed links are not copied around. */
+export function isCompleteUrl(url: string): boolean {
+  try {
+    const u = new URL(normalizeUrl(url));
+    return u.protocol === "mailto:" || u.protocol === "tel:" || /[a-z0-9-]\.[a-z]{2,}$/i.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function defaultLinkLabel(kind: ResumeLink["kind"]): string {
-  return { linkedin: "LinkedIn", github: "GitHub", portfolio: "Portfolio", website: "Website", scholar: "Google Scholar", other: "Link" }[kind];
+  return { linkedin: "LinkedIn", github: "GitHub", portfolio: "Portfolio", website: "Website", scholar: "Google Scholar", live: "Live preview", other: "Link" }[kind];
 }
 
 export function linkText(link: ResumeLink, style: ResumeDesign["linkStyle"]): string {
@@ -105,30 +119,36 @@ function entryToText(entry: ResumeEntry, design: ResumeDesign): string[] {
   const head = [entry.title, entry.organization].filter(Boolean).join(" — ");
   const meta = [entry.location, dateRange(entry, design.dateFormat)].filter(Boolean).join(" | ");
   lines.push(meta ? `${head} (${meta})` : head);
-  if (entry.url) lines.push(entry.url);
+  if (entry.orgUrl) lines.push(entry.orgUrl);
+  for (const l of entry.links || []) if (l.url) lines.push(`${l.label}: ${l.url}`);
   if (entry.summary) lines.push(stripInline(entry.summary, true));
   for (const b of entry.bullets.filter(Boolean)) lines.push(`- ${stripInline(b, true)}`);
   if (entry.tags?.length) lines.push(`Tech: ${entry.tags.join(", ")}`);
   return lines;
 }
 
-export function sectionToText(section: ResumeSection, design: ResumeDesign): string[] {
+
+export function sectionToText(section: ResumeSection & { entries?: (ResumeEntry & { projects?: ResumeEntry[] })[] }, design: ResumeDesign): string[] {
   const lines: string[] = [section.title.toUpperCase()];
   if (section.text) lines.push(stripInline(section.text, true));
-  for (const e of section.entries || []) lines.push(...entryToText(e, design), "");
+  for (const e of section.entries || []) {
+    lines.push(...entryToText(e, design));
+    for (const p of e.projects || []) lines.push(...entryToText({ ...p, title: `Project: ${p.title}`, organization: undefined }, design));
+    lines.push("");
+  }
   for (const g of section.skillGroups || []) lines.push(`${g.name ? `${g.name}: ` : ""}${g.skills.join(", ")}`);
-  for (const item of section.items || []) lines.push(`- ${stripInline(item, true)}`);
+  for (const item of printableItems(section)) lines.push(`- ${stripInline(item, true)}`);
   return lines;
 }
 
 export function resumeToPlainText(doc: ResumeDocument): string {
-  const b = doc.basics;
-  const out: string[] = [b.name];
-  if (b.headline) out.push(b.headline);
-  out.push([b.email, b.phone, b.location].filter(Boolean).join(" | "));
-  if (b.links.length) out.push(b.links.map((l) => `${l.label}: ${l.url}`).join(" | "));
+  const header = headerContent(doc.basics, doc.design);
+  const out: string[] = [doc.basics.name];
+  if (header.headline) out.push(header.headline);
+  out.push([header.email, header.phone, header.location].filter(Boolean).join(" | "));
+  if (header.links.length) out.push(header.links.map((l) => `${l.label}: ${l.url}`).join(" | "));
   out.push("");
-  for (const s of doc.sections.filter((s) => s.visible)) {
+  for (const s of printableSections(doc)) {
     out.push(...sectionToText(s, doc.design), "");
   }
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";

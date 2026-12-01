@@ -113,7 +113,7 @@ export function MicTester({ onPermissionGranted, onCancel }: MicTesterProps) {
       {/* Header */}
       <div className="text-center space-y-2">
         <div className="inline-flex p-3 rounded-2xl bg-blue-500/10 text-blue-400 border border-blue-500/20 mb-2">
-          <Mic className="h-8 w-8 animate-pulse text-blue-400" />
+          <Mic className="h-6 w-6 animate-pulse text-blue-400" />
         </div>
         <h2 className="text-2xl font-extrabold text-white tracking-tight">
           Microphone & Audio Setup
@@ -168,8 +168,8 @@ export function MicTester({ onPermissionGranted, onCancel }: MicTesterProps) {
                 className={`w-2 rounded-t-full transition-all duration-75 ${
                   permissionStatus === "granted"
                     ? audioLevel > 20
-                      ? "bg-gradient-to-t from-blue-600 via-indigo-500 to-emerald-400"
-                      : "bg-gradient-to-t from-blue-700 to-indigo-500 opacity-60"
+                      ? "bg-blue-600"
+                      : "bg-blue-700 opacity-60"
                     : "bg-slate-700 opacity-30"
                 }`}
               />
@@ -233,7 +233,7 @@ export function MicTester({ onPermissionGranted, onCancel }: MicTesterProps) {
           disabled={permissionStatus !== "granted"}
           className={`flex-1 sm:flex-initial px-8 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg ${
             permissionStatus === "granted"
-              ? "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-blue-500/25 hover:scale-[1.02]"
+              ? "bg-blue-600 hover:bg-blue-500 text-white"
               : "bg-slate-800 text-slate-500 border border-slate-700/60 cursor-not-allowed"
           }`}
         >

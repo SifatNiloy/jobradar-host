@@ -9,7 +9,7 @@
 
 export type ResumeFormat = "resume" | "cv";
 
-export type LinkKind = "linkedin" | "github" | "portfolio" | "website" | "scholar" | "other";
+export type LinkKind = "linkedin" | "github" | "portfolio" | "website" | "scholar" | "live" | "other";
 
 export interface ResumeLink {
   id: string;
@@ -17,6 +17,10 @@ export interface ResumeLink {
   label: string;
   url: string;
   kind: LinkKind;
+  /** The address was not found in your documents (an AI guess): check it. Cleared when you edit or confirm it. */
+  unverified?: boolean;
+  /** Header link kept but left off this resume. */
+  hidden?: boolean;
 }
 
 export interface ResumeBasics {
@@ -26,11 +30,16 @@ export interface ResumeBasics {
   phone: string;
   location: string;
   links: ResumeLink[];
+  /** Portrait photo as a data URL (4:5 JPEG), mainly for CVs. */
+  photo?: string;
 }
 
 export type SectionKind =
   | "summary"
   | "experience"
+  /** Projects built as part of a job. */
+  | "workprojects"
+  /** Personal, university and open-source projects. */
   | "projects"
   | "education"
   | "skills"
@@ -44,7 +53,21 @@ export type SectionKind =
   | "languages"
   | "interests"
   | "references"
+  | "training"
+  | "conferences"
+  | "memberships"
+  | "competencies"
+  | "personal"
+  | "declaration"
   | "custom";
+
+export type OrgPlacement = "same-line" | "next-line";
+export type DatePlacement = "right" | "inline" | "below" | "left";
+export type HeadingStyle = "rule" | "accent-rule" | "bar" | "caps" | "underline" | "centered" | "filled" | "plain" | "side";
+export type HeaderStyle = "plain" | "band" | "solid" | "split" | "rule";
+export type SkillsLayout = "groups" | "inline" | "columns" | "tags";
+export type ProjectPlacement = "section" | "under-job";
+export type ContactField = "headline" | "email" | "phone" | "location";
 
 export interface ResumeEntry {
   id: string;
@@ -57,9 +80,17 @@ export interface ResumeEntry {
   startDate?: string;
   endDate?: string;
   current?: boolean;
-  /** Link shown on the entry (project demo, repo, certificate, paper). */
-  url?: string;
-  urlLabel?: string;
+  /** Makes the organization name clickable (company or institution website). */
+  orgUrl?: string;
+  /** Links shown on the entry: live preview, repository, certificate, paper... */
+  links?: ResumeLink[];
+  /** Overrides the document's company/institution placement for this entry. */
+  orgPlacement?: OrgPlacement;
+  /** Extra space above this entry, in points (may be negative). */
+  spaceBefore?: number;
+  pageBreakBefore?: boolean;
+  /** Kept in the resume's editor but not printed. */
+  hidden?: boolean;
   /** One-line description shown under the title. */
   summary?: string;
   bullets: string[];
@@ -82,12 +113,41 @@ export interface ResumeSection {
   text?: string;
   entries?: ResumeEntry[];
   skillGroups?: SkillGroup[];
-  /** Simple list (languages, interests, references). */
+  /** Simple list (languages, interests, references, "Label: value" personal details). */
   items?: string[];
+  /** Extra space above this section, in points (may be negative). */
+  spaceBefore?: number;
+  pageBreakBefore?: boolean;
 }
 
-export type TemplateId = "classic" | "modern" | "compact" | "executive" | "technical" | "academic";
-export type FontId = "calibri" | "arial" | "helvetica" | "georgia" | "garamond" | "times" | "cambria";
+export type TemplateId =
+  | "classic"
+  | "modern"
+  | "compact"
+  | "executive"
+  | "technical"
+  | "minimal"
+  | "elegant"
+  | "bold"
+  | "timeline"
+  | "corporate"
+  | "academic"
+  | "photo"
+  | "detailed"
+  | "formal"
+  | "modern-cv";
+export type FontId =
+  | "calibri"
+  | "arial"
+  | "helvetica"
+  | "verdana"
+  | "trebuchet"
+  | "tahoma"
+  | "georgia"
+  | "garamond"
+  | "palatino"
+  | "times"
+  | "cambria";
 
 export interface ResumeDesign {
   template: TemplateId;
@@ -105,6 +165,41 @@ export interface ResumeDesign {
   linkStyle: "label" | "url";
   dateFormat: "MMM YYYY" | "MM/YYYY" | "YYYY";
   headerAlign: "left" | "center";
+  /** Top and bottom page margin in millimetres (`margin` is left and right). */
+  marginY: number;
+  /** Space under section headings, between entries and between bullets, in points. */
+  headingSpacing: number;
+  entrySpacing: number;
+  bulletSpacing: number;
+  /** Name and section heading size relative to the base font size. */
+  nameScale: number;
+  headingScale: number;
+  orgPlacement: OrgPlacement;
+  datePlacement: DatePlacement;
+  orgSeparator: "dash" | "pipe" | "comma" | "at";
+  linkPlacement: "inline" | "below";
+  showPhoto: boolean;
+  photoShape: "portrait" | "rounded" | "circle";
+  /** Photo width in millimetres. */
+  photoSize: number;
+  photoSide: "left" | "right";
+  headingStyle: HeadingStyle;
+  headerStyle: HeaderStyle;
+  skillsLayout: SkillsLayout;
+  bullet: string;
+  /** Show "Tech: ..." under experience and project entries. */
+  showTags: boolean;
+  /** "accent" colors clickable links; "text" keeps them the same color as the text around them. */
+  linkColor: "accent" | "text";
+  /** Company projects in their own section, or listed under the job they were built at. */
+  projectPlacement: ProjectPlacement;
+  /** Print the company name beside each company project. */
+  showProjectCompany: boolean;
+  /** Header details left off this resume. */
+  hiddenContact: ContactField[];
+  contactSeparator: "|" | "•" | "·";
+  /** Profile links on their own line, below email and phone. */
+  linksOwnLine: boolean;
 }
 
 export interface ResumeTarget {
@@ -131,6 +226,83 @@ export interface TargetAnalysis {
   gaps: string[];
   recommendedFormat: ResumeFormat;
   sectionOrder: SectionKind[];
+  /** How well the candidate matches, judged before writing anything. */
+  fit?: FitAssessment;
+  /** Every skill and qualification the posting asks for, for the skill-gap tracker. */
+  requirements?: JobRequirement[];
+}
+
+export type FitLevel = "strong" | "good" | "partial" | "weak";
+
+export interface FitAssessment {
+  level: FitLevel;
+  /** Rough chance of passing a recruiter's screening, 0–100. */
+  score: number;
+  /** One or two plain sentences. */
+  verdict: string;
+  reasons: string[];
+  /** Hard requirements the profile clearly does not meet (degree, licence, years, field). */
+  blockers: string[];
+  /** What background, if the candidate has it, would change the verdict. */
+  suggestion?: string;
+}
+
+export type RequirementType = "hard" | "soft" | "qualification";
+
+export interface JobRequirement {
+  /** Short canonical name, e.g. "Selenium", "Communication", "B.Ed". */
+  skill: string;
+  type: RequirementType;
+  importance: "must" | "nice";
+  /** Whether the profile showed it when the job was analyzed. */
+  met: boolean;
+}
+
+/** A job posting the candidate analyzed, kept for the skill-gap tracker. */
+export interface AnalyzedJob {
+  id: string;
+  /** Identifies the same posting when it is analyzed again. */
+  key: string;
+  title: string;
+  company?: string;
+  roleFamily?: string;
+  jobId?: string;
+  jobUrl?: string;
+  /** Kept so a resume can be started from it later. */
+  description?: string;
+  analyzedAt: string;
+  usedAI: boolean;
+  fit?: FitAssessment;
+  requirements: JobRequirement[];
+  /** Resumes made for this job. */
+  documentIds: string[];
+}
+
+export type SkillStatus = "learning" | "ignored";
+
+export interface SkillDemand {
+  key: string;
+  skill: string;
+  type: RequirementType;
+  /** Jobs asking for it, and how many of those list it as required. */
+  jobs: number;
+  mustJobs: number;
+  share: number;
+  have: boolean;
+  status?: SkillStatus;
+  examples: { id: string; title: string; company?: string }[];
+}
+
+export interface SkillInsights {
+  totalJobs: number;
+  aiJobs: number;
+  fitCounts: Record<FitLevel, number>;
+  averageScore: number | null;
+  missing: SkillDemand[];
+  strengths: SkillDemand[];
+  roles: { name: string; jobs: number; averageScore: number | null }[];
+  jobs: (Omit<AnalyzedJob, "description" | "requirements"> & { missing: string[]; requirementCount: number; hasDescription: boolean })[];
+  plan?: { text: string; generatedAt: string; jobsCount: number } | null;
 }
 
 export interface ClarifyingQuestion {
@@ -198,6 +370,9 @@ export interface CareerProfile {
   /** What the candidate wrote about themselves. */
   aboutMe: string;
   experience: ResumeEntry[];
+  /** Projects built at a company; `organization` names the employer. */
+  workprojects: ResumeEntry[];
+  /** Personal, university and open-source projects. */
   projects: ResumeEntry[];
   education: ResumeEntry[];
   skills: SkillGroup[];
@@ -205,6 +380,12 @@ export interface CareerProfile {
   awards: ResumeEntry[];
   publications: ResumeEntry[];
   volunteer: ResumeEntry[];
+  training: ResumeEntry[];
+  memberships: ResumeEntry[];
+  /** "Label: value" lines such as date of birth or nationality, used on CVs. Never sent to the AI writer. */
+  personalDetails: string[];
+  /** One reference per item; may span several lines. */
+  references: string[];
   languages: string[];
   interests: string[];
   /** Facts learned from answers to the AI's questions. Reused for every future resume. */

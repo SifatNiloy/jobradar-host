@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { QuestionAnswer, ResumeTarget, TargetAnalysis, TemplateId } from "@/types/resume";
 import { generateTailored } from "@/server/resume/tailor";
 import { ensureCareerProfile, newDocumentShell, sanitizeDesign } from "@/server/resume/service";
-import { saveCareerProfile, saveResumeDocument } from "@/server/resume/store";
+import { getResumeDocument, saveCareerProfile, saveResumeDocument } from "@/server/resume/store";
+import { linkDocument } from "@/server/resume/insights";
+import { defaultTemplate, getTemplate } from "@/lib/resume/templates";
 import { newId } from "@/lib/resume/text";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +27,7 @@ function cleanAnswers(raw: unknown): QuestionAnswer[] {
 
 /**
  * POST /api/resume/generate
- * { target, analysis?, answers?, format, template, rememberAnswers? } → { document, usedAI }
+ * { target, analysis?, answers?, format, template, baseDocumentId?, rememberAnswers? } → { document, usedAI }
  */
 export async function POST(req: NextRequest) {
   try {
@@ -33,7 +35,8 @@ export async function POST(req: NextRequest) {
     const target = body.target as ResumeTarget;
     if (!target?.jobTitle?.trim()) return NextResponse.json({ error: "Missing target role" }, { status: 400 });
     const format = body.format === "cv" ? "cv" : "resume";
-    const template = (body.template as TemplateId) || (format === "cv" ? "academic" : "classic");
+    const template = (body.template as TemplateId) || defaultTemplate(format);
+    const base = body.baseDocumentId ? getResumeDocument(String(body.baseDocumentId)) : null;
     const answers = cleanAnswers(body.answers);
     const analysis = (body.analysis as TargetAnalysis) || null;
 
@@ -51,7 +54,12 @@ export async function POST(req: NextRequest) {
       career = saveCareerProfile(career);
     }
 
-    const generated = await generateTailored({ career, target, analysis, answers, format, templateId: template });
+    const generated = await generateTailored({ career, target, analysis, answers, format, templateId: template, base });
+    // Building on a resume with the same template keeps its spacing and style choices.
+    const design = base && base.design.template === template ? base.design : sanitizeDesign({
+      template,
+      showPhoto: getTemplate(template).cvOnly || format === "cv" ? true : undefined,
+    }, template);
     const doc = newDocumentShell({
       format,
       target: { ...target, jobTitle: target.jobTitle.trim() },
@@ -59,12 +67,13 @@ export async function POST(req: NextRequest) {
       answers,
       basics: generated.basics,
       sections: generated.sections,
-      design: sanitizeDesign({ template }, template),
+      design,
       generatedBy: generated.usedAI ? "ai" : "rules",
       aiModel: generated.model ?? null,
       unverifiedSkills: generated.unverified,
     });
     saveResumeDocument(doc);
+    if (typeof body.analyzedJobId === "string" && body.analyzedJobId) linkDocument(body.analyzedJobId, doc.id);
     return NextResponse.json({ document: doc, usedAI: generated.usedAI });
   } catch (error) {
     console.error("[resume] generate failed", error);

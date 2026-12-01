@@ -94,7 +94,7 @@ export default function ProfilePage() {
           <button
             onClick={handleSave}
             disabled={saveMutation.isPending}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-blue-500/20 transition-all disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all disabled:opacity-50 cursor-pointer"
           >
             <Save className="h-4 w-4" />
             <span>{saveMutation.isPending ? "Saving..." : "Save & Rescore Jobs"}</span>
@@ -178,7 +178,7 @@ export default function ProfilePage() {
         <button
           onClick={handleSave}
           disabled={saveMutation.isPending}
-          className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white text-sm font-bold shadow-2xl shadow-blue-500/40 border border-blue-400/40 transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer backdrop-blur-md"
+          className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold border border-blue-400/40 transition-all active:scale-95 disabled:opacity-50 cursor-pointer backdrop-blur-md"
         >
           <Save className="h-4 w-4" />
           <span>{saveMutation.isPending ? "Saving Profile..." : "Save All Profile Changes"}</span>

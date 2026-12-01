@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getResumeDocument, listResumeSummaries, saveResumeDocument } from "@/server/resume/store";
 import { ensureCareerProfile, newDocumentShell, sanitizeDesign } from "@/server/resume/service";
-import { assembleSections } from "@/lib/resume/assemble";
+import { assembleSections, withCvDetails } from "@/lib/resume/assemble";
+import { defaultTemplate } from "@/lib/resume/templates";
 import { newId } from "@/lib/resume/text";
 
 export const dynamic = "force-dynamic";
@@ -29,14 +30,14 @@ export async function POST(req: NextRequest) {
     }
 
     const format = body.format === "cv" ? "cv" : "resume";
-    const template = body.template || (format === "cv" ? "academic" : "classic");
+    const template = body.template || defaultTemplate(format);
     const career = await ensureCareerProfile();
     const doc = newDocumentShell({
       format,
       target: { jobTitle: String(body.title || career.basics.headline || "General").slice(0, 160) },
       basics: structuredClone(career.basics),
-      sections: assembleSections(career, { format, templateId: template }),
-      design: sanitizeDesign({ template }, template),
+      sections: format === "cv" ? withCvDetails(assembleSections(career, { format, templateId: template })) : assembleSections(career, { format, templateId: template }),
+      design: sanitizeDesign({ template, showPhoto: format === "cv" ? true : undefined }, template),
       generatedBy: "blank",
     });
     saveResumeDocument(doc);

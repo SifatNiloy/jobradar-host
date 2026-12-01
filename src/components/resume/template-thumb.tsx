@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { CareerProfile, ResumeDesign, ResumeDocument, ResumeFormat, TemplateId } from "@/types/resume";
 import { ResumePaper, MM_TO_PX, PAPER_MM } from "./resume-paper";
 import { assembleSections, emptyCareer } from "@/lib/resume/assemble";
-import { designForTemplate } from "@/lib/resume/templates";
+import { designForTemplate, getTemplate } from "@/lib/resume/templates";
 
 function sampleCareer(): CareerProfile {
   const c = emptyCareer();
@@ -34,7 +34,35 @@ function sampleCareer(): CareerProfile {
 }
 
 /** Small live preview of a template, rendered with the user's real data when available. */
-export function TemplateThumb({
+export const TemplateThumb = memo(TemplateThumbView, (a, b) => {
+  // Re-render only when something the thumbnail shows changes, not on every slider move.
+  const look = (p: ThumbProps) => {
+    if (!p.doc) return [];
+    const d = p.doc.design;
+    // Choices that survive a template change, so every thumbnail shows them.
+    const kept = [d.paper, d.linkColor, d.showPhoto, d.projectPlacement, d.showProjectCompany, d.hiddenContact.join(), d.contactSeparator, d.linksOwnLine];
+    return [p.doc.basics, p.doc.sections, kept.join("/"), p.doc.format];
+  };
+  const [x, y] = [look(a), look(b)];
+  return (
+    a.templateId === b.templateId &&
+    a.format === b.format &&
+    a.scale === b.scale &&
+    a.career === b.career &&
+    x.length === y.length &&
+    x.every((v, i) => v === y[i])
+  );
+});
+
+interface ThumbProps {
+  career?: CareerProfile;
+  templateId: TemplateId;
+  format: ResumeFormat;
+  doc?: ResumeDocument;
+  scale?: number;
+}
+
+function TemplateThumbView({
   career,
   templateId,
   format,
@@ -51,12 +79,7 @@ export function TemplateThumb({
   const doc = useMemo<ResumeDocument>(() => {
     const now = new Date().toISOString();
     if (sourceDoc) {
-      const design: ResumeDesign = {
-        ...designForTemplate(templateId),
-        paper: sourceDoc.design.paper,
-        linkStyle: sourceDoc.design.linkStyle,
-        dateFormat: sourceDoc.design.dateFormat,
-      };
+      const design: ResumeDesign = designForTemplate(templateId, sourceDoc.design);
       return { ...sourceDoc, design };
     }
     const base = career || emptyCareer();
@@ -68,7 +91,7 @@ export function TemplateThumb({
       target: { jobTitle: "" },
       basics: sample.basics.name ? sample.basics : { ...sample.basics, name: "Your Name", headline: "Your Headline" },
       sections: assembleSections(sample, { format, templateId }),
-      design: designForTemplate(templateId),
+      design: designForTemplate(templateId, { showPhoto: Boolean(getTemplate(templateId).cvOnly) }),
       generatedBy: "blank",
       createdAt: now,
       updatedAt: now,
@@ -80,7 +103,7 @@ export function TemplateThumb({
   return (
     <div className="overflow-hidden rounded-md bg-white ring-1 ring-black/10" style={{ width: w * scale, height: h * scale }} aria-hidden>
       <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: w, pointerEvents: "none" }}>
-        <ResumePaper doc={doc} />
+        <ResumePaper doc={doc} inert />
       </div>
     </div>
   );

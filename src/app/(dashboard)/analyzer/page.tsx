@@ -19,8 +19,7 @@ import {
   Send,
   Building2,
   MapPin,
-  Bot,
-  Zap,
+  Info,
   RefreshCw,
   Clock,
   Briefcase
@@ -230,7 +229,7 @@ export default function AnalyzerPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
         <div>
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white">
+            <div className="h-9 w-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
               <Target className="h-5 w-5" />
             </div>
             <h1 className="text-2xl font-extrabold text-white tracking-tight">
@@ -419,7 +418,7 @@ export default function AnalyzerPage() {
             type="button"
             onClick={handleAnalyzeJob}
             disabled={isAnalyzing || !jobDescription.trim()}
-            className="w-full py-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-extrabold text-sm tracking-wide shadow-xl shadow-blue-500/30 border border-blue-400/40 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2.5"
+            className="w-full py-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-sm tracking-wide border border-blue-400/40 transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2.5"
           >
             {isAnalyzing ? (
               <>
@@ -440,7 +439,7 @@ export default function AnalyzerPage() {
       {analysisResult && (
         <div id="analysis-hero" className="space-y-8 animate-fade-in">
           {/* Hero Score Card */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900/90 to-slate-950 border border-slate-700/80 p-8 shadow-2xl">
+          <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-700/80 p-8">
             <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 relative z-10">
@@ -531,7 +530,7 @@ export default function AnalyzerPage() {
 
                 <div className="mt-3 text-center">
                   <span className="text-[11px] font-semibold text-slate-400 flex items-center justify-center gap-1">
-                    <Zap className="h-3 w-3 text-cyan-400" />
+                    <Info className="h-3 w-3 text-cyan-400" />
                     {analysisResult.modelUsed}
                   </span>
                 </div>
@@ -632,7 +631,7 @@ export default function AnalyzerPage() {
 
                 {analysisResult.missingSkills.length === 0 ? (
                   <div className="p-8 text-center border border-dashed border-slate-800 rounded-xl">
-                    <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-2" />
+                    <CheckCircle2 className="h-6 w-6 text-emerald-400 mx-auto mb-2" />
                     <p className="text-sm font-bold text-white">Zero Missing Skills Detected!</p>
                     <p className="text-xs text-slate-400 mt-1">Your profile covers all explicitly highlighted tech requirements.</p>
                   </div>
@@ -894,8 +893,8 @@ export default function AnalyzerPage() {
           <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
-                  <Bot className="h-5 w-5" />
+                <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
+                  <MessageSquare className="h-5 w-5" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-white flex items-center gap-2">
@@ -926,7 +925,7 @@ export default function AnalyzerPage() {
                   onClick={() => handleSendChat(chip)}
                   className="text-xs px-3 py-1.5 rounded-xl bg-slate-950/80 hover:bg-blue-600/20 text-slate-300 hover:text-blue-300 border border-slate-800 hover:border-blue-500/40 transition-all cursor-pointer disabled:opacity-50"
                 >
-                  💬 {chip}
+                  {chip}
                 </button>
               ))}
             </div>
@@ -952,7 +951,7 @@ export default function AnalyzerPage() {
                           : "bg-slate-800 text-cyan-400 border border-slate-700"
                       }`}
                     >
-                      {msg.role === "user" ? "You" : <Bot className="h-4 w-4" />}
+                      {msg.role === "user" ? "You" : <MessageSquare className="h-4 w-4" />}
                     </div>
 
                     <div
@@ -965,7 +964,7 @@ export default function AnalyzerPage() {
                       {msg.content}
                       {msg.model && (
                         <div className="mt-2 pt-1 border-t border-slate-800 text-[10px] text-slate-500 flex items-center gap-1">
-                          <Bot className="h-3 w-3 text-cyan-400" />
+                          <Info className="h-3 w-3 text-cyan-400" />
                           <span>{msg.model}</span>
                         </div>
                       )}

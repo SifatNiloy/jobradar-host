@@ -8,9 +8,10 @@ import {
   SectionKind,
   SkillGroup,
 } from "@/types/resume";
-import { DEFAULT_ORDER, SECTION_TITLES, getTemplate } from "./templates";
+import { DEFAULT_DECLARATION, DEFAULT_ORDER, SECTION_KINDS, SECTION_TITLES, getTemplate } from "./templates";
 import { relevanceScore } from "./keywords";
 import { defaultLinkLabel, detectLinkKind, newId, normalizeUrl } from "./text";
+import { withProjectKinds } from "./projects";
 
 export function emptyBasics(): ResumeBasics {
   return { name: "", headline: "", email: "", phone: "", location: "", links: [] };
@@ -22,6 +23,7 @@ export function emptyCareer(): CareerProfile {
     summary: "",
     aboutMe: "",
     experience: [],
+    workprojects: [],
     projects: [],
     education: [],
     skills: [],
@@ -29,6 +31,10 @@ export function emptyCareer(): CareerProfile {
     awards: [],
     publications: [],
     volunteer: [],
+    training: [],
+    memberships: [],
+    personalDetails: [],
+    references: [],
     languages: [],
     interests: [],
     facts: [],
@@ -50,9 +56,24 @@ export function normalizeLink(raw: unknown): ResumeLink | null {
   const r = (raw || {}) as Record<string, unknown>;
   const url = normalizeUrl(str(r.url, 500));
   if (!url) return null;
-  const kind = (["linkedin", "github", "portfolio", "website", "scholar", "other"].includes(str(r.kind)) ? str(r.kind) : detectLinkKind(url)) as ResumeLink["kind"];
-  return { id: str(r.id, 80) || newId("lnk"), url, kind, label: str(r.label, 60) || defaultLinkLabel(kind) };
+  const kinds = ["linkedin", "github", "portfolio", "website", "scholar", "live", "other"];
+  const kind = (kinds.includes(str(r.kind)) ? str(r.kind) : detectLinkKind(url)) as ResumeLink["kind"];
+  return {
+    id: str(r.id, 80) || newId("lnk"),
+    url,
+    kind,
+    label: str(r.label, 60) || defaultLinkLabel(kind),
+    ...(r.unverified ? { unverified: true } : {}),
+    ...(r.hidden ? { hidden: true } : {}),
+  };
 }
+
+const normalizeLinks = (v: unknown, max: number): ResumeLink[] =>
+  (Array.isArray(v) ? v : []).map(normalizeLink).filter((l): l is ResumeLink => Boolean(l)).slice(0, max);
+
+const PHOTO_RE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+const spacing = (v: unknown): number | undefined =>
+  typeof v === "number" && Number.isFinite(v) && v !== 0 ? Math.min(60, Math.max(-12, v)) : undefined;
 
 export function normalizeBasics(raw: unknown): ResumeBasics {
   const r = (raw || {}) as Record<string, unknown>;
@@ -62,7 +83,8 @@ export function normalizeBasics(raw: unknown): ResumeBasics {
     email: str(r.email, 160),
     phone: str(r.phone, 60),
     location: str(r.location, 120),
-    links: (Array.isArray(r.links) ? r.links : []).map(normalizeLink).filter((l): l is ResumeLink => Boolean(l)).slice(0, 8),
+    links: normalizeLinks(r.links, 8),
+    ...(typeof r.photo === "string" && r.photo.length < 600_000 && PHOTO_RE.test(r.photo) ? { photo: r.photo } : {}),
   };
 }
 
@@ -82,21 +104,30 @@ function normalizeDate(v: unknown): string {
 
 export function normalizeEntry(raw: unknown): ResumeEntry | null {
   const r = (raw || {}) as Record<string, unknown>;
-  const title = str(r.title, 200);
-  const organization = str(r.organization, 200);
+  // AI output sometimes uses the field name that fits the section ("degree", "institution", ...).
+  const title = str(r.title || r.degree || r.role || r.name, 200);
+  const organization = str(r.organization || r.institution || r.company || r.school || r.issuer, 200);
   if (!title && !organization) return null;
   const endRaw = str(r.endDate, 40);
-  const url = str(r.url, 500);
+  const id = str(r.id, 80) || newId("ent");
+  // Entries saved before multiple links existed had a single `url` / `urlLabel`.
+  const legacy = str(r.url, 500) ? [{ id: `lnk-${id}`, url: r.url, label: r.urlLabel }] : [];
+  const links = normalizeLinks(Array.isArray(r.links) ? r.links : legacy, 5);
+  const orgUrl = normalizeUrl(str(r.orgUrl, 500));
   return {
-    id: str(r.id, 80) || newId("ent"),
+    id,
     title,
     organization: organization || undefined,
     location: str(r.location, 120) || undefined,
     startDate: normalizeDate(r.startDate) || undefined,
     endDate: normalizeDate(r.endDate) || undefined,
     current: Boolean(r.current) || /^(present|current|now|ongoing)$/i.test(endRaw),
-    url: url ? normalizeUrl(url) : undefined,
-    urlLabel: str(r.urlLabel, 60) || undefined,
+    orgUrl: orgUrl || undefined,
+    links: links.length ? links : undefined,
+    orgPlacement: r.orgPlacement === "same-line" || r.orgPlacement === "next-line" ? r.orgPlacement : undefined,
+    spaceBefore: spacing(r.spaceBefore),
+    pageBreakBefore: r.pageBreakBefore ? true : undefined,
+    hidden: r.hidden ? true : undefined,
     summary: str(r.summary, 600) || undefined,
     bullets: strList(r.bullets, 12, 500),
     tags: strList(r.tags, 20, 60),
@@ -116,10 +147,6 @@ export function normalizeSkillGroups(v: unknown): SkillGroup[] {
     .slice(0, 12);
 }
 
-const SECTION_KINDS: SectionKind[] = [
-  "summary", "experience", "projects", "education", "skills", "certifications", "awards", "publications", "research",
-  "teaching", "volunteer", "leadership", "languages", "interests", "references", "custom",
-];
 
 export function normalizeSection(raw: unknown): ResumeSection | null {
   const r = (raw || {}) as Record<string, unknown>;
@@ -133,7 +160,9 @@ export function normalizeSection(raw: unknown): ResumeSection | null {
     text: str(r.text, 3000) || undefined,
     entries: r.entries !== undefined ? normalizeEntries(r.entries, 40) : undefined,
     skillGroups: r.skillGroups !== undefined ? normalizeSkillGroups(r.skillGroups) : undefined,
-    items: r.items !== undefined ? strList(r.items, 30, 300) : undefined,
+    items: r.items !== undefined ? strList(r.items, 40, 600) : undefined,
+    spaceBefore: spacing(r.spaceBefore),
+    pageBreakBefore: r.pageBreakBefore ? true : undefined,
   };
 }
 
@@ -146,6 +175,7 @@ export function normalizeCareer(raw: unknown, previous?: CareerProfile): CareerP
     summary: r.summary !== undefined ? str(r.summary, 2000) : base.summary,
     aboutMe: r.aboutMe !== undefined ? str(r.aboutMe, 8000) : base.aboutMe,
     experience: r.experience !== undefined ? normalizeEntries(r.experience) : base.experience,
+    workprojects: r.workprojects !== undefined ? normalizeEntries(r.workprojects) : base.workprojects || [],
     projects: r.projects !== undefined ? normalizeEntries(r.projects) : base.projects,
     education: r.education !== undefined ? normalizeEntries(r.education) : base.education,
     skills: r.skills !== undefined ? normalizeSkillGroups(r.skills) : base.skills,
@@ -153,6 +183,10 @@ export function normalizeCareer(raw: unknown, previous?: CareerProfile): CareerP
     awards: r.awards !== undefined ? normalizeEntries(r.awards) : base.awards,
     publications: r.publications !== undefined ? normalizeEntries(r.publications) : base.publications,
     volunteer: r.volunteer !== undefined ? normalizeEntries(r.volunteer) : base.volunteer,
+    training: r.training !== undefined ? normalizeEntries(r.training) : base.training || [],
+    memberships: r.memberships !== undefined ? normalizeEntries(r.memberships) : base.memberships || [],
+    personalDetails: r.personalDetails !== undefined ? strList(r.personalDetails, 20, 300) : base.personalDetails || [],
+    references: r.references !== undefined ? strList(r.references, 8, 600) : base.references || [],
     languages: r.languages !== undefined ? strList(r.languages, 15, 80) : base.languages,
     interests: r.interests !== undefined ? strList(r.interests, 15, 80) : base.interests,
     facts: Array.isArray(r.facts)
@@ -218,19 +252,21 @@ export function assembleSections(career: CareerProfile, opts: AssembleOptions): 
   const keywords = opts.keywords || [];
   const isResume = opts.format === "resume";
   const template = getTemplate(opts.templateId);
-  const order = opts.order?.length ? opts.order : template.preferredOrder || DEFAULT_ORDER[opts.format];
+  const order = withProjectKinds(opts.order?.length ? opts.order : template.preferredOrder || DEFAULT_ORDER[opts.format]);
 
   const experience = rankEntries(sortByRecency(career.experience), keywords)
     .slice(0, isResume ? 4 : 50)
     .map((e) => ({ ...clone(e), bullets: rankBullets(e.bullets, keywords, isResume ? 4 : 8) }));
-  const projects = rankEntries(career.projects, keywords)
-    .slice(0, isResume ? 3 : 20)
-    .map((e) => ({ ...clone(e), bullets: rankBullets(e.bullets, keywords, isResume ? 3 : 6) }));
+  const pickProjects = (list: ResumeEntry[]) =>
+    rankEntries(list, keywords)
+      .slice(0, isResume ? 3 : 20)
+      .map((e) => ({ ...clone(e), bullets: rankBullets(e.bullets, keywords, isResume ? 3 : 6) }));
 
   const byKind: Partial<Record<SectionKind, Omit<ResumeSection, "id" | "kind" | "title" | "visible">>> = {
     summary: { text: career.summary },
     experience: { entries: sortByRecency(experience) },
-    projects: { entries: projects },
+    workprojects: { entries: pickProjects(career.workprojects || []) },
+    projects: { entries: pickProjects(career.projects) },
     education: { entries: sortByRecency(clone(career.education)) },
     skills: { skillGroups: orderSkills(clone(career.skills), keywords) },
     certifications: { entries: clone(career.certifications).slice(0, isResume ? 4 : 30) },
@@ -239,6 +275,11 @@ export function assembleSections(career: CareerProfile, opts: AssembleOptions): 
     volunteer: { entries: isResume ? [] : clone(career.volunteer) },
     languages: { items: [...career.languages] },
     interests: { items: isResume ? [] : [...career.interests] },
+    training: { entries: isResume ? [] : clone(career.training || []) },
+    memberships: { entries: isResume ? [] : clone(career.memberships || []) },
+    personal: { items: isResume ? [] : [...(career.personalDetails || [])] },
+    references: { items: isResume ? [] : [...(career.references || [])] },
+    declaration: { text: !isResume && (career.personalDetails || []).length ? DEFAULT_DECLARATION : "" },
   };
 
   const sections: ResumeSection[] = [];
@@ -250,5 +291,26 @@ export function assembleSections(career: CareerProfile, opts: AssembleOptions): 
     if (empty) continue;
     sections.push({ id: newId("sec"), kind, title: SECTION_TITLES[kind], visible: true, ...content });
   }
-  return sections;
+  return plainProjectsTitle(sections);
+}
+
+/** With only one project section, "Projects" is the standard heading. */
+export function plainProjectsTitle(sections: ResumeSection[]): ResumeSection[] {
+  if (sections.some((s) => s.kind === "workprojects")) return sections;
+  return sections.map((s) => (s.kind === "projects" && s.title === SECTION_TITLES.projects ? { ...s, title: "Projects" } : s));
+}
+
+/**
+ * Gives a CV its Personal Details, References and Declaration sections when they are missing, ready
+ * to fill in. Detail rows without a value are not printed.
+ */
+export function withCvDetails(sections: ResumeSection[]): ResumeSection[] {
+  const out = [...sections];
+  for (const kind of ["personal", "references", "declaration"] as const) {
+    if (out.some((s) => s.kind === kind)) continue;
+    const base = { id: newId("sec"), kind, title: SECTION_TITLES[kind], visible: true };
+    if (kind === "declaration") out.push({ ...base, text: DEFAULT_DECLARATION });
+    else out.push({ ...base, items: kind === "personal" ? ["Date of Birth:", "Nationality:", "Present Address:"] : ["Available on request."] });
+  }
+  return out;
 }
