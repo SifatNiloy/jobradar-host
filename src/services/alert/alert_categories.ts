@@ -11,7 +11,6 @@ export type AlertCategoryId =
   | "mto_trainee"
   | "banking"
   | "teaching"
-  | "revenue_growth"
   | "trade_commerce"
   | "remote_gig"
   | "europe_study"
@@ -32,7 +31,6 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { id: "mto_trainee", label: "MNC & Bank MTO / Graduate Programs", emoji: "🎓" },
   { id: "banking", label: "Bank Jobs", emoji: "🏦" },
   { id: "teaching", label: "Teaching (Math / Physics / ICT)", emoji: "📚" },
-  { id: "revenue_growth", label: "Revenue Skills: Paid Ads, SEO/GEO & B2B Sales", emoji: "📈" },
   { id: "trade_commerce", label: "Export Trade & Physical Commerce", emoji: "🚢" },
   { id: "remote_gig", label: "AI STEM & Bangla Evaluation / Annotation Gigs", emoji: "🧪" },
   { id: "europe_study", label: "Salaried PhD & Funded Master's in Europe", emoji: "🇪🇺" },
@@ -89,13 +87,6 @@ const EUROPE_LOCATION =
 // Fields that fit an M.Sc. Computer Science + B.Sc. Physics profile
 const EUROPE_STUDY_FIELD =
   /computer|informatic|\bai\b|artificial intelligence|machine learning|deep learning|data science|data-driven|\bnlp\b|natural language|language model|\bllm|computer vision|robotic|physics|quantum|mathemat|statistic|software|cyber ?security|information security|computer security|\bhpc\b|high[- ]performance comput|computational|signal processing|information (?:technology|systems|science|retrieval)|algorithms?\b|photonic|semiconductor|electrical engineering|autonomous systems|neural/i;
-
-// ── Revenue skills: paid ads, SEO / GEO (generative-engine optimisation) and B2B / tech sales
-const REVENUE_TITLE =
-  /paid (?:ads|media|social|search|marketing)|\bppc\b|\bsem\b|google ads|meta ads|facebook ads|performance market|media buy|digital market|growth (?:market|hack|lead|manager|associate|specialist)|\bseo\b|search engine optim|\bgeo\b|generative engine|answer engine|\baeo\b|ai search|b2b|business development|\bbdr\b|\bsdr\b|sales development|account executive|inside sales|corporate sales|enterprise sales|saas sales|tech(?:nical)? sales|sales engineer|pre-?sales|solutions? consultant|partnerships?|key account|lead generation|demand generation|revenue (?:operations|ops)|revops|marketing automation|email marketing|content marketing|social media market|software sales|it sales|digital sales|e-?commerce market|amazon ppc/i;
-// B2C field / retail / tele sales are not "revenue skills" roles for this alert
-const NON_B2B_SALES =
-  /retail|showroom|field sales|territory|\btso\b|\bdso\b|direct sales|door to door|counter sales|tele ?sales|telemarket|sales (?:man|boy|girl|representative \(field)|dealer|distributor|card sales|recovery|collection|medical promotion|insurance agent|admission/i;
 
 // ── Export trade & physical commerce (goods, sourcing, supply chain, e-commerce operations)
 const TRADE_TITLE =
@@ -280,12 +271,7 @@ export function classifyAlertCategory(job: ClassifiableJob, hint?: AlertCategory
 
   const isIntern = INTERN_TITLE.test(title);
 
-  // 7b. Revenue skills (paid ads, SEO/GEO, B2B & tech sales) — B2C field/retail sales excluded
-  if (REVENUE_TITLE.test(title) && !NON_B2B_SALES.test(title)) {
-    return isIntern ? { category: null, rejection: "Non-tech internship" } : { category: "revenue_growth" };
-  }
-
-  // 7c. Export trade & physical commerce
+  // 7b. Export trade & physical commerce
   if (TRADE_TITLE.test(title)) {
     return isIntern ? { category: null, rejection: "Non-tech internship" } : { category: "trade_commerce" };
   }

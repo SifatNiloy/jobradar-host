@@ -2,6 +2,7 @@ import { generateWithGemini, isGeminiAvailable } from "../ai/gemini";
 import { ALERT_CANDIDATE, describeCandidateForPrompt } from "./candidate_profile";
 import { AlertCategoryId, getCategoryMeta, isBankEmployer } from "./alert_categories";
 import { detectRequiredExperienceYears } from "./eligibility_rules";
+import { MIN_MONTHLY_SALARY_BDT } from "../jobs/blocked_jobs";
 
 export interface AiScreenInput {
   key: string;
@@ -79,10 +80,13 @@ CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is
 7. wantedOk: the candidate refuses some jobs. FALSE if any of these apply:
    (a) the employer is in the garments / apparel, textile, poultry or power-generation industry, or a background in one is asked;
    (b) beauty parlour or salon work;
-   (c) routine clerical or counter work: data entry, computer operator or typist, office assistant, receptionist / front desk, call centre or telecalling, showroom or retail counter sales, medical information officer, or a job whose ONLY stated skill is MS Word / Excel. These are NOT in (c) and stay TRUE: B2B, corporate or software sales, business development, every kind of marketing, MIS / data / reporting, HR, admin, operations and trainee officer roles. When unsure, TRUE;
+   (c) routine clerical or counter work: data entry, computer operator or typist, office assistant, receptionist / front desk, call centre or telecalling, showroom or retail counter sales, medical information officer, or a job whose ONLY stated skill is MS Word / Excel. These are NOT in (c) and stay TRUE: MIS / data / reporting, HR, admin, operations and trainee officer roles. When unsure, TRUE;
    (d) it requires 2 or more years of DevOps experience;
    (e) it is a UI/UX, graphic or other design role;
-   (f) the posting says it no longer accepts applications.
+   (f) the posting says it no longer accepts applications;
+   (g) it is a sales or marketing role of any kind: its title or main duties are selling, sales targets, business development, lead generation, digital or field marketing, SEO / paid ads or brand promotion. A developer or data role on a sales or marketing product is NOT in (g);
+   (h) the highest monthly salary it states is below Tk ${MIN_MONTHLY_SALARY_BDT} (BDT). A salary that is unstated, negotiable, only a minimum, or in another currency is NOT in (h);
+   (i) it is posted by the platform "SME Careers".
    Bank jobs ("is_bank": true) are exempt from (a), (b) and (c).
 passed = all seven are TRUE.
 reason = one short sentence naming the blocker, or "Eligible".
@@ -150,9 +154,9 @@ export function applyExperienceLimit(verdict: AiScreenVerdict, description: stri
   return { ...verdict, experienceOk: true, passed, reason: passed ? "Eligible" : verdict.reason };
 }
 
-/** Bank jobs are always wanted: only design, DevOps or a closed posting may rule one out as unwanted. */
+/** The bank exemption covers the industry, parlour and clerical rules only; every other refusal stands. */
 export function applyBankExemption(verdict: AiScreenVerdict, job: AiScreenInput): AiScreenVerdict {
-  if (verdict.wantedOk || !isBankJob(job) || /devops|design|accepting|closed|filled/i.test(verdict.reason)) return verdict;
+  if (verdict.wantedOk || !isBankJob(job) || /devops|design|accepting|closed|filled|sales|selling|marketing|business development|salary|sme careers/i.test(verdict.reason)) return verdict;
   const { isJobVacancy, geoEligible, experienceOk, educationOk, cgpaOk, genderOk } = verdict;
   const passed = isJobVacancy && geoEligible && experienceOk && educationOk && cgpaOk && genderOk;
   return { ...verdict, wantedOk: true, passed, reason: passed ? "Eligible" : verdict.reason };

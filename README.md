@@ -62,6 +62,16 @@ The AI is instructed never to invent employers, dates, degrees, tools or numbers
 
 `.github/workflows/job_alert.yml` runs `npx tsx scripts/job_alert.ts` at 05:45 and 17:45 Bangladesh time (and on manual dispatch). It needs repository secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `GEMINI_API_KEY` (optionally `_1`…`_3`). Sent job IDs are stored in `data/notified_jobs.json`, which the workflow commits back so a job is never sent twice.
 
+## Jobs that are never shown
+
+These apply to both the web app and the Telegram alert (`src/services/jobs/blocked_jobs.ts`):
+
+- postings from the SME Careers platform;
+- sales and marketing roles, judged by the title (developer and data roles on sales or marketing products are kept). The alert's AI screen also checks the main duties;
+- jobs whose highest stated monthly salary is below Tk 18,000. Jobs with no stated figure, only a minimum, or pay in another currency are kept.
+
+The web app only hides these jobs; they stay in `data/`.
+
 ## Data
 
 All app data lives in `data/` as JSON files (git-ignored except `notified_jobs.json`): `jobs.json`, `saved.json`, `profile.json`, `career_profile.json`, `resumes.json`, `bd_govt_jobs.json`, `direct_jobs.json`, `memory.json`, `interviews.json`. Writes are atomic, so a crash cannot corrupt a file. Back the folder up if you care about your history.

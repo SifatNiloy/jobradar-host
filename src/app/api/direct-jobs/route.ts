@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStoredDirectJobs } from "@/lib/direct_jobs_storage";
+import { isBlockedJob } from "@/services/jobs/blocked_jobs";
+import { decodeHtmlEntities } from "@/lib/utils";
 import { DirectJob } from "@/types/direct_job";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +22,19 @@ export async function GET(req: NextRequest) {
     const sort = sp.get("sort") || "suitability";
     const pageSize = Math.min(60, Math.max(1, Number(sp.get("pageSize")) || 12));
 
-    const all = await getStoredDirectJobs();
+    const all = (await getStoredDirectJobs()).filter(
+      (j) =>
+        !isBlockedJob({
+          title: decodeHtmlEntities(j.title),
+          company: j.company,
+          description: decodeHtmlEntities(j.postSnippet || ""),
+          location: j.location,
+          country: "Bangladesh",
+          sourceName: j.sourceName,
+          sourceUrl: j.sourceUrl,
+          salaryText: j.salaryOrPay,
+        })
+    );
     const inWindow = all.filter((j) => j.postedDaysAgo <= maxDaysAgo);
 
     const matches = (j: DirectJob) =>

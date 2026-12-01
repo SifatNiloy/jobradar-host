@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStoredBdGovtJobs } from "@/lib/bd_govt_storage";
 import { calculateDaysRemaining } from "@/services/bd_govt/bd_govt_fetcher";
+import { isBlockedJob } from "@/services/jobs/blocked_jobs";
 import { BdGovtJob } from "@/types/bd_govt_job";
 
 export const dynamic = "force-dynamic";
@@ -27,10 +28,18 @@ export async function GET(req: NextRequest) {
     const sort = sp.get("sort") || "deadline_asc";
     const pageSize = Math.min(60, Math.max(1, Number(sp.get("pageSize")) || 12));
 
-    const all: Enriched[] = (await getStoredBdGovtJobs()).map((j) => ({
-      ...j,
-      daysRemaining: calculateDaysRemaining(j.deadline),
-    }));
+    const wanted = (await getStoredBdGovtJobs()).filter(
+      (j) =>
+        !isBlockedJob({
+          title: j.title,
+          company: j.organization,
+          description: j.description,
+          country: "Bangladesh",
+          sourceUrl: j.circularUrl,
+          salaryText: j.gradeOrSalary,
+        })
+    );
+    const all: Enriched[] = wanted.map((j) => ({ ...j, daysRemaining: calculateDaysRemaining(j.deadline) }));
 
     const isOpen = (j: Enriched) => j.daysRemaining >= 0;
     const isClosing = (j: Enriched) => j.daysRemaining >= 0 && j.daysRemaining <= 7;

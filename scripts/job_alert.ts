@@ -55,6 +55,7 @@ import { findOutsideDhakaBlock } from "../src/services/alert/location_rules";
 import { findStaleBlock } from "../src/services/alert/freshness_rules";
 import { CLOSED_POSTING, findUnwantedBlock } from "../src/services/alert/preference_rules";
 import { SeenJobs } from "../src/services/alert/duplicate_rules";
+import { findBlockedJob } from "../src/services/jobs/blocked_jobs";
 import { runPersonalizedSweeps } from "../src/services/alert/alert_sources";
 import { screenJobsWithAI } from "../src/services/alert/ai_screening";
 
@@ -808,6 +809,10 @@ export function unwrapAggregatorRepost(job: Job): void {
 
 /** Runs every deterministic blocker over the job text; returns the first one that fires. */
 export function findDeterministicBlocker(job: Job, category?: AlertCategoryId): RuleHit | null {
+  // SME Careers, sales / marketing and low salary: the same rules the web dashboard applies
+  const never = findBlockedJob(job);
+  if (never.blocked) return never;
+
   const senior = findSeniorTitle(job.title);
   if (senior.blocked) return senior;
 

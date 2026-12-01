@@ -9,6 +9,7 @@ import {
   matchesCountry,
   parseDeadlineFromText,
 } from "@/services/jobs/listing_rules";
+import { isBlockedJob } from "@/services/jobs/blocked_jobs";
 import { computeJobMatch } from "@/services/ai/scorer";
 import { decodeHtmlEntities } from "@/lib/utils";
 import { DATE_RANGE_HOURS } from "@/lib/job-options";
@@ -26,7 +27,7 @@ interface IndexedJob {
   job: Job;
   searchText: string;
   postedMs: number | null;
-  /** Static part of "is this listable": closed/junk/expired-by-deadline. Age is checked per query. */
+  /** Static part of "is this listable": closed/junk/blocked/expired-by-deadline. Age is checked per query. */
   staticallyListable: boolean;
   deadlineMs: number | null;
   snippet: string;
@@ -83,7 +84,11 @@ function buildIndex(): JobIndex {
         .toLowerCase(),
       postedMs: Number.isNaN(postedMs) ? null : postedMs,
       staticallyListable:
-        job.status !== "CLOSED" && job.status !== "EXPIRED" && !isJunkTitle(title) && !hasClosedPhrase(lowerFull),
+        job.status !== "CLOSED" &&
+        job.status !== "EXPIRED" &&
+        !isJunkTitle(title) &&
+        !hasClosedPhrase(lowerFull) &&
+        !isBlockedJob({ ...job, title, company: decodeHtmlEntities(job.company || ""), description }),
       deadlineMs: deadlineMs && !Number.isNaN(deadlineMs) ? deadlineMs : null,
       snippet: description.replace(/\s+/g, " ").slice(0, SNIPPET_LENGTH),
     };

@@ -26,7 +26,6 @@ export const ALERT_CANDIDATE = {
     "Stable, prestigious careers in Bangladeshi banks, telecoms and MNCs (MTO / graduate programs)",
     "Teaching Physics, Mathematics and ICT in Bangla- and English-medium schools and colleges",
     "Remote AI-training and evaluation gigs (STEM and Bangla) that pay in dollars from Dhaka",
-    "Revenue skills: paid ads, SEO / GEO (generative-engine optimisation) and B2B / tech sales",
     "Export trade and physical commerce in Bangladesh",
     "A salaried PhD or fully funded Master's in Europe (e.g. Germany) in CS, AI or Physics",
   ],

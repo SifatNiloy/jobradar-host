@@ -1,7 +1,7 @@
 import { isBankEmployer } from "./alert_categories";
 import { detectRequiredExperienceYears, normalizeForRules, RuleHit } from "./eligibility_rules";
 
-/** Jobs the candidate has asked not to receive. */
+/** Jobs the candidate has asked not to receive by Telegram (see also ../jobs/blocked_jobs.ts). */
 
 export const CLOSED_POSTING =
   /no longer accepting applications|not (?:currently )?accepting applications|(?:this )?(?:position|vacancy) has (?:already )?been filled/i;

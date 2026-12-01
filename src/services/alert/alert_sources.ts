@@ -28,7 +28,6 @@ const BDJOBS_CATEGORIES: Array<{ id: number; label: string; hint?: AlertCategory
   { id: 15, label: "Data Entry / Operator / BPO" },
   { id: 27, label: "Commercial / Export-Import" },
   { id: 3, label: "Supply Chain / Procurement" },
-  { id: 30, label: "Digital Marketing" },
 ];
 
 // Cross-category keyword searches on Bdjobs (MTO programs and analytics roles sit in many categories)
@@ -37,8 +36,6 @@ const BDJOBS_KEYWORDS = [
   "data analyst", "business analyst", "MIS", "analytics", "data scientist", "machine learning", "AI",
   "cyber security", "information security", "SOC", "network engineer", "system administrator", "IT officer",
   "physics", "mathematics", "ICT", "teacher", "lecturer", "instructor",
-  // Revenue skills
-  "business development", "B2B", "corporate sales", "digital marketing", "performance marketing", "SEO", "Google Ads",
   // Export trade & physical commerce
   "export", "import", "merchandiser", "e-commerce", "international trade",
 ];
@@ -58,8 +55,6 @@ const LINKEDIN_BD_KEYWORDS = [
   "IT Compliance", "IT Audit", "IT Officer", "Cloud Engineer",
   // Open to any background
   "Fresh Graduate", "Entry Level",
-  // Revenue skills
-  "Business Development Executive", "Digital Marketing Executive", "Performance Marketing", "SEO Specialist", "Corporate Sales",
   // Export trade & physical commerce
   "Export Executive", "Commercial Executive", "Merchandiser", "Supply Chain Officer", "E-commerce Executive",
 ];
@@ -70,8 +65,6 @@ const LINKEDIN_REMOTE_KEYWORDS = [
   "AI Security", "Junior Data Scientist",
   // AI STEM & Bangla evaluation
   "LLM Evaluator", "AI Tutor", "STEM Expert", "Bengali AI", "Bangla",
-  // Revenue skills
-  "SEO Specialist", "Performance Marketing", "Sales Development Representative", "Business Development Representative",
 ];
 
 // Salaried PhD positions (employment contracts in DE / NL / Nordics / CH / AT / BE)
@@ -151,11 +144,6 @@ const BROAD_WEB_QUERIES = [
   '"bKash" OR "BRAC Bank" OR "City Bank" OR "Eastern Bank" "management trainee" 2026',
   '"Standard Chartered" "International Graduate Programme" Bangladesh 2026',
   '"Grameenphone" "Next Business Leader" OR "management trainee" 2026',
-  // Revenue skills: paid ads, SEO / GEO, B2B sales
-  '"performance marketing" OR "paid ads" OR "media buyer" Dhaka hiring 2026',
-  '"SEO" OR "GEO" OR "generative engine optimization" specialist remote hiring 2026',
-  '"B2B sales" OR "business development representative" remote Asia 2026',
-  '"SaaS" "account executive" OR "SDR" Bangladesh 2026',
   // Export trade & physical commerce (Bangladesh)
   '"export" "commercial executive" OR "export executive" Dhaka 2026',
   '"merchandiser" OR "buying house" job Dhaka 2026',
