@@ -8316,5 +8316,602 @@
     "sourceUrl": "https://bdjobs.com/h/details/1562931",
     "notifiedAt": "2026-12-02T09:36:10.032Z",
     "status": "rejected"
+  },
+  {
+    "hash": "afd0cc60141397b4ce903d8529f13b3280400ce0444016830e60e9e6582fb903",
+    "title": "AI Developer",
+    "company": "Bin Omar Group",
+    "sourceUrl": "https://bdjobs.com/h/details/1562971",
+    "notifiedAt": "2026-12-03T14:00:06.533Z"
+  },
+  {
+    "hash": "6d5a7bc10d06a205a32065786f3a4a7df7f378a08bb8f0eab9032ae446cc7997",
+    "title": "#106 - Backend Software Engineer - Java/Kotlin, AWS & GraphQL",
+    "company": "Lifted (an Upwork Company)",
+    "sourceUrl": "https://himalayas.app/companies/lifted-an-upwork-company/jobs/106-backend-software-engineer-java-kotlin-aws-graphql-540743127?utm_source=api",
+    "notifiedAt": "2026-12-03T14:00:06.533Z"
+  },
+  {
+    "hash": "a25e32870a10056f127d3f81ad4905855463579b3e6b0daf08ee17ddab942c0d",
+    "title": "Assistant Software Engineer / Software Engineer",
+    "company": "A Reputed Company",
+    "sourceUrl": "https://bdjobs.com/h/details/1563636",
+    "notifiedAt": "2026-12-03T14:00:06.533Z"
+  },
+  {
+    "hash": "f92f91f8c87254036565351677279bf4432b523f4cdd41cb183013abfd574150",
+    "title": "Assistant IT Officer (Software)",
+    "company": "BGMEA University of Fashion and Technology (BUFT)",
+    "sourceUrl": "https://bdjobs.com/h/details/1563335",
+    "notifiedAt": "2026-12-03T14:00:06.533Z"
+  },
+  {
+    "hash": "8f35084ab49bf37ba9168db3614403c35daec82f01268053de8e4c07e8cb58a4",
+    "title": "Assistant IT Officer (Hardware)",
+    "company": "BGMEA University of Fashion and Technology (BUFT)",
+    "sourceUrl": "https://bdjobs.com/h/details/1562740",
+    "notifiedAt": "2026-12-03T14:00:06.533Z"
+  },
+  {
+    "hash": "79bc77dcb23835c92813c79ac9333549a03f5602e97beb10f20de759978859d2",
+    "title": "Cloud Solutions Engineer (AWS, Azure, Google Cloud): Full-Time, Remote - For Info Stream",
+    "company": "Bdjobs.com",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/cloud-solutions-engineer-aws-azure-google-cloud-full-time-remote-for-info-stream-job-id-1562852-at-bdjobs-com-4495476175",
+    "notifiedAt": "2026-12-03T14:00:06.533Z"
+  },
+  {
+    "hash": "a87de964225de9d59137a0810616d2e2eccf941d61050414a38ae7221a3f23f3",
+    "title": "Jr. Executive - IT Solutions",
+    "company": "Signature11 Ltd.",
+    "sourceUrl": "https://bdjobs.com/h/details/1563142",
+    "notifiedAt": "2026-12-03T14:00:06.533Z"
+  },
+  {
+    "hash": "09687356248979121fca25d7e465d1bffbdce609589e342a93fd17693d490a57",
+    "title": "Software Engineer I (Java Backend Engineering)",
+    "company": "Project 2morrow Software Ltd.",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/software-engineer-i-java-backend-engineering-at-project-2morrow-software-ltd-4496942295",
+    "notifiedAt": "2026-12-03T14:00:06.533Z"
+  },
+  {
+    "hash": "655706af3a5cbbdf1effb854185f023826dbd0d38924eba79559f1b37ba72712",
+    "title": "Linux Software Engineer - Ubuntu for Next-Gen Silicon (multiple roles and seniority levels)",
+    "company": "Canonical",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/linux-software-engineer-ubuntu-for-next-gen-silicon-multiple-roles-and-seniority-levels-at-canonical-4487861723",
+    "notifiedAt": "2026-12-03T14:00:08.454Z"
+  },
+  {
+    "hash": "e321aff6b347be8cc107b1cb05c4809a5b5b008a423d2346af253bf51ff38a23",
+    "title": "Technical Support Engineer",
+    "company": "EcomSniper BD",
+    "sourceUrl": "https://bdjobs.com/h/details/1563591",
+    "notifiedAt": "2026-12-03T14:00:08.454Z"
+  },
+  {
+    "hash": "a90db81d3355fc81e5eace27f2681669b4c3254c549f279d626080d7c2a3bb86",
+    "title": "Business Analyst",
+    "company": "Orange Business Development Ltd. (Orangebd)",
+    "sourceUrl": "https://bdjobs.com/h/details/1563438",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "415659d11cc1aa9190f336fbf51c5e4e3e9eaec55e8aa77ee6037b8f84f4227b",
+    "title": "Customer Service Officer (Bank Asia PLC Agent Outlet)",
+    "company": "Creatic International",
+    "sourceUrl": "https://bdjobs.com/h/details/1563456",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "850f655fa5b0817942d8b40127780c3104c15e2b401c858f61d99efa2888296b",
+    "title": "Associate",
+    "company": "A Reputed Bank",
+    "sourceUrl": "https://bdjobs.com/h/details/1563069",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "fea7e8e5915f606a93a6218a699582b6bdd5ae5aaa9aa320ac5a2ac29e56133f",
+    "title": "১৫০ পদে বাংলাদেশ ব্যাংক নিয়োগ বিজ্ঞপ্তি ২০২৬ Bangladesh Bank ...",
+    "company": "Bangladesh Bank (Central Bank)",
+    "sourceUrl": "https://bdgovtjob.net/bangladesh-bank-job-circular/",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "fb36f7d231168c4b1ffe161a0d63b578ebe86e5bcdf3b03afa1e69dfd786efb4",
+    "title": "বাংলাদেশ ব্যাংক নিয়োগ Bangladesh Bank Job Circular 2026",
+    "company": "Bangladesh Bank (Central Bank)",
+    "sourceUrl": "https://www.banglacyber.com/bangladesh-bank-job-circular/",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "fb9c27465abce10119b9964cfdb8f0b5b167080cd2748920fafded6a6444f4ba",
+    "title": "বিজ্ঞান শিক্ষক (পদার্থ ও রসায়ন)",
+    "company": "Little Angels Seminary (Zindapark)",
+    "sourceUrl": "https://bdjobs.com/h/details/1563509",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "2cac64a6b4950ce2b4695db7e49e3ad11c755c05d27fa5e52361ca01e81d7757",
+    "title": "Teacher (English Medium)",
+    "company": "IBSB",
+    "sourceUrl": "https://bdjobs.com/h/details/1562556",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "e33375c279fac0e1aad9259af11bd735dbbe31b40fdcbc68f6a581b14374c80d",
+    "title": "Teacher",
+    "company": "Park Int`l School & College",
+    "sourceUrl": "https://bdjobs.com/h/details/1562751",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "9614d2a25219c0ee8d4be23fcf0ce523de14c17d8dbd98426e88c7014346f3f6",
+    "title": "AI/Robotics Teacher(Full Time/Part-time)",
+    "company": "Canadian Trillinium International School",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/ai-robotics-teacher-full-time-part-time-at-canadian-trillinium-international-school-4496295023",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "3843d9f1ad35f6878247b7376c46e0f6845f67fb721988436ca8236bf5d6ebff",
+    "title": "Physics Coaching Center. Physics Lecturer",
+    "company": "Phyxotic Physics | Dhaka",
+    "sourceUrl": "https://www.facebook.com/Phyxotic/",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "2d80c2d2bdd1db45b36277d094b5703bab82a1d1be51c5bbf0dfabccc22a256c",
+    "title": "Purchase Officer / Purchase Engineer",
+    "company": "Strong Real Estate Ltd.",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/purchase-officer-purchase-engineer-at-strong-real-estate-ltd-4497100863",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "dd5918fddc08718455854c219dbd10b0cf0060bdb9e71480b0489e6088d2aba6",
+    "title": "Visa Processing Officer (Fast World Countries)",
+    "company": "ARFBD TOUR & TRAVELS",
+    "sourceUrl": "https://bdjobs.com/h/details/1562957",
+    "notifiedAt": "2026-12-03T14:00:08.455Z"
+  },
+  {
+    "hash": "984cdec97191fb96e264c78b13646848afcf8d628934fbb9590f4d6e67afbf45",
+    "title": "Research and Development Officer, Computer Science and Engineering",
+    "company": "Independent University, Bangladesh (IUB)",
+    "sourceUrl": "https://bdjobs.com/h/details/1563469",
+    "notifiedAt": "2026-12-03T14:00:10.341Z"
+  },
+  {
+    "hash": "82c6f30c3285522df3ba6e9b9bdfc56562655d2a0901beda5f1ac8f35124223f",
+    "title": "Data Scientist GenAI",
+    "company": "Prima",
+    "sourceUrl": "https://it.linkedin.com/jobs/view/data-scientist-genai-at-prima-4494179725",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "99ca86d13051875bb24c7c92cf1afe03369be3c262fea7771c0d8b76c0df0a02",
+    "title": "Data Engineer",
+    "company": "Fullstory",
+    "sourceUrl": "https://jobs.ashbyhq.com/fullstory/90e5e445-c726-4a0a-95eb-6787ca809ce0",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "c3423360353e001d80c446ca58fc88cf67fcd3abd6b80b64377571af44b9e1b6",
+    "title": "শিক্ষক নিয়োগ বিজ্ঞপ্তি | Facebook",
+    "company": "শিক্ষক নিয়োগ বিজ্ঞপ্তি",
+    "sourceUrl": "https://www.facebook.com/groups/1558700581231394/",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "6840921889ee2cfb3608e6cde03f8657f0a410011cbda96262be175d3588ab7c",
+    "title": "Physics Subject Matter Expert - AI Content Specialist",
+    "company": "Alignerr",
+    "sourceUrl": "https://himalayas.app/companies/alignerr/jobs/physics-subject-matter-expert-ai-content-specialist?utm_source=api",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "dbd5805c79f2b781d48b6a6179688f22123ec31b11298e7dd448faf528d2f119",
+    "title": "PhD Candidate in Computer Graphics for Digital Heritage Twins",
+    "company": "NTNU Norwegian University of Science and Technology",
+    "sourceUrl": "https://euraxess.ec.europa.eu/jobs/484967",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "34d2f2d40d2fe2051c6006629171fe7a995ad90d343bc078dda9b2a838d5c836",
+    "title": "PhD Candidate in Material Appearance Capture",
+    "company": "NTNU Norwegian University of Science and Technology",
+    "sourceUrl": "https://euraxess.ec.europa.eu/jobs/484964",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "3b51a9796dc8cc9623ea01d120500be91bfe8d1855cd17309079b69f127a574f",
+    "title": "PhD Candidate in Spectral Imaging for Conservation Science",
+    "company": "NTNU Norwegian University of Science and Technology",
+    "sourceUrl": "https://euraxess.ec.europa.eu/jobs/484957",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "9369d20f3418a64d144911329f0d0ca7b57f24a003b5f61e0d0b8bfb8c90fba9",
+    "title": "Applied AI Scientist (Ph.D.) - Munich On Site",
+    "company": "Autobrains Technologies",
+    "sourceUrl": "https://de.linkedin.com/jobs/view/applied-ai-scientist-ph-d-munich-on-site-at-autobrains-technologies-4497153018",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "6c6447e4ce530b91f96778fd0c7dbc0a45843ed0e7d06dbab771f2fe9af0350a",
+    "title": "Research Associate in Physical Metallurgy (PhD Position, m/f/d)",
+    "company": "Department Artificial Intelligence in Biomedical Engineering - AIBE@FAU",
+    "sourceUrl": "https://de.linkedin.com/jobs/view/research-associate-in-physical-metallurgy-phd-position-m-f-d-at-department-artificial-intelligence-in-biomedical-engineering-aibe%40fau-4497145462",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "a1da7aedb2e996923f93bc6f7ed3c399754c410f5a3a727691da164044c6e66b",
+    "title": "PhD Student in the field of Plasticity Homology in Wurtzite Semiconductors",
+    "company": "EPFL CED Centre d'Employabilité et de Développement / Employability and Development Center",
+    "sourceUrl": "https://ch.linkedin.com/jobs/view/phd-student-in-the-field-of-plasticity-homology-in-wurtzite-semiconductors-at-epfl-ced-centre-d-employabilit%C3%A9-et-de-d%C3%A9veloppement-employability-and-development-center-4495493403",
+    "notifiedAt": "2026-12-03T14:00:12.218Z"
+  },
+  {
+    "hash": "57d7858b8e993d3d9a93b5a9603581284e51a22cdd3b0f057e25d618be3bfb37",
+    "title": "Phd Position (w/m/d) - Intelligent & Responsible Information Systems",
+    "company": "Karlsruhe Institute of Technology (KIT)",
+    "sourceUrl": "https://de.linkedin.com/jobs/view/phd-position-w-m-d-intelligent-responsible-information-systems-at-karlsruhe-institute-of-technology-kit-4496284396",
+    "notifiedAt": "2026-12-03T14:00:14.105Z"
+  },
+  {
+    "hash": "9da405b8d718212741901159c3668c4fad78431605356bf98146f8a66e84c6dc",
+    "title": "Doctoral Researcher (AI-Driven Design of Energy-Efficient RF Circuits) / Väitöskirjatutkija (energiatehokkaiden RF-piirien tekoälyavusteinen suunnittelu)",
+    "company": "Tampere University",
+    "sourceUrl": "https://fi.linkedin.com/jobs/view/doctoral-researcher-ai-driven-design-of-energy-efficient-rf-circuits-v%C3%A4it%C3%B6skirjatutkija-energiatehokkaiden-rf-piirien-teko%C3%A4lyavusteinen-suunnittelu-at-tampere-university-4496293472",
+    "notifiedAt": "2026-12-03T14:00:14.105Z"
+  },
+  {
+    "hash": "df0d816358767fb259ffd019e7ea4a7088e8e90ce0e3c5a1b9c78a3ba1cc2f97",
+    "title": "Packing & Labeling Trainer",
+    "company": "nextjobz",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/packing-labeling-trainer-at-nextjobz-4485857884",
+    "notifiedAt": "2026-12-03T13:58:01.145Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "f37de4293659ad22d1d6350258397c2c73526a84fb0859474647539db717bc58",
+    "title": "DevSecOps Expert & Mentor (DevOps & Cloud Security)",
+    "company": "WeDevSecOps",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/devsecops-expert-mentor-devops-cloud-security-at-wedevsecops-4497125640",
+    "notifiedAt": "2026-12-03T13:58:01.156Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "07f52633c7ecef17011b8ec8bf910db1daa2f0145ebf31563d46f0801fe1f97d",
+    "title": "Software Engineer - Technical Document Reviewer",
+    "company": "Gramian Consulting",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/software-engineer-technical-document-reviewer-at-gramian-consulting-4498153634",
+    "notifiedAt": "2026-12-03T13:58:01.157Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "9702a508558b5ac7974812543d5fce426e10f4dd88017f53391ac1d09c176e42",
+    "title": "Full Stack Magento Developer",
+    "company": "Strativ AB",
+    "sourceUrl": "https://bd.linkedin.com/jobs/view/full-stack-magento-developer-at-strativ-ab-4495405533",
+    "notifiedAt": "2026-12-03T13:58:18.780Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "7483f71736cd8e3d985babbab4690495523797c975b14bd4c89ac2d23e55d461",
+    "title": "Mathematics Teacher, IBDP & WACE",
+    "company": "Australian International School  (AusIS)",
+    "sourceUrl": "https://bdjobs.com/h/details/1562913",
+    "notifiedAt": "2026-12-03T13:58:18.780Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "8e4125f7d86af66e0236c3c7a4d0f5f7b3d1f684faccdfd47f4cc3a162219fbe",
+    "title": "Communication Officer",
+    "company": "Somadhan Event Management",
+    "sourceUrl": "https://bdjobs.com/h/details/1562591",
+    "notifiedAt": "2026-12-03T13:58:18.780Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "14bb548c9558def5f12c6b4526e5dc76c869b730532b15e4dadffe80bf78d143",
+    "title": "Assistant Engineer (Civil)",
+    "company": "Bangladesh University of Business and Technology (BUBT)",
+    "sourceUrl": "https://bdjobs.com/h/details/1563177",
+    "notifiedAt": "2026-12-03T13:58:18.780Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "94b2bdd757ff9009d631cca7a1962791479fd29889b41c71f5b2998224236a6c",
+    "title": "Executive/Sr. Executive - IT & MIS",
+    "company": "JCX Developments Ltd.",
+    "sourceUrl": "https://bdjobs.com/h/details/1563207",
+    "notifiedAt": "2026-12-03T13:58:18.780Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "5038e19fee4348bcb3550f9b8c4bc4c49b5e0b18a7522d22956102db72707321",
+    "title": "Senior Executive - Procurement And Purchase",
+    "company": "Step Footwear & Accessories Co Ltd",
+    "sourceUrl": "https://bdjobs.com/h/details/1563264",
+    "notifiedAt": "2026-12-03T13:58:18.780Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "33a4c86aebff0c11ac18766fc70c6a7749335cb07d8a9f2556e9378912510361",
+    "title": "Wealth Associate - IDLC Finance PLC.",
+    "company": "IDLC Finance PLC",
+    "sourceUrl": "https://bdjobs.com/h/details/1563258",
+    "notifiedAt": "2026-12-03T13:58:18.780Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "06882869d3cdbb7e217520e735beef01c55164e2200a66bbadf1fcf518f879e2",
+    "title": "Executive (International Business Operation)",
+    "company": "Delta Pharma Ltd.",
+    "sourceUrl": "https://bdjobs.com/h/details/1563312",
+    "notifiedAt": "2026-12-03T13:58:18.780Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "fd7482ff707cd5b38dfaca01dad78b491207ca8198dcf64e3bfeecf1fc9c9975",
+    "title": "Data Analyst, Growth and Enablement",
+    "company": "MicroSourcing",
+    "sourceUrl": "https://ph.linkedin.com/jobs/view/data-analyst-growth-and-enablement-at-microsourcing-4440300299",
+    "notifiedAt": "2026-12-03T13:58:22.789Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "9468b5c936d716597a18a3862600379ba1060faf1f9e29ce22950291ff334de6",
+    "title": "Data Analyst",
+    "company": "Dedalus",
+    "sourceUrl": "https://es.linkedin.com/jobs/view/data-analyst-at-dedalus-4494931847",
+    "notifiedAt": "2026-12-03T13:58:22.792Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "7cb6ba6183ca88971bb4ea90a702126ec5f58a475db216be3bc759d94a8c7e40",
+    "title": "SOC/Incident Report Analyst",
+    "company": "Benesch Law",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/soc-incident-report-analyst-at-benesch-law-4497237551",
+    "notifiedAt": "2026-12-03T13:58:22.795Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "489727e770cbba125f6c87306ec6d7e664fa302e79fc350b854ca8bb11d85cde",
+    "title": "Security Engineer (L1)",
+    "company": "NTT DATA, Inc.",
+    "sourceUrl": "https://in.linkedin.com/jobs/view/security-engineer-l1-at-ntt-data-inc-4413365702",
+    "notifiedAt": "2026-12-03T13:58:22.795Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "10e4b8da0d65f0438d54527c16cd9b45d0901c1e159fc9b680496da572794eb3",
+    "title": "Machine Learning Engineer",
+    "company": "Evlo AI",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/machine-learning-engineer-at-evlo-ai-4496654285",
+    "notifiedAt": "2026-12-03T13:58:22.798Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "6eb0a28407c21b9aa19e3144baf3ffc653f3225f6ba2533bea07891bae0e0c6f",
+    "title": "Clinical Rater",
+    "company": "Discover International",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/clinical-rater-at-discover-international-4494890718",
+    "notifiedAt": "2026-12-03T13:58:22.799Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "198a04cdd0405654ed0a35696f24730d1a713e2428f273f531767c762b69c62c",
+    "title": "Data Engineer (Natural Gas)",
+    "company": "Kpler",
+    "sourceUrl": "https://jobs.lever.co/kpler/e61ceaf6-c5b2-4eff-a38e-93922cc5d373",
+    "notifiedAt": "2026-12-03T13:58:29.853Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "326dc078e92f080c30ceff679844540d8380e4d801fe8dc6aa8b65e4f21c6d92",
+    "title": "Data Labeler",
+    "company": "QinetiQ US",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/data-labeler-at-qinetiq-us-4496524527",
+    "notifiedAt": "2026-12-03T13:58:29.853Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "ee1dfd076ce78e68a930af1fafe899da76b2ac4c42aec69873516fd5d6b493b0",
+    "title": "AI Data Operations Engineer [Labeling Specialist] (A213080)",
+    "company": "AI Rudder",
+    "sourceUrl": "https://id.linkedin.com/jobs/view/ai-data-operations-engineer-labeling-specialist-a213080-at-ai-rudder-4496596652",
+    "notifiedAt": "2026-12-03T13:58:29.853Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "7dcc111ee10c6d19159942a27417538c0d70e1975967df8235203ea8cee7f44e",
+    "title": "Data Annotator",
+    "company": "AppLab Systems, Inc",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/data-annotator-at-applab-systems-inc-4496972611",
+    "notifiedAt": "2026-12-03T13:58:36.748Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "c0790582e5810dba30251640ba391d9f6b914b661d0aef797d1897f31b2dcf18",
+    "title": "Medior SOC Analyst",
+    "company": "Vanderlande",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/medior-soc-analyst-at-vanderlande-4487806613",
+    "notifiedAt": "2026-12-03T13:58:36.750Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "447720d9012c920c019d9ee8be27ab0364136cccc7ffbc0f0a73a79d84c273c6",
+    "title": "SOC L2 Analyst - Cybersecurity Technology Consulting",
+    "company": "EY",
+    "sourceUrl": "https://id.linkedin.com/jobs/view/soc-l2-analyst-cybersecurity-technology-consulting-at-ey-4385048485",
+    "notifiedAt": "2026-12-03T13:58:36.751Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "3449c7d1a51f85299bc5a76dce78880d650820f9262230fda306f50b4c0a3f85",
+    "title": "Power BI Data Analyst",
+    "company": "EPAM Systems",
+    "sourceUrl": "https://cl.linkedin.com/jobs/view/power-bi-data-analyst-at-epam-systems-4496932628",
+    "notifiedAt": "2026-12-03T13:58:36.751Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "65d204e61203b54b22862b4582de76515dd159c996c3b23e9029b9ed7268fc7a",
+    "title": "Software Engineer I, Fullstack (Disputes Platform)",
+    "company": "Affirm",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/software-engineer-i-fullstack-disputes-platform-at-affirm-4497276447",
+    "notifiedAt": "2026-12-03T13:58:36.754Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "8f0910b490a298b5378bacc84f9a8b6b1e84b1f9de36da054866b8efaf9a5e78",
+    "title": "Software Engineer I",
+    "company": "Nike",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/software-engineer-i-at-nike-4498153085",
+    "notifiedAt": "2026-12-03T13:58:36.757Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "d19bf550a05bbbd689eb6f69474c45c4bf92a83287434abcfbff31bffb4cc8f3",
+    "title": "DevOps Engineer",
+    "company": "BWE",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/devops-engineer-at-bwe-4481749845",
+    "notifiedAt": "2026-12-03T13:58:36.757Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "e4be9f3a79e5e3bd96b8fcf59c3e2bbe2c2504356c1e1b49716130184e4cf246",
+    "title": "Full Stack Software Engineer – Produktentwicklung & Kundenbetreuung (m/w/d)",
+    "company": "BlitzSimple SA",
+    "sourceUrl": "https://www.arbeitnow.ch/jobs/companies/blitzsimple-sa/full-stack-software-engineer-produktentwicklung-kundenbetreuung-porza-42868",
+    "notifiedAt": "2026-12-03T13:58:36.760Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "9c24286890fce5f2bfc68814bfbffc6a899c6354d38f018024319493536a6c8e",
+    "title": "SOC Tier 3 Analyst (GTS - Command Centre)",
+    "company": "OCBC",
+    "sourceUrl": "https://sg.linkedin.com/jobs/view/soc-tier-3-analyst-gts-command-centre-at-ocbc-4428196729",
+    "notifiedAt": "2026-12-03T13:58:53.427Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "89dbd70c07240a09eeb4e140bc44fd6cc54da5933311c466496e5a607d69f4fb",
+    "title": "Data Scientist",
+    "company": "Clarios",
+    "sourceUrl": "https://sk.linkedin.com/jobs/view/data-scientist-at-clarios-4481280030",
+    "notifiedAt": "2026-12-03T13:58:53.427Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "2d31a3b50c1d3c0ecb0e3e1cb979980d58a7d4b9c6bad1028bd1f6ef97bdd3cc",
+    "title": "Remote Cloud DevOps & SRE Engineer at Zact Inc.",
+    "company": "We Work Remotely",
+    "sourceUrl": "https://weworkremotely.com/remote-jobs/zact-inc-cloud-devops-sre-engineer",
+    "notifiedAt": "2026-12-03T13:58:53.427Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "036b2410459753e8bed4af1b9d154afb23e3a712e63eb07ca3a8faac37872702",
+    "title": "DevOps Engineer",
+    "company": "Samaritan's Purse",
+    "sourceUrl": "https://www.linkedin.com/jobs/view/devops-engineer-at-samaritan-s-purse-4489993692",
+    "notifiedAt": "2026-12-03T13:58:53.427Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "4663a621b3fea666f16930066cfd69d5a46eb21b43b3c43723dc617e9fb71831",
+    "title": "AI Forward Deployed Engineer",
+    "company": "Dtact",
+    "sourceUrl": "https://www.arbeitnow.nl/jobs/companies/dtact/ai-forward-deployed-engineer-anywhere-in-the-netherlands-302057",
+    "notifiedAt": "2026-12-03T13:58:53.427Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "bf06bc8dccadb58492524831fb4ae68541144728786751d00393a7f6dd1f3641",
+    "title": "184899 Research staff with a university degree (non-PhD)",
+    "company": "Universidade de Vigo",
+    "sourceUrl": "https://euraxess.ec.europa.eu/jobs/484969",
+    "notifiedAt": "2026-12-03T13:58:53.427Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "d639249d0172db2a87ee6791a2b5d1f183df2a6089f09a6f0ec828b511ab2064",
+    "title": "Senior Executive (Procurement)",
+    "company": "Prayas Group",
+    "sourceUrl": "https://bdjobs.com/h/details/1563338",
+    "notifiedAt": "2026-12-03T13:59:20.984Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "6e6be06c9f7c18a98e19b88537ecfbdb9079b3d4e59aed40bcf9498b54802dc8",
+    "title": "Executive (Sourcing), Design Center",
+    "company": "100% Export Oriented Group of Companies",
+    "sourceUrl": "https://bdjobs.com/h/details/1563463",
+    "notifiedAt": "2026-12-03T13:59:20.984Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "55c27950aed107c8b600debbac632125de2acbe5ca9f5d00f03184264c6d6801",
+    "title": "Officer / Associate Officer – MIS & Digitalization",
+    "company": "Ambala Foundation",
+    "sourceUrl": "https://bdjobs.com/h/details/1563562",
+    "notifiedAt": "2026-12-03T13:59:20.984Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "9d614b4d9e145bb781665d6fd3b11189b48a7757f39fe04abe8e40d693b259f3",
+    "title": "Relationship Officer (Bank Asia PLC Agent Outlet)",
+    "company": "Creatic International",
+    "sourceUrl": "https://bdjobs.com/h/details/1563476",
+    "notifiedAt": "2026-12-03T13:59:20.984Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "87ddfad79bc87c74229916280f6464e62aace6d45a9f1b3f0edbc975310a25f8",
+    "title": "এক্সিকিউটিভ / সিনিয়র এক্সিকিউটিভ - সাপ্লাই চেইন ম্যানেজমেন্ট (SCM)",
+    "company": "SEKA Logistics Ltd.",
+    "sourceUrl": "https://bdjobs.com/h/details/1563566",
+    "notifiedAt": "2026-12-03T13:59:20.984Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "69751349bd8e146595a9e9e77d79b24450aba5eeb0a2391e61e24a45e38eadfe",
+    "title": "Admissions Officer",
+    "company": "Royal Canadian International School Bangladesh",
+    "sourceUrl": "https://bdjobs.com/h/details/1562109",
+    "notifiedAt": "2026-12-03T13:59:20.984Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "bf1f2ccb9f3bcb41765c7070abc3623f2993f14ce0bb7acf1d823713c9b05da0",
+    "title": "Python Developer (Ecuador)",
+    "company": "Anyone AI",
+    "sourceUrl": "https://himalayas.app/companies/anyone-ai/jobs/python-developer-ecuador-1901815810?utm_source=api",
+    "notifiedAt": "2026-12-03T13:59:20.992Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "99c1ac1762568fbabf096ee431cc7f79c9f19f81764df5f5cb30d7875d0ae4e7",
+    "title": "Staff Site Reliability Engineer",
+    "company": "Adikteev",
+    "sourceUrl": "https://www.arbeitnow.fr/jobs/companies/adikteev/remote-staff-site-reliability-engineer-paris-421510",
+    "notifiedAt": "2026-12-03T14:00:05.253Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "c7e04546d52c0eb0ca88d0a6f3f36af213ff51d0decdc89b6162b913daa2203f",
+    "title": "Data Scientist",
+    "company": "Applied Systems",
+    "sourceUrl": "https://himalayas.app/companies/applied-systems/jobs/data-scientist?utm_source=api",
+    "notifiedAt": "2026-12-03T14:00:05.253Z",
+    "status": "rejected"
+  },
+  {
+    "hash": "10c4f2dc2a949c35823879c1d78097277dfce24aa434420040a619fb9a87b5bc",
+    "title": "Linux DevOps Engineer (Rif. 2026-285)",
+    "company": "aizoOn Technology Consulting",
+    "sourceUrl": "https://it.linkedin.com/jobs/view/linux-devops-engineer-rif-2026-285-at-aizoon-technology-consulting-4475228416",
+    "notifiedAt": "2026-12-03T14:00:05.253Z",
+    "status": "rejected"
   }
 ]
