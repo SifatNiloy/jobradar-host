@@ -13,7 +13,6 @@ export type AlertCategoryId =
   | "teaching"
   | "trade_commerce"
   | "remote_gig"
-  | "europe_study"
   | "open_background";
 
 export interface AlertCategoryMeta {
@@ -33,7 +32,6 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { id: "teaching", label: "Teaching (Math / Physics / ICT)", emoji: "📚" },
   { id: "trade_commerce", label: "Export Trade & Physical Commerce", emoji: "🚢" },
   { id: "remote_gig", label: "AI STEM & Bangla Evaluation / Annotation Gigs", emoji: "🧪" },
-  { id: "europe_study", label: "Salaried PhD & Funded Master's in Europe", emoji: "🇪🇺" },
   { id: "open_background", label: "Open to Any Background", emoji: "🧭" },
 ];
 
@@ -49,11 +47,6 @@ export interface ClassifiableJob {
   country?: string | null;
   sourceName?: string | null;
   sourceUrl?: string | null;
-}
-
-/** True for categories whose jobs are located abroad by design (relocation, not remote work). */
-export function isRelocationCategory(id: AlertCategoryId): boolean {
-  return id === "europe_study";
 }
 
 export interface CategoryDecision {
@@ -78,15 +71,10 @@ const OTHER_LANGUAGE_GIG =
 const OTHER_DOMAIN_EXPERT =
   /\b(?:finance|financial|accounting|legal|law|medical|medicine|nursing|healthcare|clinical|chemistry|biology|pharma(?:cy|ceutical)?|doctor|dentist|psychology|economics|marketing|history|philosophy)\s+(?:expert|specialist|trainer|tutor|reviewer|writer|annotator)\b/i;
 
-// ── Europe: salaried PhD positions & fully-funded Master's
-const EUROPE_STUDY_TITLE =
+// ── PhD positions, doctoral studentships and Master's scholarships: the candidate does not want these
+const ACADEMIC_STUDY_TITLE =
   /\bph\.?\s?d\b|doctoral|doctorate|pre-?doctoral|promotionsstelle|wissenschaftliche[rn]?\s+mitarbeiter|early[- ]stage researcher|\besr\b|first stage researcher|studentship|erasmus mundus|\bdaad\b|fully[- ]funded (?:master|msc|m\.sc|scholarship)|master'?s? (?:scholarship|fellowship)|scholarships? for (?:master|msc)|funded master|joint master/i;
-const POSTDOC = /post-?doc|postdoctoral|post-doctoral|tenure|professor|\bw[123]\b|habilitation/i;
-const EUROPE_LOCATION =
-  /germany|deutschland|netherlands|holland|belgium|luxembourg|france|switzerland|austria|italy|spain|portugal|ireland|united kingdom|\buk\b|england|scotland|wales|sweden|norway|denmark|finland|iceland|estonia|latvia|lithuania|poland|czech|slovakia|slovenia|croatia|hungary|romania|bulgaria|greece|cyprus|malta|berlin|munich|münchen|hamburg|aachen|karlsruhe|stuttgart|darmstadt|heidelberg|tübingen|tubingen|dresden|bonn|freiburg|delft|amsterdam|eindhoven|leiden|utrecht|groningen|twente|zurich|zürich|lausanne|geneva|basel|vienna|wien|graz|stockholm|uppsala|lund|gothenburg|linköping|copenhagen|aarhus|odense|oslo|trondheim|bergen|helsinki|espoo|tampere|leuven|ghent|paris|grenoble|barcelona|madrid|milan|rome|turin|lisbon|porto|dublin|edinburgh|glasgow|oxford|london|manchester|tallinn|tartu|warsaw|prague|europe|european|euraxess|erasmus|\bdaad\b/i;
-// Fields that fit an M.Sc. Computer Science + B.Sc. Physics profile
-const EUROPE_STUDY_FIELD =
-  /computer|informatic|\bai\b|artificial intelligence|machine learning|deep learning|data science|data-driven|\bnlp\b|natural language|language model|\bllm|computer vision|robotic|physics|quantum|mathemat|statistic|software|cyber ?security|information security|computer security|\bhpc\b|high[- ]performance comput|computational|signal processing|information (?:technology|systems|science|retrieval)|algorithms?\b|photonic|semiconductor|electrical engineering|autonomous systems|neural/i;
+const ACADEMIC_STUDY_SOURCE = /euraxess|academicpositions|findaphd|phdportal/i;
 
 // ── Export trade & physical commerce (goods, sourcing, supply chain, e-commerce operations)
 const TRADE_TITLE =
@@ -222,20 +210,10 @@ export function classifyAlertCategory(job: ClassifiableJob, hint?: AlertCategory
     return { category: null, rejection: "Government post (only state-owned bank jobs are included)" };
   }
 
-  // 0. Salaried PhD / funded Master's in Europe (only when the post is actually in Europe,
-  //    so "Data Scientist (PhD preferred)" in Dhaka is classified normally below)
-  const europeHint = hint === "europe_study";
-  const studyTitle = EUROPE_STUDY_TITLE.test(title) || (europeHint && /researcher|research (?:assistant|associate|fellow)/i.test(title));
-  if (studyTitle && !POSTDOC.test(title)) {
-    const locText = `${job.location || ""} ${job.country || ""} ${company} ${job.sourceUrl || ""}`;
-    const vagueLocation = !(job.location || "").trim() || /remote|worldwide|anywhere/i.test(job.location || "");
-    const inEurope = europeHint || EUROPE_LOCATION.test(locText) || (vagueLocation && EUROPE_LOCATION.test(job.description || ""));
-    if (inEurope) {
-      if (!EUROPE_STUDY_FIELD.test(`${title} ${job.description || ""}`)) {
-        return { category: null, rejection: "PhD / Master's outside CS, AI, Physics or Math" };
-      }
-      return { category: "europe_study" };
-    }
+  // 0. PhD positions ("PhD Candidate", "Applied AI Scientist (Ph.D.)"), doctoral studentships and
+  //    Master's scholarships are never alerted, wherever they are posted
+  if (ACADEMIC_STUDY_TITLE.test(title) || ACADEMIC_STUDY_SOURCE.test(sourceText)) {
+    return { category: null, rejection: "PhD / doctoral position or study scholarship" };
   }
 
   // 1. Remote AI-training / annotation / language gigs (before AI so "AI Trainer" lands here)

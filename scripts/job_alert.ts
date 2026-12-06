@@ -41,7 +41,6 @@ import {
   AlertCategoryId,
   classifyAlertCategory,
   getCategoryMeta,
-  isRelocationCategory,
 } from "../src/services/alert/alert_categories";
 import {
   findCgpaBlock,
@@ -830,9 +829,7 @@ export function findDeterministicBlocker(job: Job, category?: AlertCategoryId): 
   }
 
   const text = `${job.title}\n${job.description || ""}`;
-  // PhD / Master's posts state contract lengths ("a 4-year position"), not required experience
-  const checks = category === "europe_study" ? [findCgpaBlock, findDegreeMismatch] : [findExperienceBlock, findCgpaBlock, findDegreeMismatch];
-  for (const check of checks) {
+  for (const check of [findExperienceBlock, findCgpaBlock, findDegreeMismatch]) {
     const hit = check(text);
     if (hit.blocked) return hit;
   }
@@ -947,7 +944,7 @@ function formatDeadline(deadline?: string | null): string {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
 }
 
-const SKILL_MATCH_CATEGORIES: AlertCategoryId[] = ["ai_ml", "software_it", "data_analytics", "cyber_infra", "remote_gig", "europe_study"];
+const SKILL_MATCH_CATEGORIES: AlertCategoryId[] = ["ai_ml", "software_it", "data_analytics", "cyber_infra", "remote_gig"];
 
 function formatJobEntry(entry: ApprovedJob, num: number): string {
   const { job, category } = entry;
@@ -1244,9 +1241,9 @@ export async function runJobAlertScan() {
       continue;
     }
 
-    // Filter 4: geography: Bangladesh, remote open to Bangladesh, or a Europe PhD / Master's
+    // Filter 4: geography: Bangladesh or remote open to Bangladesh
     const isBD = isBangladeshJob(job);
-    if (!isBD && !isRelocationCategory(decision.category)) {
+    if (!isBD) {
       if (isUSRestrictedLocation(job.location, job.country)) {
         reject("Location restricted to another country", job);
         continue;
@@ -1281,7 +1278,7 @@ export async function runJobAlertScan() {
 
   // ── Phase 2 + 3: in priority order, enrich thin descriptions, re-check rules and run the AI
   // eligibility screen, until MAX_ALERTS_PER_RUN are approved.
-  // BD jobs fail open when the AI is unavailable; remote / Europe jobs fail closed (deferred).
+  // BD jobs fail open when the AI is unavailable; remote jobs fail closed (deferred).
   const screeningDeadline = RUN_STARTED_AT + SCREENING_DEADLINE_MS;
   const queues = {
     bd: candidates.filter((c) => c.isBD).sort(priorityCompare),
@@ -1341,17 +1338,17 @@ export async function runJobAlertScan() {
 
     const ready: Candidate[] = [];
     for (const c of slice) {
-      if (!c.isBD && !isRelocationCategory(c.category) && hasGeoExclusionPattern(c.job.description || "")) {
+      if (!c.isBD && hasGeoExclusionPattern(c.job.description || "")) {
         reject("Geo restriction in full description", c.job, true);
         rememberRejection(c);
         continue;
       }
-      if (!c.isBD && !isRelocationCategory(c.category) && isUnverifiedForeignListing(c.job)) {
+      if (!c.isBD && isUnverifiedForeignListing(c.job)) {
         aiDeferred++; // Not saved: checked again next run, when the description may load
         console.log(`   ⏸️  [Location unverified, deferred] "${c.job.title}" at ${c.job.company}`);
         continue;
       }
-      if (!c.isBD && !isRelocationCategory(c.category) && isForeignOnlyListing(c.job)) {
+      if (!c.isBD && isForeignOnlyListing(c.job)) {
         reject("Listed in another country with no sign it hires from abroad", c.job, true);
         rememberRejection(c);
         continue;

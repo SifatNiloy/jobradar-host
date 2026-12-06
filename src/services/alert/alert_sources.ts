@@ -3,7 +3,6 @@ import { fetchBDJobsSweep } from "../jobs/sources/bdjobs";
 import { searchLinkedInGuestJobs, LinkedInGuestQuery } from "../jobs/sources/linkedin";
 import { fetchTeletalkBankCirculars } from "../jobs/sources/teletalk_banks";
 import { fetchDDGJobs } from "../jobs/sources/ddg_search";
-import { fetchEuraxessDoctoralOffers } from "../jobs/sources/euraxess";
 import { AlertCategoryId } from "./alert_categories";
 
 /**
@@ -65,22 +64,6 @@ const LINKEDIN_REMOTE_KEYWORDS = [
   "AI Security", "Junior Data Scientist",
   // AI STEM & Bangla evaluation
   "LLM Evaluator", "AI Tutor", "STEM Expert", "Bengali AI", "Bangla",
-];
-
-// Salaried PhD positions (employment contracts in DE / NL / Nordics / CH / AT / BE)
-const LINKEDIN_EUROPE_QUERIES: LinkedInGuestQuery[] = [
-  { keywords: "PhD Machine Learning", location: "Germany" },
-  { keywords: "PhD Computer Science", location: "Germany" },
-  { keywords: "Doctoral Researcher", location: "Germany" },
-  { keywords: "PhD Physics", location: "Germany" },
-  { keywords: "PhD Candidate", location: "Netherlands" },
-  { keywords: "PhD Position", location: "Sweden" },
-  { keywords: "PhD", location: "Switzerland" },
-  { keywords: "PhD", location: "Denmark" },
-  { keywords: "PhD", location: "Norway" },
-  { keywords: "PhD", location: "Finland" },
-  { keywords: "PhD", location: "Belgium" },
-  { keywords: "PhD", location: "Austria" },
 ];
 
 const BROAD_WEB_QUERIES = [
@@ -148,14 +131,6 @@ const BROAD_WEB_QUERIES = [
   '"export" "commercial executive" OR "export executive" Dhaka 2026',
   '"merchandiser" OR "buying house" job Dhaka 2026',
   '"Amazon" "virtual assistant" OR "account manager" e-commerce Bangladesh 2026',
-  // Salaried PhD & funded Master's in Europe
-  'site:euraxess.ec.europa.eu PhD "machine learning" OR "artificial intelligence"',
-  'site:academicpositions.com PhD "machine learning" OR "computer science"',
-  '"PhD position" "machine learning" OR "artificial intelligence" Germany 2026 salary TV-L',
-  '"doctoral researcher" "computer science" OR physics Netherlands OR Sweden OR Denmark 2026',
-  '"Erasmus Mundus" scholarship "artificial intelligence" OR "data science" OR "computer science" 2027',
-  '"DAAD" scholarship master "computer science" OR "data science" Bangladesh 2027',
-  'site:mpg.de OR site:helmholtz.de PhD position computer science OR physics 2026',
 ];
 
 export interface SweepOptions {
@@ -188,23 +163,13 @@ export async function runPersonalizedSweeps(options: SweepOptions): Promise<Swee
       timeWindow: `r${windowSeconds}`,
       concurrency: 5,
     });
-    const europe = await searchLinkedInGuestJobs(LINKEDIN_EUROPE_QUERIES, {
-      pageOffsets: [0, 25],
-      timeWindow: `r${windowSeconds}`,
-      concurrency: 4,
-    });
     return [
       ...general.map((raw) => ({ raw, origin: "LinkedIn (personalized)" }) as SweepJob),
-      ...europe.map((raw) => ({ raw, origin: "LinkedIn (Europe PhD)" }) as SweepJob),
     ];
   })();
 
   const teletalkTask = fetchTeletalkBankCirculars({ sinceDays: options.sinceDays }).then((jobs) =>
     jobs.map((raw) => ({ raw, origin: "Teletalk Alljobs", hint: "banking" as AlertCategoryId }) as SweepJob)
-  );
-
-  const euraxessTask = fetchEuraxessDoctoralOffers({ pages: 12, sinceDays: options.sinceDays }).then((jobs) =>
-    jobs.map((raw) => ({ raw, origin: "EURAXESS", hint: "europe_study" as AlertCategoryId }) as SweepJob)
   );
 
   const webTask = fetchDDGJobs({
@@ -217,8 +182,8 @@ export async function runPersonalizedSweeps(options: SweepOptions): Promise<Swee
     budgetSec: options.searchBudgetSec,
   }).then((jobs) => jobs.map((raw) => ({ raw, origin: "Web & Facebook search" }) as SweepJob));
 
-  const labels = ["Bdjobs sweep", "LinkedIn personalized", "Teletalk banks", "Web & Facebook search", "EURAXESS (Europe PhD)"];
-  const settled = await Promise.allSettled([bdjobsTask, linkedInTask, teletalkTask, webTask, euraxessTask]);
+  const labels = ["Bdjobs sweep", "LinkedIn personalized", "Teletalk banks", "Web & Facebook search"];
+  const settled = await Promise.allSettled([bdjobsTask, linkedInTask, teletalkTask, webTask]);
 
   const out: SweepJob[] = [];
   settled.forEach((s, i) => {

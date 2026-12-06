@@ -27,7 +27,6 @@ export const ALERT_CANDIDATE = {
     "Teaching Physics, Mathematics and ICT in Bangla- and English-medium schools and colleges",
     "Remote AI-training and evaluation gigs (STEM and Bangla) that pay in dollars from Dhaka",
     "Export trade and physical commerce in Bangladesh",
-    "A salaried PhD or fully funded Master's in Europe (e.g. Germany) in CS, AI or Physics",
   ],
   /** Current situation, used to make notes relevant right now. */
   situation:
