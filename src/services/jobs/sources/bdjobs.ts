@@ -1,5 +1,6 @@
 import { EmploymentType, RawDiscoveredJob, RemoteType, SeniorityLevel } from "@/types/job";
 import { isJobInTrack } from "../track_matcher";
+import { ALERT_CANDIDATE } from "../../alert/candidate_profile";
 
 export interface BDJobsFetchOptions {
   skills?: string[];
@@ -269,8 +270,8 @@ export async function fetchBDJobs(options: BDJobsFetchOptions = {}): Promise<Raw
     const jobObj = mapBdjobsItem(item);
     if (!jobObj) continue;
 
-    // Filter out jobs explicitly requiring > 4 years experience at source
-    if (jobObj.experienceMin !== null && jobObj.experienceMin !== undefined && jobObj.experienceMin > 4) {
+    // Filter out jobs explicitly requiring 4 or more years of experience at source
+    if (jobObj.experienceMin !== null && jobObj.experienceMin !== undefined && jobObj.experienceMin > ALERT_CANDIDATE.maxRequiredExperienceYears) {
       continue;
     }
 

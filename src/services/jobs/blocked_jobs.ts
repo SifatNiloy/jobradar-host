@@ -1,9 +1,10 @@
-import { normalizeForRules, RuleHit } from "../alert/eligibility_rules";
+import { findExperienceBlock, findFemaleOnlyBlock, normalizeForRules, RuleHit } from "../alert/eligibility_rules";
 
 /**
  * Jobs the user never wants to see, on the web dashboard or in the Telegram alert:
- * SME Careers postings, sales / marketing roles, and jobs whose highest stated salary is
- * below MIN_MONTHLY_SALARY_BDT. Stored data is not deleted; these jobs are only hidden.
+ * SME Careers postings, sales / marketing and customer service / support roles, female-only
+ * postings, jobs that require 4 or more years of experience, and jobs whose highest stated
+ * salary is below MIN_MONTHLY_SALARY_BDT. Stored data is not deleted; these jobs are only hidden.
  */
 
 export const MIN_MONTHLY_SALARY_BDT = 18000;
@@ -66,6 +67,23 @@ function isSalesOrMarketing(title: string): boolean {
   const t = normalizeForRules(title).replace(NOT_A_SALES_WORD, " ");
   if (SALES_ENGINEERING.test(t)) return true;
   return SALES_OR_MARKETING.test(t) && !TECHNICAL_TITLE.test(t);
+}
+
+// ─── Customer service and customer support roles (judged by the title) ───────
+
+const CUSTOMER_SERVICE = new RegExp(
+  [
+    "\\bcustomers?\\s*(?:service|support|care|success|experience|relations?|satisfaction|happiness)\\b",
+    "\\bclients?\\s*(?:service|support|care|relations?|servicing)\\b",
+    "\\b(?:call|contact|customer)\\s*cent(?:er|re)\\b|\\bhelp\\s*line\\b|\\bhotline\\b",
+    "\\b(?:live\\s*)?chat\\s*(?:support|agent|operator|executive|representative)\\b",
+    "\\bsupport\\s*(?:agent|representative|rep|associate)\\b|\\b(?:cs|cx)\\s*(?:executive|agent|officer|representative|associate)\\b",
+    "গ্রাহক\\s*সেবা|কাস্টমার\\s*(?:সার্ভিস|কেয়ার|কেয়ার|সাপোর্ট)|কল\\s*সেন্টার",
+  ].join("|")
+);
+
+function isCustomerService(title: string): boolean {
+  return CUSTOMER_SERVICE.test(normalizeForRules(title));
 }
 
 // ─── Salary ──────────────────────────────────────────────────────────────────
@@ -170,6 +188,13 @@ export function findBlockedJob(job: ScreenableJob): RuleHit {
   if (isSalesOrMarketing(job.title)) {
     return { blocked: true, reason: "Sales or marketing role", evidence: job.title };
   }
+  if (isCustomerService(job.title)) {
+    return { blocked: true, reason: "Customer service or support role", evidence: job.title };
+  }
+  const femaleOnly = findFemaleOnlyBlock(job.title, job.description || "");
+  if (femaleOnly.blocked) return femaleOnly;
+  const experience = findExperienceBlock(`${job.title}\n${job.description || ""}`);
+  if (experience.blocked) return experience;
   const salary = highestMonthlySalaryBdt(job);
   if (salary !== null && salary < MIN_MONTHLY_SALARY_BDT) {
     return {

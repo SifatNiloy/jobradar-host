@@ -399,7 +399,7 @@ Return a valid JSON object strictly matching this schema with NO markdown code f
  * living in Dhaka, Bangladesh:
  * 0. Real Job Vacancy check: Deterministically and via AI rejects articles, guides, software downloads.
  * 1. Location / Geo check: Bangladesh local or genuine 100% worldwide remote.
- * 2. Seniority / Experience check: Max 4 years experience limit (rejects Senior, Lead, 5+ yrs exp).
+ * 2. Seniority / Experience check: Max 3 years experience limit (rejects Senior, Lead, 4+ yrs exp).
  */
 export async function verifyJobSuitabilityWithAI(job: {
   title: string;
@@ -472,10 +472,10 @@ The candidate has THREE STRICT MANDATORY CRITERIA:
      b) 100% Worldwide Remote (hires internationally anywhere in the world as contractor / B2B / Employer of Record like Deel/Remote.com)
    - STRICTLY REJECT any job that specifies or restricts hiring to a specific foreign country or region (e.g. US only, Europe only, UK only, Canada only, India only, UAE/United Arab Emirates only, Singapore only, Australia only, Latin America only) even if the title or text says 'Remote' or 'Contract'. A remote role restricted to UAE or India CANNOT be worked from Dhaka, Bangladesh!
 
-2. SENIORITY & EXPERIENCE LIMIT (MAX 4 YEARS EXP):
+2. SENIORITY & EXPERIENCE LIMIT (MAX 3 YEARS EXP):
    - The candidate is a JUNIOR with 2 years of experience.
-   - If the job explicitly requires MORE THAN 4 YEARS of experience (e.g. 5+ years, 6+ years, 7+ years, 8+ years, 10+ years), or is strictly a Senior / Lead / Principal / Staff level role: IT MUST BE REJECTED.
-   - Only junior, entry-level, associate, or mid-level roles requiring 0 to 4 years of experience are acceptable.
+   - If the job explicitly requires 4 OR MORE YEARS of experience (e.g. 4 years, at least 4 years, 4+ years, 4-6 years, 5+ years, 8+ years), or is strictly a Senior / Lead / Principal / Staff level role: IT MUST BE REJECTED.
+   - Only junior, entry-level, associate, or mid-level roles requiring 0 to 3 years of experience are acceptable.
 
 Analyze this post:
 Job Title: ${job.title}

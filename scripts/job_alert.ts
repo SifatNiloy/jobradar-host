@@ -45,8 +45,6 @@ import {
 import {
   findCgpaBlock,
   findDegreeMismatch,
-  findExperienceBlock,
-  findFemaleOnlyBlock,
   findSeniorTitle,
   RuleHit,
 } from "../src/services/alert/eligibility_rules";
@@ -808,15 +806,13 @@ export function unwrapAggregatorRepost(job: Job): void {
 
 /** Runs every deterministic blocker over the job text; returns the first one that fires. */
 export function findDeterministicBlocker(job: Job, category?: AlertCategoryId): RuleHit | null {
-  // SME Careers, sales / marketing and low salary: the same rules the web dashboard applies
+  // SME Careers, sales / marketing, customer service, female-only, 4+ years of experience and
+  // low salary: the same rules the web dashboard applies
   const never = findBlockedJob(job);
   if (never.blocked) return never;
 
   const senior = findSeniorTitle(job.title);
   if (senior.blocked) return senior;
-
-  const femaleOnly = findFemaleOnlyBlock(job.title, job.description || "");
-  if (femaleOnly.blocked) return femaleOnly;
 
   // Industries, role types and closed postings the candidate does not want
   const unwanted = findUnwantedBlock(job, category);
@@ -829,7 +825,7 @@ export function findDeterministicBlocker(job: Job, category?: AlertCategoryId): 
   }
 
   const text = `${job.title}\n${job.description || ""}`;
-  for (const check of [findExperienceBlock, findCgpaBlock, findDegreeMismatch]) {
+  for (const check of [findCgpaBlock, findDegreeMismatch]) {
     const hit = check(text);
     if (hit.blocked) return hit;
   }

@@ -15,8 +15,8 @@ export const ALERT_CANDIDATE = {
     bachelorCgpaBelow: 3.0,
   },
   experienceYears: 2,
-  /** Postings that require MORE than this many years of experience are skipped. */
-  maxRequiredExperienceYears: 4,
+  /** Postings that require MORE than this many years of experience are skipped ("4 years", "4+ years"). */
+  maxRequiredExperienceYears: 3,
   languages: ["English (fluent)", "Bengali (native)"],
   /** Career interests, included in the AI screening prompt. */
   interests: [

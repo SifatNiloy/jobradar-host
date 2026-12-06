@@ -69,7 +69,7 @@ CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is
    (c) it explicitly requires Bengali / Bangla speakers, or explicitly offers visa sponsorship to international applicants.
    Otherwise FALSE. A job listed under a specific foreign country or city (e.g. "Campinas, Brazil", "Denver, CO", "Egypt") is restricted to that place unless (b) or (c) applies, even if it is remote. A description that never says where applicants may live does NOT satisfy (b). Also FALSE for US only, EU/UK right to work, India only, pay quoted only in another country's local currency, a team limited to one country ("join our US team"), or security clearance.
 3. experienceOk: compare the MINIMUM required years with ${ALERT_CANDIDATE.maxRequiredExperienceYears}, never with the candidate's own years (stretch applications are wanted). FALSE only when the minimum is greater than ${ALERT_CANDIDATE.maxRequiredExperienceYears} or the role is explicitly senior/lead/principal/head level.
-   Examples: "2 years" → TRUE, "3 years" → TRUE, "at least 3 years" → TRUE, "3-5 years" → TRUE (minimum 3), "4+ years" → TRUE, "5+ years" → FALSE, "6-8 years" → FALSE.
+   Examples: "2 years" → TRUE, "3 years" → TRUE, "at least 3 years" → TRUE, "3-5 years" → TRUE (minimum 3), "3+ years" → TRUE, "4 years" → FALSE, "at least 4 years" → FALSE, "4+ years" → FALSE, "4-6 years" → FALSE, "5+ years" → FALSE.
    Age limits are not experience. "Preferred" experience never fails.
 4. educationOk: FALSE only if the posting REQUIRES a field the candidate clearly lacks and leaves no room for Physics or Computer Science (e.g. "BBA/MBA in Finance", "B.Pharm", "MBBS", "B.Sc. in Civil Engineering", "LLB", "CA/ACCA", "Diploma in Engineering only", "Hifz").
    TRUE for: any discipline; any Bachelor's/Master's; science / STEM / "Science or Mathematics" (Physics IS a science); Physics; CSE / CS / IT / ICT / Software / EEE / ETE / "Computer Science & Engineering", including "B.Sc. in CSE" or "Bachelor's in CSE/EEE" (the candidate's M.Sc. in Computer Science is accepted for these by most employers); "or related / equivalent field".
@@ -85,7 +85,8 @@ CHECKS (answer each per job). Do NOT judge how relevant or attractive the job is
    (f) the posting says it no longer accepts applications;
    (g) it is a sales or marketing role of any kind: its title or main duties are selling, sales targets, business development, lead generation, digital or field marketing, SEO / paid ads or brand promotion. A developer or data role on a sales or marketing product is NOT in (g);
    (h) the highest monthly salary it states is below Tk ${MIN_MONTHLY_SALARY_BDT} (BDT). A salary that is unstated, negotiable, only a minimum, or in another currency is NOT in (h);
-   (i) it is posted by the platform "SME Careers".
+   (i) it is posted by the platform "SME Careers";
+   (j) it is a customer service or customer support role of any kind: customer service / care / support / success / experience, client service, call or contact centre, helpline, live chat or support agent. This applies to bank jobs too.
    Bank jobs ("is_bank": true) are exempt from (a), (b) and (c).
 passed = all seven are TRUE.
 reason = one short sentence naming the blocker, or "Eligible".
@@ -141,7 +142,7 @@ function parseVerdicts(raw: string, size: number): Array<AiScreenVerdict | null>
 }
 
 /**
- * The model sometimes fails "4+ years" by comparing it with the candidate's own experience.
+ * The model sometimes fails "3+ years" by comparing it with the candidate's own experience.
  * When the posting's stated minimum is within the limit, the number wins.
  */
 export function applyExperienceLimit(verdict: AiScreenVerdict, description: string): AiScreenVerdict {
@@ -155,7 +156,7 @@ export function applyExperienceLimit(verdict: AiScreenVerdict, description: stri
 
 /** The bank exemption covers the industry, parlour and clerical rules only; every other refusal stands. */
 export function applyBankExemption(verdict: AiScreenVerdict, job: AiScreenInput): AiScreenVerdict {
-  if (verdict.wantedOk || !isBankJob(job) || /devops|design|accepting|closed|filled|sales|selling|marketing|business development|salary|sme careers/i.test(verdict.reason)) return verdict;
+  if (verdict.wantedOk || !isBankJob(job) || /devops|design|accepting|closed|filled|sales|selling|marketing|business development|salary|sme careers|customer|client service|call cent|contact cent|helpline|support agent/i.test(verdict.reason)) return verdict;
   const { isJobVacancy, geoEligible, experienceOk, educationOk, cgpaOk, genderOk } = verdict;
   const passed = isJobVacancy && geoEligible && experienceOk && educationOk && cgpaOk && genderOk;
   return { ...verdict, wantedOk: true, passed, reason: passed ? "Eligible" : verdict.reason };
