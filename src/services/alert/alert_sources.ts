@@ -7,7 +7,7 @@ import { AlertCategoryId } from "./alert_categories";
 
 /**
  * Personalized sweeps for the Telegram alert. They cover what the tech-track discovery
- * engine cannot: Bangladeshi banks, management-trainee programs, Math/Physics/ICT teaching,
+ * engine cannot: Bangladeshi banks, management-trainee programs,
  * any-background posts (incl. Facebook groups), cybersecurity / enterprise IT, analytics,
  * and remote AI-training / annotation gigs.
  */
@@ -21,7 +21,6 @@ export interface SweepJob {
 // Bdjobs functional categories swept completely (ids verified against the Bdjobs API)
 const BDJOBS_CATEGORIES: Array<{ id: number; label: string; hint?: AlertCategoryId }> = [
   { id: 2, label: "Bank / Non-Bank Financial Institution", hint: "banking" },
-  { id: 4, label: "Education / Training" },
   { id: 8, label: "IT & Telecommunication" },
   { id: 13, label: "Research / Consultancy" },
   { id: 15, label: "Data Entry / Operator / BPO" },
@@ -34,15 +33,12 @@ const BDJOBS_KEYWORDS = [
   "management trainee", "trainee", "graduate", "any discipline", "fresher", "probationary officer",
   "data analyst", "business analyst", "MIS", "analytics", "data scientist", "machine learning", "AI",
   "cyber security", "information security", "SOC", "network engineer", "system administrator", "IT officer",
-  "physics", "mathematics", "ICT", "teacher", "lecturer", "instructor",
+  "ICT",
   // Export trade & physical commerce
   "export", "import", "merchandiser", "e-commerce", "international trade",
 ];
 
 const LINKEDIN_BD_KEYWORDS = [
-  // Teaching
-  "Physics Teacher", "Mathematics Teacher", "ICT Teacher", "Computer Science Teacher", "Science Teacher",
-  "Physics Lecturer", "Computer Science Lecturer", "Programming Instructor", "Robotics Instructor",
   // Management trainee & graduate programs
   "Management Trainee", "Graduate Trainee", "Trainee Officer", "Probationary Officer", "Young Professional",
   // Banking
@@ -68,19 +64,12 @@ const LINKEDIN_REMOTE_KEYWORDS = [
 
 const BROAD_WEB_QUERIES = [
   // Facebook groups & pages (Bangladesh)
-  'site:facebook.com "physics teacher" Dhaka',
-  'site:facebook.com "math teacher" OR "mathematics teacher" Dhaka',
-  'site:facebook.com "ICT teacher" Dhaka',
-  'site:facebook.com "শিক্ষক নিয়োগ" পদার্থবিজ্ঞান',
-  'site:facebook.com "শিক্ষক নিয়োগ" গণিত',
-  'site:facebook.com "শিক্ষক নিয়োগ" আইসিটি',
   'site:facebook.com "management trainee" Bangladesh 2026',
   'site:facebook.com "any discipline" job Dhaka 2026',
   'site:facebook.com "যেকোনো বিষয়" নিয়োগ বিজ্ঞপ্তি 2026',
   'site:facebook.com/groups "we are hiring" Dhaka "fresh graduate"',
   'site:facebook.com/groups hiring "data analyst" Dhaka',
   'site:facebook.com/groups hiring "SOC analyst" OR "cyber security" Bangladesh',
-  'site:linkedin.com/posts "hiring" "physics teacher" OR "math teacher" Dhaka',
   'site:linkedin.com/posts "hiring" "management trainee" Bangladesh',
   // Bank circulars (public & private)
   '"bank" "job circular" 2026 officer Bangladesh',
@@ -89,10 +78,6 @@ const BROAD_WEB_QUERIES = [
   '"Probationary Officer" bank Bangladesh 2026',
   '"Management Trainee Officer" bank Bangladesh 2026',
   '"Senior Officer" "Sonali Bank" OR "Janata Bank" OR "Agrani Bank" OR "Rupali Bank" circular 2026',
-  // English & Bangla medium schools
-  '"physics teacher" "english medium" Dhaka 2026',
-  '"math teacher" "english medium" Dhaka 2026',
-  '"Cambridge" OR "Edexcel" school "physics teacher" Dhaka',
   // Telecom / MNC graduate programs and analytics
   '"Grameenphone" OR "Robi" OR "Banglalink" "management trainee" 2026',
   '"Unilever" OR "BAT" OR "Nestle" OR "Reckitt" "management trainee" Bangladesh 2026',

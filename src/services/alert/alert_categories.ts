@@ -10,7 +10,6 @@ export type AlertCategoryId =
   | "cyber_infra"
   | "mto_trainee"
   | "banking"
-  | "teaching"
   | "trade_commerce"
   | "remote_gig"
   | "open_background";
@@ -29,7 +28,6 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { id: "data_analytics", label: "Data & Analytics", emoji: "📊" },
   { id: "mto_trainee", label: "MNC & Bank MTO / Graduate Programs", emoji: "🎓" },
   { id: "banking", label: "Bank Jobs", emoji: "🏦" },
-  { id: "teaching", label: "Teaching (Math / Physics / ICT)", emoji: "📚" },
   { id: "trade_commerce", label: "Export Trade & Physical Commerce", emoji: "🚢" },
   { id: "remote_gig", label: "AI STEM & Bangla Evaluation / Annotation Gigs", emoji: "🧪" },
   { id: "open_background", label: "Open to Any Background", emoji: "🧭" },
@@ -80,22 +78,11 @@ const ACADEMIC_STUDY_SOURCE = /euraxess|academicpositions|findaphd|phdportal/i;
 const TRADE_TITLE =
   /export|import|\bexim\b|commercial (?:executive|officer|assistant|manager|associate)|international (?:trade|business|sales|marketing)|foreign trade|trade (?:operations|finance|executive|officer|specialist|associate)|sourcing|procurement|purchase (?:executive|officer)|supply chain|\bscm\b|logistics|shipping|freight|customs|merchandis|buying house|e-?commerce (?:operations|executive|specialist|manager|associate|officer)|amazon (?:seller|account|fba|virtual assistant|\bva\b|store)|marketplace (?:executive|specialist|operations|manager)|shopify|product listing|catalog(?:ue)? (?:executive|specialist)|inventory (?:executive|officer|analyst|controller)|business operations|operations executive|trade compliance|l\/c|letter of credit/i;
 
+// ── Teaching posts (schools, colleges, universities, coaching centres): the candidate does not want these
 const TEACHING_TITLE =
-  /\b(teachers?|teaching|lecturer|instructor|tutor|educator|faculty|demonstrator|academic coordinator)\b|শিক্ষক|শিক্ষিকা|প্রভাষক|প্রশিক্ষক/i;
-
-// "Instructor" / "Tutor" / "Educator" are also used for driving, safety, fitness or vocational trainers,
-// so those titles only count as teaching when a Math / Physics / ICT subject is named
-const CLASSROOM_TEACHER_TITLE = /\b(teachers?|teaching|lecturer)\b|শিক্ষক|শিক্ষিকা|প্রভাষক/i;
-
-// Subjects the candidate can teach (B.Sc. Physics + M.Sc. Computer Science)
-const TEACHING_RELEVANT_SUBJECT =
-  /math|physics|\bict\b|computer|programming|coding|robotics|\bstem\b|science|\bcse\b|information technology|গণিত|পদার্থ|বিজ্ঞান|আইসিটি|কম্পিউটার|তথ্য ও যোগাযোগ/i;
-
-// "Social science" etc. contain the word "science" but are not teachable subjects for the candidate
-const NON_STEM_SCIENCE = /(?:social|political|library|health|food|environmental|veterinary|animal|earth|sports|home|domestic|military|islamic) science/gi;
-
-const TEACHING_OTHER_SUBJECT =
-  /english|bangla|bengali|arabic|islam|quran|qur'an|hadith|history|geography|biology|chemistry|botany|zoology|accounting|accounts|economics|business|commerce|finance|\bart\b|drawing|music|dance|physical education|\bpe\b|swimming|sports|yoga|karate|martial|fitness|religion|hindi|urdu|french|chinese|japanese|korean|german|ielts|toefl|\besl\b|spoken|social science|civics|home economics|agriculture|\blaw\b|medicine|nursing|pharmacy|psychology|sociology|marketing|management|special (?:&|and )?inclusive|special education|kindergarten|nursery|montessori|play ?group|pre-?play|early (?:years|childhood)|pre-?primary|pre-?school|\bkg\b|road safety|driving|quran|ইংরেজি|বাংলা|আরবি|ইসলাম|রসায়ন|জীববিজ্ঞান|হিসাববিজ্ঞান|অর্থনীতি|কুরআন/i;
+  /\b(teachers?|teaching|lecturer|instructor|tutor|educator|faculty|demonstrator|academic coordinator|professor|headmaster|head teacher)\b|শিক্ষক|শিক্ষিকা|প্রভাষক|প্রশিক্ষক|অধ্যাপক/i;
+// "AI Tutor" / "Physics Tutor" on Outlier, Mindrift etc. is AI-training work, not teaching
+const AI_TRAINING_TUTOR = /\bai\b|\bllm\b|rlhf|model|annotat/i;
 
 const MTO_TITLE =
   /management trainee|\bmto\b|graduate trainee|trainee officer|probationary officer|young professional|graduate (?:program|programme|development|scheme)|international graduate|leadership (?:development )?program|leadership trainee|future leaders?|next business leader|\bnbl\b|\buflp\b|management development (?:program|programme)|\bmdp\b|executive trainee|trainee executive|management associate|associate trainee|trainee analyst|\bgtp\b|\bmt\b(?: program| programme)/i;
@@ -155,42 +142,6 @@ export function hasAnyBackgroundSignal(text: string): boolean {
   return ANY_BACKGROUND_SIGNAL.test(text);
 }
 
-// School types and language-skill phrases are not subjects ("English medium school", "fluent in English")
-const SCHOOL_TYPE_PHRASES =
-  /(?:english|bangla|bengali) (?:medium|version)|english[- ]speaking|fluent (?:in )?english|english (?:proficiency|communication|language skills?|skills?)|ইংলিশ ভার্সন|ইংরেজি মাধ্যম|বাংলা মাধ্যম/gi;
-
-const OTHER_SUBJECT_WORDS =
-  "english|bangla|bengali|arabic|islamic studies|islam|quran|history|geography|biology|chemistry|botany|zoology|accounting|economics|business studies|commerce|finance|art|drawing|music|dance|physical education|religion|hindi|urdu|french|social science|civics|home economics|agriculture|psychology|sociology";
-
-// Explicit subject statements inside a description: "English teacher", "teacher for Chemistry", "Subject: Biology"
-const OTHER_SUBJECT_PHRASE = new RegExp(
-  `\\b(?:${OTHER_SUBJECT_WORDS})\\s+(?:teachers?|lecturers?|instructors?|tutors?|teaching)\\b` +
-    `|\\b(?:teachers?|lecturers?|instructors?|tutors?)\\s+(?:for|of|in)\\s+(?:the\\s+)?(?:${OTHER_SUBJECT_WORDS})\\b` +
-    `|\\bsubjects?\\s*[:-]?\\s*(?:${OTHER_SUBJECT_WORDS})\\b` +
-    `|(?:ইংরেজি|বাংলা|আরবি|ইসলাম|রসায়ন|জীববিজ্ঞান|হিসাববিজ্ঞান|অর্থনীতি)\\s*(?:বিষয়ে|বিষয়ের)?\\s*শিক্ষক`,
-  "i"
-);
-
-function teachingDecision(job: ClassifiableJob): CategoryDecision {
-  const rawTitle = job.title.replace(SCHOOL_TYPE_PHRASES, " ");
-  const rawDesc = (job.description || "").replace(SCHOOL_TYPE_PHRASES, " ");
-  const title = rawTitle.replace(NON_STEM_SCIENCE, " ");
-  const desc = rawDesc.replace(NON_STEM_SCIENCE, " ");
-
-  const isRelevant = (text: string) => TEACHING_RELEVANT_SUBJECT.test(text) || IT_ACRONYM.test(text);
-  const otherSubject = { category: null, rejection: "Teaching post for a subject outside Math / Physics / ICT" };
-
-  if (isRelevant(title)) return { category: "teaching" };
-  if (TEACHING_OTHER_SUBJECT.test(rawTitle)) return otherSubject;
-  // Generic title ("Assistant Teacher", "Lecturer"): look at the description
-  if (isRelevant(desc)) return { category: "teaching" };
-  if (OTHER_SUBJECT_PHRASE.test(rawDesc)) return otherSubject;
-  if (!CLASSROOM_TEACHER_TITLE.test(job.title)) {
-    return { category: null, rejection: "Instructor / tutor post without a Math / Physics / ICT subject" };
-  }
-  return { category: "teaching" };
-}
-
 /**
  * Assigns the job to one of the candidate's alert categories.
  * @param hint category suggested by the source (e.g. Bdjobs "Bank/NBFI" sweep)
@@ -216,7 +167,12 @@ export function classifyAlertCategory(job: ClassifiableJob, hint?: AlertCategory
     return { category: null, rejection: "PhD / doctoral position or study scholarship" };
   }
 
-  // 1. Remote AI-training / annotation / language gigs (before AI so "AI Trainer" lands here)
+  // 1. Teaching posts are never alerted
+  if (TEACHING_TITLE.test(title) && !AI_TRAINING_TUTOR.test(title) && !REMOTE_GIG_PLATFORM.test(sourceText)) {
+    return { category: null, rejection: "Teaching post" };
+  }
+
+  // 2. Remote AI-training / annotation / language gigs (before AI so "AI Trainer" lands here)
   if (REMOTE_GIG_TITLE.test(title) || (REMOTE_GIG_PLATFORM.test(sourceText) && !SOFTWARE_IT_TITLE.test(title))) {
     if (OTHER_LANGUAGE_GIG.test(title)) {
       return { category: null, rejection: "Language gig for a language other than Bengali / English" };
@@ -225,11 +181,6 @@ export function classifyAlertCategory(job: ClassifiableJob, hint?: AlertCategory
       return { category: null, rejection: "Domain-expert gig outside Physics / Math / CS" };
     }
     return { category: "remote_gig" };
-  }
-
-  // 2. Teaching (math / physics / ICT only)
-  if (TEACHING_TITLE.test(title)) {
-    return teachingDecision(job);
   }
 
   // 3. Management trainee & graduate programs (banks, telcos, MNCs)
