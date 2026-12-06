@@ -58,6 +58,9 @@ export interface CategoryDecision {
 const REMOTE_GIG_TITLE =
   /annotat|label(?:l)?(?:er|ing)\b|ai trainer|ai tutor|ai training|model trainer|\brater\b|evaluator|evaluation (?:specialist|analyst|expert|associate)|\bgrader\b|llm (?:evaluat|review|train)|(?:bengali|bangla) (?:content|data|ai|prompt|quality|editor|evaluat|specialist)|\brlhf\b|transcri|search quality|content moderat|\bmoderator\b|data collection|speech data|voice (?:data|recording|actor)|(?:bengali|bangla) (?:language|speaker|linguist|expert|translator|writer|annotator|reviewer)|linguist|translator|translation|localization|prompt writer|ai writer|subject matter expert|\bsme\b|expert (?:reviewer|contributor)|(?:physics|math(?:ematics)?|stem|coding|python|computer science) (?:expert|specialist|tutor|reviewer)|online tutor|remote tutor|micro ?task|crowd ?work/i;
 
+// Platforms the candidate never wants alerts from (their posts still show on the web dashboard)
+const BLOCKED_ALERT_PLATFORM = /super[\s._-]?annotate/i;
+
 const REMOTE_GIG_PLATFORM =
   /dataannotation|outlier\.ai|outlier ai|mindrift|alignerr|remotasks|scale ai|scale\.com|toloka|\bappen\b|telus (?:international|digital)|oneforma|clickworker|prolific|welocalize|\blxt\b|\brws\b|defined\.ai|surge ?ai|invisible tech|micro1|mercor|turing\.com|handshake ai|lionbridge|translated\.com/i;
 
@@ -159,6 +162,10 @@ export function classifyAlertCategory(job: ClassifiableJob, hint?: AlertCategory
   const bank = hint === "banking" || isBankEmployer(company, title);
   if (!bank && GOVERNMENT_POST.test(`${title} ${company}`)) {
     return { category: null, rejection: "Government post (only state-owned bank jobs are included)" };
+  }
+
+  if (BLOCKED_ALERT_PLATFORM.test(`${title} ${sourceText}`)) {
+    return { category: null, rejection: "Posted by a blocked platform (SuperAnnotate)" };
   }
 
   // 0. PhD positions ("PhD Candidate", "Applied AI Scientist (Ph.D.)"), doctoral studentships and
