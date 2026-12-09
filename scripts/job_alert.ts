@@ -1125,11 +1125,10 @@ interface Candidate {
   origin: string;
 }
 
-// At most this many jobs are sent per run; the rest stay unsaved and are picked up by the next run.
-// Each location group has its own quota so Bangladesh jobs (which carry deadlines and therefore
-// sort first) cannot crowd out remote / worldwide ones. Unused quota passes to the other group.
-const MAX_ALERTS_PER_RUN = 60;
-const GROUP_QUOTA = { bd: 40, intl: 20 };
+// Every new eligible job is sent in the run that finds it (no cap). Only the screening time budget
+// (SCREENING_DEADLINE_MS) or an unavailable AI / unverifiable posting can push a job to the next run.
+const MAX_ALERTS_PER_RUN = Number.MAX_SAFE_INTEGER;
+const GROUP_QUOTA = { bd: Number.MAX_SAFE_INTEGER / 4, intl: Number.MAX_SAFE_INTEGER / 4 };
 const SCREEN_SLICE = 25;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1315,7 +1314,7 @@ export async function runJobAlertScan() {
   };
 
   console.log(
-    `\n🧠 [Phase 2] Enriching + AI screening in priority order (max ${MAX_ALERTS_PER_RUN} alerts: ${GROUP_QUOTA.bd} Bangladesh + ${GROUP_QUOTA.intl} remote/worldwide)...`
+    `\n🧠 [Phase 2] Enriching + AI screening in priority order (no cap on alerts per run)...`
   );
   // The quotas add up to the cap, so nextGroup() ends the loop; a group that overshot must not take the other group's slots
   for (let group = nextGroup(); group && Date.now() < screeningDeadline; group = nextGroup()) {
