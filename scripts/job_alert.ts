@@ -931,6 +931,8 @@ export interface ApprovedJob {
   hash: string;
   category: AlertCategoryId;
   isBD: boolean;
+  /** What could not be checked this run; shown on the job so it can be verified by hand. */
+  unverified?: string;
 }
 
 function formatDeadline(deadline?: string | null): string {
@@ -964,6 +966,7 @@ function formatJobEntry(entry: ApprovedJob, num: number): string {
     const skills = matchCandidateSkills(`${job.title} ${job.description || ""}`, 4);
     if (skills.length > 0) lines.push(`🧩 Matches: ${escapeHtml(skills.join(", "))}`);
   }
+  if (entry.unverified) lines.push(`⚠️ <i>Not verified: ${escapeHtml(entry.unverified)}</i>`);
   lines.push(`🔗 <a href="${escapeAttr(toWorkingBdjobsUrl(job.sourceUrl || "#"))}"><b>Apply / View post</b></a>`);
   return lines.join("\n");
 }
@@ -979,10 +982,7 @@ const LOCATION_GROUPS = [
  * Bangladesh jobs come first, then Remote & Worldwide (always starting a new message).
  * Within each group jobs are grouped by category; messages are packed up to the length limit.
  */
-export function buildTelegramMessages(
-  approved: ApprovedJob[],
-  options: { queuedForNextRun?: number } = {}
-): Array<{ text: string; jobs: ApprovedJob[] }> {
+export function buildTelegramMessages(approved: ApprovedJob[]): Array<{ text: string; jobs: ApprovedJob[] }> {
   const groups = LOCATION_GROUPS.map((g) => {
     const jobs: ApprovedJob[] = [];
     for (const meta of ALERT_CATEGORIES) {
@@ -1034,11 +1034,7 @@ export function buildTelegramMessages(
   });
   if (current.jobs.length > 0) messages.push(current);
 
-  const queued = options.queuedForNextRun || 0;
-  const footer =
-    `\n━━━━━━━━━━━━━━━━━━━━━\n` +
-    (queued > 0 ? `⏭️ <i>${queued} more matching job${queued === 1 ? " is" : "s are"} queued for the next scan.</i>\n` : "") +
-    `<i>Next scan in 12 hours.</i>`;
+  const footer = `\n━━━━━━━━━━━━━━━━━━━━━\n<i>Next scan in 12 hours.</i>`;
 
   const total = messages.length;
   return messages.map((m, i) => ({
@@ -1125,10 +1121,8 @@ interface Candidate {
   origin: string;
 }
 
-// Every new eligible job is sent in the run that finds it (no cap). Only the screening time budget
-// (SCREENING_DEADLINE_MS) or an unavailable AI / unverifiable posting can push a job to the next run.
-const MAX_ALERTS_PER_RUN = Number.MAX_SAFE_INTEGER;
-const GROUP_QUOTA = { bd: Number.MAX_SAFE_INTEGER / 4, intl: Number.MAX_SAFE_INTEGER / 4 };
+// Every new matching job is sent in the run that finds it: there is no cap and no queue. A job the
+// run could not fully check (AI down, page not loading, time budget spent) goes out marked "Not verified".
 const SCREEN_SLICE = 25;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1272,8 +1266,7 @@ export async function runJobAlertScan() {
   console.log(`\n🧮 ${candidates.length} candidates after rule filters  [${byCat}]`);
 
   // ── Phase 2 + 3: in priority order, enrich thin descriptions, re-check rules and run the AI
-  // eligibility screen, until MAX_ALERTS_PER_RUN are approved.
-  // BD jobs fail open when the AI is unavailable; remote jobs fail closed (deferred).
+  // eligibility screen. Whatever cannot be checked is still sent, marked as not verified.
   const screeningDeadline = RUN_STARTED_AT + SCREENING_DEADLINE_MS;
   const queues = {
     bd: candidates.filter((c) => c.isBD).sort(priorityCompare),
@@ -1282,7 +1275,6 @@ export async function runJobAlertScan() {
   const offsets = { bd: 0, intl: 0 };
   const approved: ApprovedJob[] = [];
   let screened = 0;
-  let aiDeferred = 0;
   const rejectedEntries: NotifiedEntry[] = [];
   // Remember screened-out jobs so later runs spend their AI budget on new ones. A thin description
   // (failed fetch) is not trusted, so those jobs are checked again next run.
@@ -1298,28 +1290,21 @@ export async function runJobAlertScan() {
       status: "rejected",
     });
   };
-  const approvedIn = (g: "bd" | "intl") => approved.filter((a) => (g === "bd" ? a.isBD : !a.isBD)).length;
-  const hasMore = (g: "bd" | "intl") => offsets[g] < queues[g].length;
-  // A group's quota grows by whatever the other group can no longer use
-  const quotaFor = (g: "bd" | "intl") => {
-    const other = g === "bd" ? "intl" : "bd";
-    const spare = hasMore(other) ? 0 : Math.max(0, GROUP_QUOTA[other] - approvedIn(other));
-    return GROUP_QUOTA[g] + spare;
+  const approve = (c: Candidate, unverified?: string) => {
+    approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: c.isBD, unverified });
+    if (unverified) console.log(`   ⚠️  [Sent unverified: ${unverified}] "${c.job.title}" at ${c.job.company}`);
   };
+  const hasMore = (g: "bd" | "intl") => offsets[g] < queues[g].length;
+  // Alternate between the groups so a time-out does not leave one of them entirely unscreened
   const nextGroup = (): "bd" | "intl" | null => {
-    const open = (["bd", "intl"] as const).filter((g) => hasMore(g) && approvedIn(g) < quotaFor(g));
+    const open = (["bd", "intl"] as const).filter(hasMore);
     if (open.length === 0) return null;
-    // Work on the group furthest from its quota first
-    return open.sort((a, b) => approvedIn(a) / quotaFor(a) - approvedIn(b) / quotaFor(b))[0];
+    return open.sort((a, b) => offsets[a] / queues[a].length - offsets[b] / queues[b].length)[0];
   };
 
-  console.log(
-    `\n🧠 [Phase 2] Enriching + AI screening in priority order (no cap on alerts per run)...`
-  );
-  // The quotas add up to the cap, so nextGroup() ends the loop; a group that overshot must not take the other group's slots
+  console.log("\n🧠 [Phase 2] Enriching + AI screening in priority order...");
   for (let group = nextGroup(); group && Date.now() < screeningDeadline; group = nextGroup()) {
-    const room = Math.max(1, quotaFor(group) - approvedIn(group));
-    const slice = queues[group].slice(offsets[group], offsets[group] + Math.min(SCREEN_SLICE, Math.ceil(room * 1.6)));
+    const slice = queues[group].slice(offsets[group], offsets[group] + SCREEN_SLICE);
     offsets[group] += slice.length;
     screened += slice.length;
 
@@ -1332,18 +1317,15 @@ export async function runJobAlertScan() {
     });
 
     const ready: Candidate[] = [];
+    const locationUnknown = new Set<string>();
     for (const c of slice) {
       if (!c.isBD && hasGeoExclusionPattern(c.job.description || "")) {
         reject("Geo restriction in full description", c.job, true);
         rememberRejection(c);
         continue;
       }
-      if (!c.isBD && isUnverifiedForeignListing(c.job)) {
-        aiDeferred++; // Not saved: checked again next run, when the description may load
-        console.log(`   ⏸️  [Location unverified, deferred] "${c.job.title}" at ${c.job.company}`);
-        continue;
-      }
-      if (!c.isBD && isForeignOnlyListing(c.job)) {
+      const unknownLocation = !c.isBD && isUnverifiedForeignListing(c.job);
+      if (!c.isBD && !unknownLocation && isForeignOnlyListing(c.job)) {
         reject("Listed in another country with no sign it hires from abroad", c.job, true);
         rememberRejection(c);
         continue;
@@ -1356,11 +1338,13 @@ export async function runJobAlertScan() {
         rememberRejection(c);
         continue;
       }
+      if (unknownLocation) locationUnknown.add(c.hash);
       ready.push(c);
     }
 
+    // The AI would reject a foreign listing whose description did not load, so it is not asked
     const verdicts = await screenJobsWithAI(
-      ready.map((c) => ({
+      ready.filter((c) => !locationUnknown.has(c.hash)).map((c) => ({
         key: c.hash,
         title: c.job.title,
         company: c.job.company,
@@ -1372,16 +1356,15 @@ export async function runJobAlertScan() {
       { batchSize: 5, deadlineAt: screeningDeadline, delayMs: 300 }
     );
 
-    const passed: Candidate[] = [];
+    const passed: Array<{ c: Candidate; unverified?: string }> = [];
     for (const c of ready) {
+      if (locationUnknown.has(c.hash)) {
+        passed.push({ c, unverified: "may not hire from Bangladesh" });
+        continue;
+      }
       const v = verdicts.get(c.hash) ?? null;
       if (v === null) {
-        if (c.isBD) {
-          passed.push(c);
-        } else {
-          aiDeferred++; // Not saved: re-evaluated next run once the AI is available again
-          console.log(`   ⏸️  [AI unavailable, deferred] "${c.job.title}" at ${c.job.company}`);
-        }
+        passed.push({ c, unverified: "AI eligibility check unavailable" });
         continue;
       }
       if (!v.passed) {
@@ -1389,36 +1372,39 @@ export async function runJobAlertScan() {
         rememberRejection(c);
         continue;
       }
-      passed.push(c);
+      passed.push({ c });
     }
 
-    for (const c of passed) {
+    for (const { c, unverified } of passed) {
       const status = await checkApplicationStatus(c.job.sourceUrl);
       if (status === "closed") {
         reject("No longer accepting applications", c.job, true);
         rememberRejection(c, true);
-      } else if (status === "unknown") {
-        aiDeferred++; // Not saved: checked again next run
-        console.log(`   ⏸️  [Open status unverified, deferred] "${c.job.title}" at ${c.job.company}`);
       } else {
-        approved.push({ job: c.job, hash: c.hash, category: c.category, isBD: c.isBD });
+        approve(c, unverified || (status === "unknown" ? "may no longer accept applications" : undefined));
       }
     }
   }
 
-  // Enforce the per-group quotas (a slice can overshoot slightly) and the overall cap
-  const bdApproved = approved.filter((a) => a.isBD);
-  const intlApproved = approved.filter((a) => !a.isBD);
-  const bdTake = Math.min(bdApproved.length, quotaFor("bd"), MAX_ALERTS_PER_RUN);
-  const intlTake = Math.min(intlApproved.length, quotaFor("intl"), MAX_ALERTS_PER_RUN - bdTake);
-  const toSend = [...bdApproved.slice(0, bdTake), ...intlApproved.slice(0, intlTake)];
-  const notScreened = candidates.length - screened;
-  const queuedForNextRun = notScreened + (approved.length - toSend.length) + aiDeferred;
+  // Time budget spent: the remaining jobs get the rule checks only (no page fetch, no AI)
+  for (const c of [...queues.bd.slice(offsets.bd), ...queues.intl.slice(offsets.intl)]) {
+    const expired = findStaleBlock(c.job);
+    const blocker = expired.blocked ? expired : findDeterministicBlocker(c.job, c.category);
+    if (blocker) {
+      reject(blocker.reason || "Ineligible", c.job, true);
+    } else if (!c.isBD && hasGeoExclusionPattern(c.job.description || "")) {
+      reject("Geo restriction in description", c.job, true);
+    } else {
+      approve(c, "scan ran out of time before the full check");
+    }
+  }
+
+  const toSend = approved;
 
   console.log("\n=================================================");
   console.log(
     `🎯 Scan Summary: ${toSend.length} NEW eligible jobs to send (${toSend.filter((a) => a.isBD).length} Bangladesh, ${toSend.filter((a) => !a.isBD).length} remote/worldwide); ` +
-      `${screened} screened, ${queuedForNextRun} queued for the next run.`
+      `${screened} fully screened, ${toSend.filter((a) => a.unverified).length} sent unverified.`
   );
   for (const meta of ALERT_CATEGORIES) {
     const n = toSend.filter((a) => a.category === meta.id).length;
@@ -1439,7 +1425,7 @@ export async function runJobAlertScan() {
   }
 
   // ── Phase 4: deliver grouped Telegram messages (Bangladesh first); persist only what was delivered
-  const messages = buildTelegramMessages(toSend, { queuedForNextRun });
+  const messages = buildTelegramMessages(toSend);
   let sentCount = 0;
 
   for (let i = 0; i < messages.length; i++) {
