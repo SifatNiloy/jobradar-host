@@ -162,6 +162,8 @@ export function applyBankExemption(verdict: AiScreenVerdict, job: AiScreenInput)
   return { ...verdict, wantedOk: true, passed, reason: passed ? "Eligible" : verdict.reason };
 }
 
+const RETRY_PAUSE_MS = 15000;
+
 /**
  * Screens jobs in batches. Returns a verdict per key, or null when the AI could not
  * evaluate that job (unavailable, quota, parse error, or the deadline was reached).
@@ -177,33 +179,45 @@ export async function screenJobsWithAI(
     return results;
   }
 
-  const batchSize = Math.max(1, options.batchSize || 5);
-  for (let i = 0; i < inputs.length; i += batchSize) {
-    const batch = inputs.slice(i, i + batchSize);
-    if (options.deadlineAt && Date.now() > options.deadlineAt) {
-      for (const j of batch) results.set(j.key, null);
-      continue;
+  // Jobs left without a verdict (all models busy, or an unreadable answer) are asked again in
+  // smaller batches after a short pause
+  const firstSize = Math.max(1, options.batchSize || 5);
+  const outOfTime = () => !!options.deadlineAt && Date.now() > options.deadlineAt;
+  let pending = inputs;
+
+  for (const [round, batchSize] of [firstSize, Math.min(firstSize, 2), 1].entries()) {
+    if (pending.length === 0 || outOfTime()) break;
+    if (round > 0) {
+      console.log(`[AI Screening] Retrying ${pending.length} job(s) without a verdict (attempt ${round + 1}/3)...`);
+      await new Promise((r) => setTimeout(r, RETRY_PAUSE_MS));
     }
 
-    let verdicts: Array<AiScreenVerdict | null> = new Array(batch.length).fill(null);
-    try {
-      const raw = await generateWithGemini({
-        prompt: buildPrompt(batch),
-        temperature: 0.1,
-        maxTokens: 320 * batch.length + 300,
-        timeoutMs: 40000,
-        responseMimeType: "application/json",
+    for (let i = 0; i < pending.length && !outOfTime(); i += batchSize) {
+      const batch = pending.slice(i, i + batchSize);
+      let verdicts: Array<AiScreenVerdict | null> = new Array(batch.length).fill(null);
+      try {
+        const raw = await generateWithGemini({
+          prompt: buildPrompt(batch),
+          temperature: 0.1,
+          maxTokens: 320 * batch.length + 300,
+          timeoutMs: 40000,
+          responseMimeType: "application/json",
+          deadlineAt: options.deadlineAt,
+        });
+        if (raw) verdicts = parseVerdicts(raw, batch.length);
+      } catch (err) {
+        console.warn("[AI Screening] Batch failed:", err instanceof Error ? err.message : err);
+      }
+
+      batch.forEach((j, idx) => {
+        const v = verdicts[idx];
+        if (v) results.set(j.key, applyBankExemption(applyExperienceLimit(v, j.description), j));
       });
-      if (raw) verdicts = parseVerdicts(raw, batch.length);
-    } catch (err) {
-      console.warn("[AI Screening] Batch failed:", err instanceof Error ? err.message : err);
+      if (options.delayMs) await new Promise((r) => setTimeout(r, options.delayMs));
     }
-
-    batch.forEach((j, idx) => {
-      const v = verdicts[idx];
-      results.set(j.key, v ? applyBankExemption(applyExperienceLimit(v, j.description), j) : v);
-    });
-    if (options.delayMs) await new Promise((r) => setTimeout(r, options.delayMs));
+    pending = pending.filter((j) => !results.has(j.key));
   }
+
+  for (const j of pending) results.set(j.key, null);
   return results;
 }

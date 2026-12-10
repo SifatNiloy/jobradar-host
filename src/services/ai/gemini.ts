@@ -13,6 +13,8 @@ export interface GeminiGenerateOptions {
    * batch alert pipeline; interactive web features pass 0 so they fail fast.
    */
   quotaWaitCycles?: number;
+  /** Stop trying further keys / models after this time (epoch ms). */
+  deadlineAt?: number;
 }
 
 export interface JobAIAssessment {
@@ -158,15 +160,20 @@ export async function generateWithGeminiDetails(
   const MAX_QUOTA_RESET_CYCLES = Math.max(0, options.quotaWaitCycles ?? 2);
 
   for (let cycle = 0; cycle <= MAX_QUOTA_RESET_CYCLES; cycle++) {
-    let allKeysHitRateLimits = true;
+    // Keys that are rate limited or rejected are skipped for the remaining models
+    const rateLimited = new Set<number>();
+    const rejected = new Set<number>();
 
-    for (let attempt = 0; attempt < keys.length; attempt++) {
-      const keyIdx = (currentKeyIndex + attempt) % keys.length;
-      const apiKey = keys[keyIdx];
-      const keyMasked = `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}`;
-      let keyHitRateLimit = false;
+    // Each model is tried on every key before moving on: an overloaded model (503 / timeout) is
+    // usually overloaded for all keys, while the same model on another key may still answer
+    for (const model of modelsToTry) {
+      for (let attempt = 0; attempt < keys.length; attempt++) {
+        const keyIdx = (currentKeyIndex + attempt) % keys.length;
+        if (rateLimited.has(keyIdx) || rejected.has(keyIdx)) continue;
+        if (options.deadlineAt && Date.now() > options.deadlineAt) return null;
 
-      for (const model of modelsToTry) {
+        const apiKey = keys[keyIdx];
+        const label = `Key #${keyIdx + 1} model ${model}`;
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
@@ -186,8 +193,6 @@ export async function generateWithGeminiDetails(
             signal: controller.signal
           });
 
-          clearTimeout(timeoutId);
-
           if (res.ok) {
             const data = await res.json();
             const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -197,36 +202,29 @@ export async function generateWithGeminiDetails(
               geminiHealthCache = { available: true, model, timestamp: Date.now() };
               return { text: text.trim(), model };
             }
+            console.warn(`[Gemini Pool] ${label} returned an empty answer, trying next...`);
           } else if (res.status === 429) {
-            console.warn(`[Gemini Pool] Key #${keyIdx + 1} (${keyMasked}) rate limit reached (HTTP 429) on ${model}.`);
-            keyHitRateLimit = true;
-            break; // Stop trying this key on other models, rotate to next key
+            console.warn(`[Gemini Pool] ${label} rate limit reached (HTTP 429).`);
+            rateLimited.add(keyIdx);
           } else if (res.status === 400 || res.status === 403) {
-            console.warn(`[Gemini Pool] Key #${keyIdx + 1} (${keyMasked}) returned HTTP ${res.status}. Rotating key...`);
-            break;
+            console.warn(`[Gemini Pool] ${label} returned HTTP ${res.status}. Skipping this key.`);
+            rejected.add(keyIdx);
           } else {
-            console.warn(`[Gemini Pool] Key #${keyIdx + 1} model ${model} returned HTTP ${res.status}, trying next model...`);
+            console.warn(`[Gemini Pool] ${label} returned HTTP ${res.status}, trying next...`);
           }
         } catch (err: unknown) {
-          clearTimeout(timeoutId);
           const msg = err instanceof Error ? err.message : String(err);
-          console.warn(`[Gemini Pool] Key #${keyIdx + 1} model ${model} fetch failed (${msg}), trying next...`);
+          console.warn(`[Gemini Pool] ${label} fetch failed (${msg}), trying next...`);
+        } finally {
+          clearTimeout(timeoutId);
         }
-      }
-
-      if (!keyHitRateLimit) {
-        // The failure on this key was not a 429 quota exhaustion (e.g. malformed or network timeout)
-        allKeysHitRateLimits = false;
       }
     }
 
     // Only hold for a quota reset when every key was rate limited. Timeouts, 4xx and
     // unknown-model errors will not recover by waiting, so fail fast instead of sleeping 2 minutes.
-    if (!allKeysHitRateLimits) {
-      break;
-    }
+    if (rateLimited.size < keys.length) break;
 
-    // If all configured keys hit rate limits and we have cycles remaining, hold state for 60s
     if (cycle < MAX_QUOTA_RESET_CYCLES) {
       console.log(
         `[Gemini Pool] ⏳ All ${keys.length} API keys hit rate limits or per-minute quotas. Holding state and waiting 60 seconds for quota reset (Cycle ${cycle + 1}/${MAX_QUOTA_RESET_CYCLES})...`
