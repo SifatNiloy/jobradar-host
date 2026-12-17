@@ -1121,8 +1121,10 @@ interface Candidate {
   origin: string;
 }
 
-// Every new matching job is sent in the run that finds it: there is no cap and no queue. A job the
-// run could not fully check (AI down, page not loading, time budget spent) goes out marked "Not verified".
+// Every new matching job is sent in the run that finds it: there is no cap. A Bangladesh job the run
+// could not fully check (AI down, time budget spent) goes out marked "Not verified". A job outside
+// Bangladesh is only sent once it is confirmed to hire from Bangladesh; until then it is not saved,
+// so a later run checks it again.
 const SCREEN_SLICE = 25;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1266,7 +1268,7 @@ export async function runJobAlertScan() {
   console.log(`\n🧮 ${candidates.length} candidates after rule filters  [${byCat}]`);
 
   // ── Phase 2 + 3: in priority order, enrich thin descriptions, re-check rules and run the AI
-  // eligibility screen. Whatever cannot be checked is still sent, marked as not verified.
+  // eligibility screen.
   const screeningDeadline = RUN_STARTED_AT + SCREENING_DEADLINE_MS;
   const queues = {
     bd: candidates.filter((c) => c.isBD).sort(priorityCompare),
@@ -1317,15 +1319,17 @@ export async function runJobAlertScan() {
     });
 
     const ready: Candidate[] = [];
-    const locationUnknown = new Set<string>();
     for (const c of slice) {
       if (!c.isBD && hasGeoExclusionPattern(c.job.description || "")) {
         reject("Geo restriction in full description", c.job, true);
         rememberRejection(c);
         continue;
       }
-      const unknownLocation = !c.isBD && isUnverifiedForeignListing(c.job);
-      if (!c.isBD && !unknownLocation && isForeignOnlyListing(c.job)) {
+      if (!c.isBD && isUnverifiedForeignListing(c.job)) {
+        console.log(`   ⏸️  [Location unverified, not sent] "${c.job.title}" at ${c.job.company}`);
+        continue;
+      }
+      if (!c.isBD && isForeignOnlyListing(c.job)) {
         reject("Listed in another country with no sign it hires from abroad", c.job, true);
         rememberRejection(c);
         continue;
@@ -1338,13 +1342,11 @@ export async function runJobAlertScan() {
         rememberRejection(c);
         continue;
       }
-      if (unknownLocation) locationUnknown.add(c.hash);
       ready.push(c);
     }
 
-    // The AI would reject a foreign listing whose description did not load, so it is not asked
     const verdicts = await screenJobsWithAI(
-      ready.filter((c) => !locationUnknown.has(c.hash)).map((c) => ({
+      ready.map((c) => ({
         key: c.hash,
         title: c.job.title,
         company: c.job.company,
@@ -1358,13 +1360,10 @@ export async function runJobAlertScan() {
 
     const passed: Array<{ c: Candidate; unverified?: string }> = [];
     for (const c of ready) {
-      if (locationUnknown.has(c.hash)) {
-        passed.push({ c, unverified: "may not hire from Bangladesh" });
-        continue;
-      }
       const v = verdicts.get(c.hash) ?? null;
       if (v === null) {
-        passed.push({ c, unverified: "AI eligibility check unavailable" });
+        if (c.isBD) passed.push({ c, unverified: "AI eligibility check unavailable" });
+        else console.log(`   ⏸️  [AI unavailable, not sent] "${c.job.title}" at ${c.job.company}`);
         continue;
       }
       if (!v.passed) {
@@ -1386,14 +1385,12 @@ export async function runJobAlertScan() {
     }
   }
 
-  // Time budget spent: the remaining jobs get the rule checks only (no page fetch, no AI)
-  for (const c of [...queues.bd.slice(offsets.bd), ...queues.intl.slice(offsets.intl)]) {
+  // Time budget spent: the remaining Bangladesh jobs get the rule checks only (no page fetch, no AI)
+  for (const c of queues.bd.slice(offsets.bd)) {
     const expired = findStaleBlock(c.job);
     const blocker = expired.blocked ? expired : findDeterministicBlocker(c.job, c.category);
     if (blocker) {
       reject(blocker.reason || "Ineligible", c.job, true);
-    } else if (!c.isBD && hasGeoExclusionPattern(c.job.description || "")) {
-      reject("Geo restriction in description", c.job, true);
     } else {
       approve(c, "scan ran out of time before the full check");
     }
