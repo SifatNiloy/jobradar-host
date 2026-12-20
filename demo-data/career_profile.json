@@ -1,0 +1,179 @@
+{
+  "basics": {
+    "name": "Alex Morgan",
+    "headline": "Full-Stack Software Engineer",
+    "email": "alex.morgan@example.com",
+    "phone": "+49 000 0000000",
+    "location": "Berlin, Germany",
+    "links": [
+      {
+        "id": "lnk-1",
+        "url": "https://example.com/alex",
+        "kind": "website",
+        "label": "Portfolio"
+      },
+      {
+        "id": "lnk-2",
+        "url": "https://github.com/example",
+        "kind": "github",
+        "label": "GitHub"
+      }
+    ]
+  },
+  "summary": "Full-stack engineer with 4 years of experience shipping SaaS products with React, Next.js and Node.js, and a growing focus on practical AI features.",
+  "aboutMe": "",
+  "experience": [
+    {
+      "id": "ent-demo-1",
+      "title": "Software Engineer",
+      "organization": "Acme Cloud (sample company)",
+      "location": "Berlin, Germany",
+      "startDate": "2024-03",
+      "current": true,
+      "summary": "Building a multi-tenant analytics SaaS.",
+      "bullets": [
+        "Built dashboard features in Next.js and TypeScript used by 5,000+ monthly active users.",
+        "Designed REST and GraphQL APIs on Node.js and PostgreSQL, cutting p95 latency by 38%.",
+        "Added an LLM-powered report summarizer with retrieval, reducing manual reporting time by 60%."
+      ],
+      "tags": [],
+      "links": []
+    },
+    {
+      "id": "ent-demo-2",
+      "title": "Frontend Engineer",
+      "organization": "Northwind Labs (sample company)",
+      "location": "Remote",
+      "startDate": "2022-01",
+      "endDate": "2024-02",
+      "current": false,
+      "summary": "Product engineering for a B2B workflow tool.",
+      "bullets": [
+        "Migrated a legacy SPA to Next.js, improving Lighthouse performance from 54 to 92.",
+        "Introduced a shared component library and visual regression tests across 3 teams.",
+        "Mentored two junior engineers through code review and pairing."
+      ],
+      "tags": [],
+      "links": []
+    }
+  ],
+  "workprojects": [],
+  "projects": [
+    {
+      "id": "ent-demo-3",
+      "title": "TaskPilot - Team Planning App",
+      "organization": "Personal",
+      "location": "",
+      "startDate": "2023-05",
+      "endDate": "2023-09",
+      "current": false,
+      "summary": "Open-source kanban and sprint planner.",
+      "bullets": [
+        "Real-time boards with WebSockets and optimistic updates.",
+        "Postgres row-level security for multi-workspace isolation."
+      ],
+      "tags": [],
+      "links": []
+    },
+    {
+      "id": "ent-demo-4",
+      "title": "LintLens - Code Review Assistant",
+      "organization": "Personal",
+      "location": "",
+      "startDate": "2024-06",
+      "current": true,
+      "summary": "CLI and GitHub App that summarizes pull requests.",
+      "bullets": [
+        "Uses embeddings and an LLM to explain diffs in plain English.",
+        "Deployed on Docker with GitHub Actions."
+      ],
+      "tags": [],
+      "links": []
+    }
+  ],
+  "education": [
+    {
+      "id": "ent-demo-5",
+      "title": "Bachelor of Science in Computer Science",
+      "organization": "Example University",
+      "location": "Berlin, Germany",
+      "startDate": "2017",
+      "endDate": "2021",
+      "current": false,
+      "summary": "",
+      "bullets": [],
+      "tags": [],
+      "links": []
+    }
+  ],
+  "skills": [
+    {
+      "id": "skg-1",
+      "name": "Languages",
+      "skills": [
+        "TypeScript",
+        "JavaScript",
+        "Python",
+        "SQL"
+      ]
+    },
+    {
+      "id": "skg-2",
+      "name": "Frontend",
+      "skills": [
+        "React",
+        "Next.js",
+        "Tailwind CSS",
+        "Storybook"
+      ]
+    },
+    {
+      "id": "skg-3",
+      "name": "Backend & Data",
+      "skills": [
+        "Node.js",
+        "PostgreSQL",
+        "GraphQL",
+        "REST APIs",
+        "Redis"
+      ]
+    },
+    {
+      "id": "skg-4",
+      "name": "Cloud & DevOps",
+      "skills": [
+        "Docker",
+        "AWS",
+        "GitHub Actions",
+        "CI/CD"
+      ]
+    },
+    {
+      "id": "skg-5",
+      "name": "AI",
+      "skills": [
+        "OpenAI API",
+        "RAG",
+        "Embeddings",
+        "Prompt Engineering"
+      ]
+    }
+  ],
+  "certifications": [],
+  "awards": [],
+  "publications": [],
+  "volunteer": [],
+  "training": [],
+  "memberships": [],
+  "personalDetails": [],
+  "references": [],
+  "languages": [
+    "English (Native)",
+    "German (Conversational)"
+  ],
+  "interests": [],
+  "facts": [],
+  "sources": [],
+  "builtWith": "ai",
+  "updatedAt": "2026-12-01T09:00:00.000Z"
+}

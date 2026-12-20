@@ -1,0 +1,32 @@
+{
+  "memories": [
+    {
+      "id": "mem-demo-1",
+      "content": "Targeting full-stack or frontend roles at product-focused SaaS companies.",
+      "category": "goals",
+      "source": "user",
+      "pinned": false,
+      "createdAt": "2026-12-01T09:00:00.000Z",
+      "updatedAt": "2026-12-01T09:00:00.000Z"
+    },
+    {
+      "id": "mem-demo-2",
+      "content": "Prefers remote or Berlin-based hybrid roles. Notice period is one month.",
+      "category": "constraints",
+      "source": "user",
+      "pinned": false,
+      "createdAt": "2026-12-01T09:00:00.000Z",
+      "updatedAt": "2026-12-01T09:00:00.000Z"
+    },
+    {
+      "id": "mem-demo-3",
+      "content": "Enjoys TypeScript-heavy stacks and teams with strong code review culture.",
+      "category": "preferences",
+      "source": "user",
+      "pinned": false,
+      "createdAt": "2026-12-01T09:00:00.000Z",
+      "updatedAt": "2026-12-01T09:00:00.000Z"
+    }
+  ],
+  "lastUpdated": "2026-12-01T09:00:00.000Z"
+}

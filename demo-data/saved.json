@@ -1,0 +1,21 @@
+{
+  "job-8ji6qtsarus": {
+    "jobId": "job-8ji6qtsarus",
+    "status": "INTERESTED",
+    "savedAt": "2026-12-01T09:00:00.000Z",
+    "updatedAt": "2026-12-01T09:00:00.000Z",
+    "notes": "Looks like a strong fit. Tailor the resume first."
+  },
+  "job-yy9vcs7arus": {
+    "jobId": "job-yy9vcs7arus",
+    "status": "APPLIED",
+    "savedAt": "2026-12-01T09:00:00.000Z",
+    "updatedAt": "2026-12-01T09:00:00.000Z"
+  },
+  "job-fqm34giarus": {
+    "jobId": "job-fqm34giarus",
+    "status": "SAVED",
+    "savedAt": "2026-12-01T09:00:00.000Z",
+    "updatedAt": "2026-12-01T09:00:00.000Z"
+  }
+}

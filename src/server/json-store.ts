@@ -15,7 +15,11 @@ import path from "path";
  */
 
 /** `JOBRADAR_DATA_DIR` points the app at another folder, e.g. to try changes on a copy of the data. */
-export const DATA_DIR = process.env.JOBRADAR_DATA_DIR || path.join(process.cwd(), "data");
+export const DATA_DIR =
+  process.env.JOBRADAR_DATA_DIR ||
+  // Public demo (DEMO_MODE=1) serves the fictional sample data committed in /demo-data,
+  // never the real /data folder.
+  path.join(process.cwd(), process.env.DEMO_MODE === "1" ? "demo-data" : "data");
 
 interface CacheEntry {
   mtimeMs: number;

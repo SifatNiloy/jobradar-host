@@ -1,0 +1,166 @@
+{
+  "id": "user-default",
+  "name": "Alex Morgan",
+  "title": "Full-Stack Software Engineer",
+  "email": "alex.morgan@example.com",
+  "bio": "Full-stack engineer with 4 years of experience building SaaS products with React, Next.js and Node.js. Enjoys shipping polished UIs, clean APIs and practical AI features.",
+  "yearsOfExperience": 4,
+  "seniorityLevel": "mid",
+  "currentLocation": "Berlin, Germany",
+  "preferredCountries": [
+    "Germany",
+    "Remote / Worldwide",
+    "United Kingdom",
+    "Netherlands"
+  ],
+  "remotePreference": "remote",
+  "expectedSalaryMin": 70000,
+  "expectedSalaryMax": 110000,
+  "salaryCurrency": "USD",
+  "employmentTypes": [
+    "full-time"
+  ],
+  "preferredTitles": [
+    "Full Stack Engineer",
+    "Frontend Engineer",
+    "React Developer",
+    "Next.js Developer",
+    "Software Engineer",
+    "Backend Engineer"
+  ],
+  "preferredIndustries": [
+    "SaaS",
+    "Developer Tools",
+    "Fintech"
+  ],
+  "languages": [
+    "English",
+    "German"
+  ],
+  "languagesList": [
+    {
+      "id": "lang-1",
+      "language": "English",
+      "proficiency": "Native / Bilingual"
+    },
+    {
+      "id": "lang-2",
+      "language": "German",
+      "proficiency": "Conversational"
+    }
+  ],
+  "education": [
+    {
+      "id": "edu-1",
+      "degree": "Bachelor of Science",
+      "institution": "Example University",
+      "fieldOfStudy": "Computer Science",
+      "description": "Sample education entry."
+    }
+  ],
+  "qualifications": [],
+  "noticePeriod": "1 month",
+  "skills": [
+    {
+      "id": "sk-0",
+      "name": "React",
+      "confidence": 9,
+      "category": "Frontend",
+      "sortOrder": 1
+    },
+    {
+      "id": "sk-1",
+      "name": "Next.js",
+      "confidence": 9,
+      "category": "Frontend",
+      "sortOrder": 2
+    },
+    {
+      "id": "sk-2",
+      "name": "TypeScript",
+      "confidence": 9,
+      "category": "Language",
+      "sortOrder": 3
+    },
+    {
+      "id": "sk-3",
+      "name": "Tailwind CSS",
+      "confidence": 8,
+      "category": "Frontend",
+      "sortOrder": 4
+    },
+    {
+      "id": "sk-4",
+      "name": "Node.js",
+      "confidence": 8,
+      "category": "Backend",
+      "sortOrder": 5
+    },
+    {
+      "id": "sk-5",
+      "name": "PostgreSQL",
+      "confidence": 7,
+      "category": "Database",
+      "sortOrder": 6
+    },
+    {
+      "id": "sk-6",
+      "name": "Python",
+      "confidence": 7,
+      "category": "Language",
+      "sortOrder": 7
+    },
+    {
+      "id": "sk-7",
+      "name": "REST APIs",
+      "confidence": 8,
+      "category": "Backend",
+      "sortOrder": 8
+    },
+    {
+      "id": "sk-8",
+      "name": "GraphQL",
+      "confidence": 6,
+      "category": "Backend",
+      "sortOrder": 9
+    },
+    {
+      "id": "sk-9",
+      "name": "Docker",
+      "confidence": 7,
+      "category": "DevOps",
+      "sortOrder": 10
+    },
+    {
+      "id": "sk-10",
+      "name": "AWS",
+      "confidence": 6,
+      "category": "DevOps",
+      "sortOrder": 11
+    },
+    {
+      "id": "sk-11",
+      "name": "CI/CD",
+      "confidence": 7,
+      "category": "DevOps",
+      "sortOrder": 12
+    },
+    {
+      "id": "sk-12",
+      "name": "OpenAI API",
+      "confidence": 7,
+      "category": "AI",
+      "sortOrder": 13
+    },
+    {
+      "id": "sk-13",
+      "name": "RAG",
+      "confidence": 6,
+      "category": "AI",
+      "sortOrder": 14
+    }
+  ],
+  "updatedAt": "2026-12-01T09:00:00.000Z",
+  "resumes": [],
+  "activeResumeId": null
+}
