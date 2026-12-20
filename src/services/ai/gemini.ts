@@ -161,7 +161,7 @@ export async function generateWithGeminiDetails(
 
   for (let cycle = 0; cycle <= MAX_QUOTA_RESET_CYCLES; cycle++) {
     // Keys that are rate limited or rejected are skipped for the remaining models
-    const rateLimited = new Set<number>();
+    const rateLimited = new Set<string>(); // "keyIdx:model": quotas are per key AND per model
     const rejected = new Set<number>();
 
     // Each model is tried on every key before moving on: an overloaded model (503 / timeout) is
@@ -169,7 +169,7 @@ export async function generateWithGeminiDetails(
     for (const model of modelsToTry) {
       for (let attempt = 0; attempt < keys.length; attempt++) {
         const keyIdx = (currentKeyIndex + attempt) % keys.length;
-        if (rateLimited.has(keyIdx) || rejected.has(keyIdx)) continue;
+        if (rateLimited.has(`${keyIdx}:${model}`) || rejected.has(keyIdx)) continue;
         if (options.deadlineAt && Date.now() > options.deadlineAt) return null;
 
         const apiKey = keys[keyIdx];
@@ -205,7 +205,7 @@ export async function generateWithGeminiDetails(
             console.warn(`[Gemini Pool] ${label} returned an empty answer, trying next...`);
           } else if (res.status === 429) {
             console.warn(`[Gemini Pool] ${label} rate limit reached (HTTP 429).`);
-            rateLimited.add(keyIdx);
+            rateLimited.add(`${keyIdx}:${model}`);
           } else if (res.status === 400 || res.status === 403) {
             console.warn(`[Gemini Pool] ${label} returned HTTP ${res.status}. Skipping this key.`);
             rejected.add(keyIdx);
@@ -223,11 +223,11 @@ export async function generateWithGeminiDetails(
 
     // Only hold for a quota reset when every key was rate limited. Timeouts, 4xx and
     // unknown-model errors will not recover by waiting, so fail fast instead of sleeping 2 minutes.
-    if (rateLimited.size < keys.length) break;
+    if (rateLimited.size < keys.length * modelsToTry.length) break;
 
     if (cycle < MAX_QUOTA_RESET_CYCLES) {
       console.log(
-        `[Gemini Pool] ⏳ All ${keys.length} API keys hit rate limits or per-minute quotas. Holding state and waiting 60 seconds for quota reset (Cycle ${cycle + 1}/${MAX_QUOTA_RESET_CYCLES})...`
+        `[Gemini Pool] ⏳ All ${keys.length} API keys x ${modelsToTry.length} models hit rate limits or per-minute quotas. Holding state and waiting 60 seconds for quota reset (Cycle ${cycle + 1}/${MAX_QUOTA_RESET_CYCLES})...`
       );
       await new Promise((r) => setTimeout(r, 60000));
       currentKeyIndex = 0; // Reset to key 1 after quota window refreshes
@@ -254,8 +254,8 @@ export async function generateWithGeminiMultimodal(
   parts: GeminiMultimodalPart[],
   options?: { model?: string; maxTokens?: number; temperature?: number; timeoutMs?: number }
 ): Promise<string | null> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) return null;
+  const keys = getAllGeminiApiKeys();
+  if (keys.length === 0) return null;
 
   const modelsToTry = options?.model
     ? [options.model, ...CANDIDATE_GEMINI_MODELS.filter((m) => m !== options.model)]
@@ -263,42 +263,48 @@ export async function generateWithGeminiMultimodal(
 
   const timeoutMs = options?.timeoutMs || 30000;
   const contents = [{ parts }];
+  const rejected = new Set<number>();
 
+  // Try every model on every key: a 429 only blocks that one key+model pair
   for (const model of modelsToTry) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    for (let attempt = 0; attempt < keys.length; attempt++) {
+      const keyIdx = (currentKeyIndex + attempt) % keys.length;
+      if (rejected.has(keyIdx)) continue;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keys[keyIdx]}`;
 
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents,
-          generationConfig: {
-            temperature: options?.temperature ?? 0.1,
-            maxOutputTokens: options?.maxTokens ?? 2048,
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents,
+            generationConfig: {
+              temperature: options?.temperature ?? 0.1,
+              maxOutputTokens: options?.maxTokens ?? 2048,
+            }
+          }),
+          signal: controller.signal
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text && text.trim().length > 0) {
+            lastWorkingGeminiModel = model;
+            currentKeyIndex = keyIdx;
+            geminiHealthCache = { available: true, model, timestamp: Date.now() };
+            return text.trim();
           }
-        }),
-        signal: controller.signal
-      });
-
-      clearTimeout(timeoutId);
-
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text && text.trim().length > 0) {
-          lastWorkingGeminiModel = model;
-          geminiHealthCache = { available: true, model, timestamp: Date.now() };
-          return text.trim();
+        } else if (res.status === 400 || res.status === 403) {
+          rejected.add(keyIdx);
         }
-      } else if (res.status === 400) {
-        console.warn(`Gemini API key is invalid or malformed (HTTP 400).`);
-        break;
+      } catch {
+        // timeout / network: try next
+      } finally {
+        clearTimeout(timeoutId);
       }
-    } catch {
-      clearTimeout(timeoutId);
     }
   }
 
