@@ -1,46 +1,69 @@
+import fs from "fs";
+import path from "path";
 import { DEFAULT_USER_PROFILE, UserProfile } from "@/types/profile";
 
 /**
  * Single source of truth for WHO the Telegram alert is personalized for.
  * The web dashboard is not affected by anything in this file.
- *
- * Edit this file to change what the alert considers "a job I can apply for".
  */
-export const ALERT_CANDIDATE = {
-  location: "Dhaka, Bangladesh",
+export interface AlertCandidate {
+  location: string;
   education: {
-    bachelor: "B.Sc. in Physics",
-    master: "M.Sc. in Computer Science",
+    bachelor: string;
+    master: string;
     /** Bachelor's CGPA is below this value (4.00 scale): postings demanding at least this are skipped. */
-    bachelorCgpaBelow: 3.0,
-  },
-  experienceYears: 2,
+    bachelorCgpaBelow: number;
+  };
+  experienceYears: number;
   /** Postings that require MORE than this many years of experience are skipped ("4 years", "4+ years"). */
-  maxRequiredExperienceYears: 3,
-  languages: ["English (fluent)", "Bengali (native)"],
+  maxRequiredExperienceYears: number;
+  languages: string[];
   /** Career interests, included in the AI screening prompt. */
-  interests: [
-    "AI / LLM engineering (RAG, agents, LangChain, multi-provider LLM apps) and AI security",
-    "Machine learning, data science and analytics",
-    "Cybersecurity (SOC), enterprise IT and compliance-heavy infrastructure",
-    "Stable, prestigious careers in Bangladeshi banks, telecoms and MNCs (MTO / graduate programs)",
-    "Remote AI-training and evaluation gigs (STEM and Bangla) that pay in dollars from Dhaka",
-    "Export trade and physical commerce in Bangladesh",
-  ],
+  interests: string[];
   /** Current situation, used to make notes relevant right now. */
-  situation:
-    "Lives in Dhaka with about 2 years of hands-on software / AI engineering experience. Wants a role that pays well now and builds a future-proof, internationally valuable career; open to switching tracks when the path is promising.",
+  situation: string;
   /** Skills used for the "Matches:" line in alerts and the AI eligibility prompt. */
-  skills: [
-    "Python", "TypeScript", "JavaScript",
-    "LangChain", "LLM Integration", "OpenAI", "Gemini", "LLaMA", "Qwen", "Sentence Transformers",
-    "RAG", "Vector Embeddings", "Semantic Search",
-    "FastAPI", "REST APIs", "API Gateway", "JWT", "RBAC", "Multi-Tenant Auth", "WebSockets", "Streaming Responses",
-    "NumPy", "Pandas", "Scikit-learn", "Hugging Face", "LLM Evaluation", "Exploratory Data Analysis",
-    "PostgreSQL", "MongoDB", "Vector Databases", "Redis",
-    "Docker", "Git", "GitHub", "CI/CD", "Postman", "AWS",
-  ],
-} as const;
+  skills: string[];
+  /** Extra "Matches:" labels, as { label, pattern } with `pattern` a regex source (case-insensitive). */
+  extraSkillMatchers: Array<{ label: string; pattern: string }>;
+}
+
+/** Neutral placeholder used when no private candidate profile is configured. */
+const DEFAULT_CANDIDATE: AlertCandidate = {
+  location: "Dhaka, Bangladesh",
+  education: { bachelor: "Bachelor's degree", master: "Master's degree", bachelorCgpaBelow: 3.0 },
+  experienceYears: 2,
+  maxRequiredExperienceYears: 3,
+  languages: ["English", "Bengali"],
+  interests: ["Software engineering", "Data and AI", "Remote work"],
+  situation: "Looking for a well-paid role that builds a long-term career.",
+  skills: ["Python", "TypeScript", "JavaScript", "REST APIs", "PostgreSQL", "Docker", "Git", "CI/CD", "AWS"],
+  extraSkillMatchers: [],
+};
+
+/**
+ * Who the alert is personalized for. This is personal data, so it is NOT stored in the repository:
+ * it comes from the ALERT_CANDIDATE_JSON environment variable (a GitHub Actions secret in CI) or the
+ * gitignored file data/alert_candidate.json (local runs). Missing fields fall back to the defaults above.
+ */
+function loadCandidate(): AlertCandidate {
+  let raw: Partial<AlertCandidate> = {};
+  try {
+    const fromEnv = process.env.ALERT_CANDIDATE_JSON;
+    const file = path.join(process.env.JOBRADAR_DATA_DIR || path.join(process.cwd(), "data"), "alert_candidate.json");
+    if (fromEnv) raw = JSON.parse(fromEnv);
+    else if (fs.existsSync(file)) raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (err) {
+    console.warn("[alert] Could not read the private candidate profile, using defaults:", err);
+  }
+  return {
+    ...DEFAULT_CANDIDATE,
+    ...raw,
+    education: { ...DEFAULT_CANDIDATE.education, ...(raw.education ?? {}) },
+  };
+}
+
+export const ALERT_CANDIDATE: AlertCandidate = loadCandidate();
 
 /** Text matchers for each skill (lower-case), used to show which of the candidate's skills a job mentions. */
 const SKILL_MATCHERS: Array<{ label: string; pattern: RegExp }> = [
@@ -69,14 +92,12 @@ const SKILL_MATCHERS: Array<{ label: string; pattern: RegExp }> = [
   { label: "CI/CD", pattern: /ci\/cd|github actions|jenkins|gitlab ci/i },
   { label: "Git", pattern: /\bgit\b|github|gitlab/i },
   { label: "AWS", pattern: /\baws\b|amazon web services/i },
-  { label: "Physics", pattern: /physics|পদার্থ/i },
-  { label: "Mathematics", pattern: /\bmath|গণিত/i },
-  { label: "English + Bengali", pattern: /bengali|bangla(?! medium)/i },
 ];
 
 export function matchCandidateSkills(text: string, max = 5): string[] {
   const matched: string[] = [];
-  for (const { label, pattern } of SKILL_MATCHERS) {
+  const extra = ALERT_CANDIDATE.extraSkillMatchers.map((m) => ({ label: m.label, pattern: new RegExp(m.pattern, "i") }));
+  for (const { label, pattern } of [...SKILL_MATCHERS, ...extra]) {
     if (pattern.test(text)) matched.push(label);
     if (matched.length >= max) break;
   }
@@ -91,7 +112,7 @@ export function buildAlertUserProfile(): UserProfile {
   return {
     ...DEFAULT_USER_PROFILE,
     id: "alert-candidate",
-    title: "Software & AI Engineer",
+    title: "Software Engineer",
     yearsOfExperience: ALERT_CANDIDATE.experienceYears,
     seniorityLevel: "junior",
     currentLocation: ALERT_CANDIDATE.location,
@@ -99,8 +120,8 @@ export function buildAlertUserProfile(): UserProfile {
     remotePreference: "any",
     preferredTitles: ["Software Engineer", "AI Engineer", "Machine Learning Engineer", "Data Scientist", "Backend Developer"],
     education: [
-      { id: "edu-msc", degree: ALERT_CANDIDATE.education.master, institution: "", fieldOfStudy: "Computer Science" },
-      { id: "edu-bsc", degree: ALERT_CANDIDATE.education.bachelor, institution: "", fieldOfStudy: "Physics", grade: "Below 3.00 / 4.00" },
+      { id: "edu-msc", degree: ALERT_CANDIDATE.education.master, institution: "", fieldOfStudy: "" },
+      { id: "edu-bsc", degree: ALERT_CANDIDATE.education.bachelor, institution: "", fieldOfStudy: "", grade: `Below ${ALERT_CANDIDATE.education.bachelorCgpaBelow.toFixed(2)} / 4.00` },
     ],
     qualifications: [],
     skills: ALERT_CANDIDATE.skills.map((name, i) => ({

@@ -55,6 +55,8 @@ jobs:
           GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 || secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          # Private candidate profile (JSON). Copy the contents of data/alert_candidate.json into this secret.
+          ALERT_CANDIDATE_JSON: ${{ secrets.ALERT_CANDIDATE_JSON }}
         run: npx tsx scripts/job_alert.ts
 
       - name: Commit Updated Notified Jobs State

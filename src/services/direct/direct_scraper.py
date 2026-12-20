@@ -13,11 +13,8 @@ Sweeps and compiles active opportunities across:
 STRICT CONSTRAINTS:
 - Bangladesh only (Dhaka, Chattogram, Sylhet, etc.).
 - Posted maximum 5 days ago (<= 5 days old).
-- Tailored suitability scoring for Alex Morgan:
-  * Master's degree
-  * Bachelor's degree
-  * 2 years Software & AI Engineering (Python, FastAPI, TypeScript, Next.js, LangChain, RAG)
-  * Bilingual (Fluent English & Native Bengali)
+- Suitability scoring is tailored to the user's own profile, loaded at runtime from the
+  private data/profile.json (never committed). Without a profile a neutral default is used.
 - Formatted descriptions with Markdown headings (### Role Overview, ### Key Responsibilities, ### Candidate Qualifications, ### Application Procedure) and bullet points.
 """
 
@@ -30,14 +27,22 @@ import urllib.parse
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 
-USER_PROFILE_CRITERIA = {
-    "name": "Alex Morgan",
-    "education": [],
-    "skills": ["Python", "FastAPI", "TypeScript", "Node.js", "OpenAI API", "LangChain", "MongoDB", "PostgreSQL", "Next.js"],
-    "experienceYears": 2,
-    "languages": ["English (Fluent)", "Bengali (Native)"],
-    "location": "Dhaka, Bangladesh"
-}
+def _load_profile_criteria() -> Dict[str, Any]:
+    """Read the user's profile from the private data folder; nothing personal lives in this file."""
+    import os
+    base = os.environ.get("JOBRADAR_DATA_DIR") or os.path.join(os.getcwd(), "data")
+    try:
+        with open(os.path.join(base, "profile.json"), encoding="utf8") as fh:
+            p = json.load(fh)
+    except Exception:
+        p = {}
+    return {
+        "skills": [x.get("name", "") for x in p.get("skills", []) if isinstance(x, dict) and x.get("name")],
+        "fields": [str(e.get("fieldOfStudy", "")).lower() for e in p.get("education", []) if isinstance(e, dict) and e.get("fieldOfStudy")],
+        "location": p.get("currentLocation", ""),
+    }
+
+USER_PROFILE_CRITERIA = _load_profile_criteria()
 
 def clean_text(text: str) -> str:
     if not text:
@@ -59,34 +64,23 @@ def get_posted_ago_str(days_ago: int) -> str:
 
 def calculate_suitability(title: str, text: str, category: str) -> Dict[str, Any]:
     comb = f"{title} {text}".lower()
-    score = 75
+    score = 70
     reasons = []
 
-    # Check CSE & Software
-    if any(k in comb for k in ["python", "ai", "backend", "fastapi", "node", "next.js", "full stack", "software engineer", "developer", "machine learning", "rag"]):
-        score += 20
-        reasons.append("Matches your core software engineering & AI backend skillset")
-    elif "cse" in comb or "computer science" in comb:
-        score += 18
-        reasons.append("Matches your qualifications")
+    skill_hits = [k for k in USER_PROFILE_CRITERIA["skills"] if k and k.lower() in comb]
+    if skill_hits:
+        score += min(len(skill_hits), 4) * 6
+        reasons.append(f"Matches {len(skill_hits)} of your listed skills ({', '.join(skill_hits[:3])})")
 
-    # Check Physics & Teaching
-    if "physics" in comb or "পদার্থবিজ্ঞান" in comb:
-        score += 20
-        reasons.append("Matches your qualifications")
-    if any(k in comb for k in ["lecturer", "faculty", "teaching", "teacher", "instructor"]):
-        score += 15
-        reasons.append("Matches your qualifications")
+    field_hits = [f for f in USER_PROFILE_CRITERIA["fields"] if f and f in comb]
+    if field_hits:
+        score += 10
+        reasons.append("Aligns with your field of study")
 
-    # Check Banking & Fintech
-    if any(k in comb for k in ["bank", "mto", "trainee officer", "probationary", "fintech"]):
-        score += 14
-        reasons.append("STEM degree eligibility for competitive banking/fintech tracks")
-
-    # Check Communication / Language
-    if any(k in comb for k in ["communication", "content", "technical writer", "pr", "media"]):
-        score += 12
-        reasons.append("Leverages your bilingual fluency in English and Bengali")
+    loc = USER_PROFILE_CRITERIA["location"].split(",")[0].strip().lower()
+    if loc and loc in comb:
+        score += 5
+        reasons.append("Located in your preferred area")
 
     score = min(score, 99)
     reason_str = "; ".join(reasons) if reasons else "Good general alignment with your qualifications and experience."
@@ -199,7 +193,7 @@ def estimate_days_ago(text: str) -> int:
 def fetch_live_linkedin_jobs() -> List[Dict[str, Any]]:
     """
     Sweeps live LinkedIn guest job postings with authentic /jobs/view/ links
-    across all eligible career tracks for Alex without starvation.
+    across all eligible career tracks without starvation.
     """
     TRACK_CONFIGS = [
         {
@@ -377,7 +371,7 @@ Notre Dame College, Motijheel, Dhaka invites applications for the post of **Lect
 
 ### Candidate Qualifications
 - **Education:** B.Sc. (Honours) with M.Sc. in Physics with minimum 1st class or CGPA 3.00 from a recognized university.
-- **Background:** High alignment with Example Institute Physics graduates; fluent in both English and Bengali.
+- **Background:** Physics graduates preferred; fluent in both English and Bengali.
 - **Experience:** Fresh graduates with high academic distinction or 0-2 years of teaching experience.
 
 ### Application Procedure
