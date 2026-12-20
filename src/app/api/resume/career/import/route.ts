@@ -7,6 +7,7 @@ import { getCareerProfile, saveCareerProfile, spreadLinks } from "@/server/resum
 import { careerAsHolder, diffLinks } from "@/lib/resume/links";
 import { profileResumeSources } from "@/server/resume/service";
 import { newId } from "@/lib/resume/text";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -18,7 +19,7 @@ export const maxDuration = 180;
  *   includeProfileResumes   "1" to also use resumes uploaded on the Profile page
  *   rebuild                 "1" to rebuild from scratch instead of merging into the current profile
  */
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const form = await req.formData();
     const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 6);
@@ -83,3 +84,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Import failed" }, { status: 500 });
   }
 }
+
+export const POST = sandboxed(POST_handler);

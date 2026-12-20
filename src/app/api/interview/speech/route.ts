@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { synthesizeSpeechAudio, PERSONA_VOICE_MAP } from "@/services/ai/tts";
 import { InterviewerPersona } from "@/types/interview";
+import { sandboxed } from "@/server/sandbox";
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     const rawText = (body.text || "").trim();
@@ -34,3 +35,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ fallbackToNeuralWebSpeech: true });
   }
 }
+
+export const POST = sandboxed(POST_handler);

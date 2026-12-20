@@ -4,12 +4,13 @@ import { rescoreAllJobsInBackground } from "@/server/jobs/rescore";
 import { UserResume } from "@/types/profile";
 import { parseResumeToProfileAI, applyExtractedDataToProfile } from "@/services/ai/resume-parser";
 import { parsePdfBuffer } from "@/lib/pdf-parser";
+import { sandboxed } from "@/server/sandbox";
 
 export const runtime = "nodejs";
 
 const MAX_RESUMES = 5;
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
@@ -125,7 +126,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function PUT(req: NextRequest) {
+async function PUT_handler(req: NextRequest) {
   try {
     const body = await req.json();
     const { action, resumeId, extractedText, label, targetTitle, syncProfileFields = true } = body;
@@ -263,7 +264,7 @@ export async function PUT(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function DELETE_handler(req: NextRequest) {
   try {
     const url = new URL(req.url);
     const resumeId = url.searchParams.get("id");
@@ -310,3 +311,7 @@ export async function DELETE(req: NextRequest) {
     );
   }
 }
+
+export const POST = sandboxed(POST_handler);
+export const PUT = sandboxed(PUT_handler);
+export const DELETE = sandboxed(DELETE_handler);

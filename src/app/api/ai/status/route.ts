@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getAIStatus } from "@/services/ai/status";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function GET_handler() {
   try {
     const status = await getAIStatus();
     return NextResponse.json(status);
@@ -24,3 +25,5 @@ export async function GET() {
     );
   }
 }
+
+export const GET = sandboxed(GET_handler);

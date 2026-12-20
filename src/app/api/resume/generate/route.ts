@@ -6,6 +6,7 @@ import { getResumeDocument, saveCareerProfile, saveResumeDocument } from "@/serv
 import { linkDocument } from "@/server/resume/insights";
 import { defaultTemplate, getTemplate } from "@/lib/resume/templates";
 import { newId } from "@/lib/resume/text";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -29,7 +30,7 @@ function cleanAnswers(raw: unknown): QuestionAnswer[] {
  * POST /api/resume/generate
  * { target, analysis?, answers?, format, template, baseDocumentId?, rememberAnswers? } → { document, usedAI }
  */
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     const target = body.target as ResumeTarget;
@@ -80,3 +81,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Generation failed" }, { status: 500 });
   }
 }
+
+export const POST = sandboxed(POST_handler);

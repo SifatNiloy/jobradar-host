@@ -9,6 +9,7 @@ import { extractResumeText } from "@/server/resume/extract";
 import { documentFromSource } from "@/server/resume/import-document";
 import { newDocumentShell, rememberLinks, sanitizeDesign } from "@/server/resume/service";
 import { getCareerProfile, saveCareerProfile, saveResumeDocument, spreadLinks } from "@/server/resume/store";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -19,7 +20,7 @@ export const maxDuration = 300;
  *   format         "resume" | "cv"
  *   addToProfile   "1" to also merge its content into the career profile
  */
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const form = await req.formData();
     const file = form.get("file");
@@ -76,3 +77,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Import failed" }, { status: 500 });
   }
 }
+
+export const POST = sandboxed(POST_handler);

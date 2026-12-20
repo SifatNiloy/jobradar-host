@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStoredSources, saveStoredSources } from "@/lib/storage";
 import { JobSourceConfig } from "@/types/sources";
+import { sandboxed } from "@/server/sandbox";
 
-export async function GET() {
+async function GET_handler() {
   try {
     const sources = await getStoredSources();
     return NextResponse.json({ sources });
@@ -11,7 +12,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = (await req.json()) as JobSourceConfig[];
     if (!Array.isArray(body)) {
@@ -24,3 +25,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message || "Failed to update sources" }, { status: 500 });
   }
 }
+
+export const GET = sandboxed(GET_handler);
+export const POST = sandboxed(POST_handler);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isProjectKind } from "@/lib/resume/projects";
 import { moveLinkToProject } from "@/server/resume/store";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
  * POST /api/resume/links/move — takes a link out of the header and puts it on a project, in the
  * career profile and every resume. Body: { url, kind: "workprojects" | "projects", organization? }
  */
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const url = typeof body?.url === "string" ? body.url : "";
   const kind = String(body?.kind || "");
@@ -20,3 +21,5 @@ export async function POST(req: NextRequest) {
   const career = result.career && { ...result.career, sources: result.career.sources.map((s) => ({ ...s, text: undefined })) };
   return NextResponse.json({ career, documentsUpdated: result.documentsUpdated });
 }
+
+export const POST = sandboxed(POST_handler);

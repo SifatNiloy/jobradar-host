@@ -7,10 +7,10 @@ import { resolveGovtJobUrls } from "./bd_govt_urls";
  * There is no built-in sample data: an empty file means "run a scan".
  */
 
-const BD_GOVT_JOBS_FILE = dataFile("bd_govt_jobs.json");
+const BD_GOVT_JOBS_FILE = () => dataFile("bd_govt_jobs.json");
 
 export async function getStoredBdGovtJobs(): Promise<BdGovtJob[]> {
-  const raw = readJson<BdGovtJob[]>(BD_GOVT_JOBS_FILE, () => []).value;
+  const raw = readJson<BdGovtJob[]>(BD_GOVT_JOBS_FILE(), () => []).value;
   const jobs = Array.isArray(raw) ? raw : [];
 
   // Normalize links to the official portals for each organization.
@@ -26,6 +26,6 @@ export async function getStoredBdGovtJobs(): Promise<BdGovtJob[]> {
 }
 
 export async function saveStoredBdGovtJobs(jobs: BdGovtJob[]): Promise<BdGovtJob[]> {
-  writeJson(BD_GOVT_JOBS_FILE, jobs);
+  writeJson(BD_GOVT_JOBS_FILE(), jobs);
   return jobs;
 }

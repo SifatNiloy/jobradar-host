@@ -1,5 +1,7 @@
 import fs from "fs";
 import path from "path";
+import os from "os";
+import { SANDBOX_ENABLED, currentSandboxId } from "./sandbox";
 
 /**
  * Small persistence layer for the local JSON "database" in /data.
@@ -29,10 +31,38 @@ interface CacheEntry {
 }
 
 const cache = new Map<string, CacheEntry>();
+const MAX_CACHE_ENTRIES = 400;
+
+/** Keeps memory bounded in sandbox mode: drop the oldest visitor entries (never the shared demo data). */
+function trimCache() {
+  if (!SANDBOX_ENABLED || cache.size <= MAX_CACHE_ENTRIES) return;
+  for (const key of cache.keys()) {
+    if (cache.size <= MAX_CACHE_ENTRIES * 0.75) break;
+    if (isSandboxFile(key)) cache.delete(key);
+  }
+}
 let versionCounter = 0;
 
+/** Where each visitor's private folder lives in sandbox mode. */
+export const SANDBOX_ROOT = path.resolve(process.env.SANDBOX_DIR || path.join(os.tmpdir(), "jobradar-sandboxes"));
+
 export function dataFile(name: string): string {
+  if (SANDBOX_ENABLED) {
+    const sid = currentSandboxId();
+    // Without a valid visitor id fall back to the shared demo data, which is read-only (see writeJson).
+    if (sid) return path.join(SANDBOX_ROOT, sid, name);
+  }
   return path.join(DATA_DIR, name);
+}
+
+function isSandboxFile(file: string): boolean {
+  return SANDBOX_ENABLED && path.resolve(file).startsWith(SANDBOX_ROOT + path.sep);
+}
+
+/** The shared demo-data twin of a sandbox file: used until the visitor changes that file. */
+function baseTwin(file: string): string {
+  const rel = path.relative(SANDBOX_ROOT, path.resolve(file)).split(path.sep).slice(1).join(path.sep);
+  return path.join(DATA_DIR, rel);
 }
 
 function ensureDir(file: string) {
@@ -53,6 +83,11 @@ export function readJson<T>(file: string, fallback: () => T): Snapshot<T> {
     stat = fs.statSync(file);
   } catch {
     stat = null;
+  }
+
+  if (!stat && isSandboxFile(file)) {
+    // Visitor has not changed this file yet: serve (and share the cache of) the demo-data version.
+    return readJson(baseTwin(file), fallback);
   }
 
   if (!stat) {
@@ -102,6 +137,9 @@ function renameWithRetry(from: string, to: string) {
 
 /** Atomically write a JSON file and refresh the cache. */
 export function writeJson<T>(file: string, value: T, options: { pretty?: boolean } = {}): Snapshot<T> {
+  if (SANDBOX_ENABLED && !isSandboxFile(file)) {
+    throw new Error("Your session expired. Reload the page to start a fresh sandbox.");
+  }
   ensureDir(file);
   const body = options.pretty === false ? JSON.stringify(value) : JSON.stringify(value, null, 2);
   const tmp = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`;
@@ -120,6 +158,7 @@ export function writeJson<T>(file: string, value: T, options: { pretty?: boolean
   const stat = fs.statSync(file);
   const entry: CacheEntry = { mtimeMs: stat.mtimeMs, size: stat.size, value, version: ++versionCounter };
   cache.set(file, entry);
+  trimCache();
   return { value, version: entry.version };
 }
 
@@ -160,4 +199,33 @@ export async function runExclusive<T>(key: string, task: () => Promise<T>): Prom
 
 export function isTaskRunning(key: string): boolean {
   return runningTasks.has(key);
+}
+
+// ---------------------------------------------------------------------------
+// Sandbox cleanup: delete visitor folders older than SANDBOX_TTL_HOURS and cap how many exist.
+// ---------------------------------------------------------------------------
+const SANDBOX_TTL_MS = Number(process.env.SANDBOX_TTL_HOURS || 24) * 3600_000;
+const SANDBOX_MAX_FOLDERS = Number(process.env.SANDBOX_MAX_FOLDERS || 300);
+
+function cleanupSandboxes() {
+  try {
+    if (!fs.existsSync(SANDBOX_ROOT)) return;
+    const entries = fs
+      .readdirSync(SANDBOX_ROOT)
+      .map((name) => {
+        const dir = path.join(SANDBOX_ROOT, name);
+        return { dir, mtime: fs.statSync(dir).mtimeMs };
+      })
+      .sort((a, b) => b.mtime - a.mtime);
+    entries.forEach((e, i) => {
+      if (i >= SANDBOX_MAX_FOLDERS || Date.now() - e.mtime > SANDBOX_TTL_MS) fs.rmSync(e.dir, { recursive: true, force: true });
+    });
+  } catch (err) {
+    console.warn("[sandbox] cleanup failed:", err);
+  }
+}
+
+if (SANDBOX_ENABLED) {
+  cleanupSandboxes();
+  setInterval(cleanupSandboxes, 3600_000).unref();
 }

@@ -10,6 +10,7 @@ import {
   removeAnalyzedJob,
   setSkillStatus,
 } from "@/server/resume/insights";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -18,7 +19,7 @@ export const maxDuration = 90;
  * GET /api/resume/insights            aggregated skill gaps across every analyzed job
  * GET /api/resume/insights?job=<id>   one analyzed job, with its description (to start a resume from it)
  */
-export async function GET(req: NextRequest) {
+async function GET_handler(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("job");
   if (id) {
     const job = getAnalyzedJob(id);
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
  *   { action: "remove", id }          forget an analyzed job
  *   { action: "plan" }                write a learning plan with AI
  */
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     switch (body.action) {
@@ -68,3 +69,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Failed" }, { status: 500 });
   }
 }
+
+export const GET = sandboxed(GET_handler);
+export const POST = sandboxed(POST_handler);

@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getStoredProfile, getMemoriesForAIContext } from "@/lib/storage";
 import { isGeminiAvailable, generateWithGeminiDetails } from "@/services/ai/gemini";
 import { isOllamaAvailable, generateWithOllama, getActiveOllamaModel } from "@/services/ai/ollama";
+import { sandboxed } from "@/server/sandbox";
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const { message, history, jobAnalysis, jobDescription } = await req.json();
 
@@ -159,3 +160,5 @@ Feel free to ask me to draft a custom cover letter, prepare for technical interv
     );
   }
 }
+
+export const POST = sandboxed(POST_handler);

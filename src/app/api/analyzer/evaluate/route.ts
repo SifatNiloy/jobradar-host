@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStoredProfile, getMemoriesForAIContext } from "@/lib/storage";
 import { isGeminiAvailable, generateWithGemini } from "@/services/ai/gemini";
+import { sandboxed } from "@/server/sandbox";
 
 export interface JobFitAnalysisResult {
   jobTitle: string;
@@ -55,7 +56,7 @@ export interface JobFitAnalysisResult {
   modelUsed: string;
 }
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     const { jobTitle: inputTitle, company: inputCompany, location: inputLocation, jobDescription, jobUrl } = body;
@@ -365,3 +366,5 @@ Return ONLY a valid JSON object matching this schema exactly, with NO markdown c
     );
   }
 }
+
+export const POST = sandboxed(POST_handler);

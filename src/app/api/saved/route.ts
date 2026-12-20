@@ -3,13 +3,14 @@ import { getSavedEntriesSnapshot, updateSavedJobStatus } from "@/lib/storage";
 import { getJobsByIds } from "@/server/jobs/job_query";
 import { SavedStatus } from "@/types/job";
 import { decodeHtmlEntities } from "@/lib/utils";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 
 const STATUSES: SavedStatus[] = ["SAVED", "INTERESTED", "APPLIED", "INTERVIEW", "OFFER", "REJECTED"];
 
 /** GET /api/saved — every tracked job with its status and notes, most recently updated first. */
-export async function GET() {
+async function GET_handler() {
   try {
     const entries = getSavedEntriesSnapshot().value;
     const jobs = new Map(getJobsByIds(Object.keys(entries)).map((j) => [j.id, j]));
@@ -40,7 +41,7 @@ export async function GET() {
 }
 
 /** POST /api/saved — { jobId, status | null, notes? }. A null status removes the job from the tracker. */
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const { jobId, status, notes } = await req.json();
     if (!jobId || typeof jobId !== "string") {
@@ -55,3 +56,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to update saved job" }, { status: 500 });
   }
 }
+
+export const GET = sandboxed(GET_handler);
+export const POST = sandboxed(POST_handler);

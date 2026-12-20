@@ -12,12 +12,12 @@ import { dataFile, readJson, readJsonCopy, updateJson, writeJson, Snapshot } fro
  * (scripts/job_alert.ts → services/jobs/fetcher.ts) shares this module.
  */
 
-const JOBS_FILE = dataFile("jobs.json");
-const PROFILE_FILE = dataFile("profile.json");
-const SAVED_FILE = dataFile("saved.json");
-const SOURCES_FILE = dataFile("sources.json");
-const MEMORY_FILE = dataFile("memory.json");
-const INTERVIEWS_FILE = dataFile("interviews.json");
+const JOBS_FILE = () => dataFile("jobs.json");
+const PROFILE_FILE = () => dataFile("profile.json");
+const SAVED_FILE = () => dataFile("saved.json");
+const SOURCES_FILE = () => dataFile("sources.json");
+const MEMORY_FILE = () => dataFile("memory.json");
+const INTERVIEWS_FILE = () => dataFile("interviews.json");
 
 const emptyArray = <T>() => [] as T[];
 
@@ -26,9 +26,9 @@ const emptyArray = <T>() => [] as T[];
 // ============================================================================
 
 export async function getStoredSources(): Promise<JobSourceConfig[]> {
-  const parsed = readJsonCopy<JobSourceConfig[] | null>(SOURCES_FILE, () => null);
+  const parsed = readJsonCopy<JobSourceConfig[] | null>(SOURCES_FILE(), () => null);
   if (!Array.isArray(parsed) || parsed.length === 0) {
-    writeJson(SOURCES_FILE, DEFAULT_JOB_SOURCES);
+    writeJson(SOURCES_FILE(), DEFAULT_JOB_SOURCES);
     return structuredClone(DEFAULT_JOB_SOURCES);
   }
 
@@ -47,12 +47,12 @@ export async function getStoredSources(): Promise<JobSourceConfig[]> {
       changed = true;
     }
   }
-  if (changed) writeJson(SOURCES_FILE, parsed);
+  if (changed) writeJson(SOURCES_FILE(), parsed);
   return parsed;
 }
 
 export async function saveStoredSources(sources: JobSourceConfig[]): Promise<JobSourceConfig[]> {
-  writeJson(SOURCES_FILE, sources);
+  writeJson(SOURCES_FILE(), sources);
   return sources;
 }
 
@@ -98,9 +98,9 @@ function migrateProfile(parsed: UserProfile): UserProfile {
 }
 
 export async function getStoredProfile(): Promise<UserProfile> {
-  const snapshot = readJson<UserProfile | null>(PROFILE_FILE, () => null);
+  const snapshot = readJson<UserProfile | null>(PROFILE_FILE(), () => null);
   if (!snapshot.value) {
-    writeJson(PROFILE_FILE, DEFAULT_USER_PROFILE);
+    writeJson(PROFILE_FILE(), DEFAULT_USER_PROFILE);
     return structuredClone(DEFAULT_USER_PROFILE);
   }
   return migrateProfile(structuredClone(snapshot.value));
@@ -108,7 +108,7 @@ export async function getStoredProfile(): Promise<UserProfile> {
 
 export async function saveStoredProfile(profile: UserProfile): Promise<UserProfile> {
   profile.updatedAt = new Date().toISOString();
-  writeJson(PROFILE_FILE, profile);
+  writeJson(PROFILE_FILE(), profile);
   return profile;
 }
 
@@ -118,7 +118,7 @@ export async function saveStoredProfile(profile: UserProfile): Promise<UserProfi
 
 /** Shared, read-only snapshot of the job lake. Do not mutate the returned array or its jobs. */
 export function getJobsSnapshot(): Snapshot<Job[]> {
-  const snapshot = readJson<Job[]>(JOBS_FILE, emptyArray);
+  const snapshot = readJson<Job[]>(JOBS_FILE(), emptyArray);
   return Array.isArray(snapshot.value) ? snapshot : { value: [], version: snapshot.version };
 }
 
@@ -128,7 +128,7 @@ export async function getStoredJobs(): Promise<Job[]> {
 }
 
 export async function saveStoredJobs(jobs: Job[]): Promise<Job[]> {
-  writeJson(JOBS_FILE, jobs);
+  writeJson(JOBS_FILE(), jobs);
   return jobs;
 }
 
@@ -138,7 +138,7 @@ export async function saveStoredJobs(jobs: Job[]): Promise<Job[]> {
  */
 export function mergeJobMatches(matches: Map<string, Job["match"]>): number {
   let merged = 0;
-  updateJson<Job[]>(JOBS_FILE, emptyArray, (jobs) => {
+  updateJson<Job[]>(JOBS_FILE(), emptyArray, (jobs) => {
     for (const job of jobs) {
       const match = matches.get(job.id);
       if (match) {
@@ -163,11 +163,11 @@ export interface SavedJobEntry {
 }
 
 export async function getSavedJobEntries(): Promise<Record<string, SavedJobEntry>> {
-  return readJsonCopy<Record<string, SavedJobEntry>>(SAVED_FILE, () => ({}));
+  return readJsonCopy<Record<string, SavedJobEntry>>(SAVED_FILE(), () => ({}));
 }
 
 export function getSavedEntriesSnapshot(): Snapshot<Record<string, SavedJobEntry>> {
-  return readJson<Record<string, SavedJobEntry>>(SAVED_FILE, () => ({}));
+  return readJson<Record<string, SavedJobEntry>>(SAVED_FILE(), () => ({}));
 }
 
 export async function updateSavedJobStatus(
@@ -176,7 +176,7 @@ export async function updateSavedJobStatus(
   notes?: string
 ): Promise<Record<string, SavedJobEntry>> {
   const now = new Date().toISOString();
-  return updateJson<Record<string, SavedJobEntry>>(SAVED_FILE, () => ({}), (current) => {
+  return updateJson<Record<string, SavedJobEntry>>(SAVED_FILE(), () => ({}), (current) => {
     if (!status) {
       delete current[jobId];
       return;
@@ -207,18 +207,18 @@ function normalizeMemoryStore(store: MemoryStore | null): MemoryStore {
 }
 
 export async function getMemoryStore(): Promise<MemoryStore> {
-  return normalizeMemoryStore(readJsonCopy<MemoryStore | null>(MEMORY_FILE, () => null));
+  return normalizeMemoryStore(readJsonCopy<MemoryStore | null>(MEMORY_FILE(), () => null));
 }
 
 export async function saveMemoryStore(store: MemoryStore): Promise<MemoryStore> {
   store.lastUpdated = new Date().toISOString();
-  writeJson(MEMORY_FILE, store);
+  writeJson(MEMORY_FILE(), store);
   return store;
 }
 
 function mutateMemories<T>(fn: (store: MemoryStore) => T): T {
   let result!: T;
-  updateJson<MemoryStore>(MEMORY_FILE, emptyMemoryStore, (raw) => {
+  updateJson<MemoryStore>(MEMORY_FILE(), emptyMemoryStore, (raw) => {
     const store = normalizeMemoryStore(raw);
     result = fn(store);
     store.lastUpdated = new Date().toISOString();
@@ -403,12 +403,12 @@ export async function syncMemoriesFromProfile(): Promise<MemoryStore> {
 // ============================================================================
 
 export async function getStoredInterviews(): Promise<InterviewSession[]> {
-  const value = readJsonCopy<InterviewSession[]>(INTERVIEWS_FILE, emptyArray);
+  const value = readJsonCopy<InterviewSession[]>(INTERVIEWS_FILE(), emptyArray);
   return Array.isArray(value) ? value : [];
 }
 
 export async function saveInterviewSession(session: InterviewSession): Promise<InterviewSession> {
-  updateJson<InterviewSession[]>(INTERVIEWS_FILE, emptyArray, (current) => {
+  updateJson<InterviewSession[]>(INTERVIEWS_FILE(), emptyArray, (current) => {
     const list = Array.isArray(current) ? current : [];
     const idx = list.findIndex((s) => s.id === session.id);
     if (idx >= 0) list[idx] = session;
@@ -425,7 +425,7 @@ export async function getInterviewSessionById(id: string): Promise<InterviewSess
 
 export async function deleteInterviewSession(id: string): Promise<boolean> {
   let removed = false;
-  updateJson<InterviewSession[]>(INTERVIEWS_FILE, emptyArray, (current) => {
+  updateJson<InterviewSession[]>(INTERVIEWS_FILE(), emptyArray, (current) => {
     const list = Array.isArray(current) ? current : [];
     const filtered = list.filter((s) => s.id !== id);
     removed = filtered.length !== list.length;

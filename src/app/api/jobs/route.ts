@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { queryJobs } from "@/server/jobs/job_query";
 import { JobDateRange, JobSort } from "@/types/job";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
  * GET /api/jobs — filtered, sorted, paginated job search.
  * Query: q, category, countries, remoteType, seniority, source, minMatch, dateRange, sort, resumeId, page, pageSize
  */
-export async function GET(req: NextRequest) {
+async function GET_handler(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     const result = await queryJobs({
@@ -31,3 +32,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to fetch jobs" }, { status: 500 });
   }
 }
+
+export const GET = sandboxed(GET_handler);

@@ -3,6 +3,7 @@ import { getStoredBdGovtJobs } from "@/lib/bd_govt_storage";
 import { calculateDaysRemaining } from "@/services/bd_govt/bd_govt_fetcher";
 import { isBlockedJob } from "@/services/jobs/blocked_jobs";
 import { BdGovtJob } from "@/types/bd_govt_job";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ const vacancies = (j: BdGovtJob) => {
  * Query: sector, orgType, q, status (open|closing|expired|all, default open),
  *        sort (deadline_asc|newest|vacancies), page, pageSize
  */
-export async function GET(req: NextRequest) {
+async function GET_handler(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     const sector = (sp.get("sector") || "all").toLowerCase();
@@ -97,3 +98,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Failed to load government jobs" }, { status: 500 });
   }
 }
+
+export const GET = sandboxed(GET_handler);

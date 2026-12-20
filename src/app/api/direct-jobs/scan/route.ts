@@ -4,6 +4,7 @@ import path from "path";
 import { DIRECT_RETENTION_DAYS, daysSince, getStoredDirectJobs, saveStoredDirectJobs } from "@/lib/direct_jobs_storage";
 import { runExclusive } from "@/server/json-store";
 import { DirectJob } from "@/types/direct_job";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -44,7 +45,7 @@ function runScraper(): Promise<DirectJob[]> {
 const keyOf = (j: DirectJob) => `${j.company?.toLowerCase().trim()}|${j.title?.toLowerCase().trim()}`;
 
 /** POST /api/direct-jobs/scan — run the Python scraper and merge results into the store. */
-export async function POST() {
+async function POST_handler() {
   const result = await runExclusive("direct-scan", async () => {
     const scraped = await runScraper();
     const existing = await getStoredDirectJobs();
@@ -91,3 +92,5 @@ export async function POST() {
   }
   return NextResponse.json({ success: true, ...result });
 }
+
+export const POST = sandboxed(POST_handler);

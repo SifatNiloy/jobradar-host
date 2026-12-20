@@ -15,8 +15,9 @@ import {
 } from "@/services/ai/interview";
 import { synthesizeSpeechAudio, PERSONA_VOICE_MAP } from "@/services/ai/tts";
 import { InterviewSession, InterviewTarget } from "@/types/interview";
+import { sandboxed } from "@/server/sandbox";
 
-export async function GET(req: NextRequest) {
+async function GET_handler(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function DELETE_handler(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
@@ -54,7 +55,7 @@ export async function DELETE(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     const { action } = body;
@@ -296,3 +297,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Failed to process interview action" }, { status: 500 });
   }
 }
+
+export const GET = sandboxed(GET_handler);
+export const DELETE = sandboxed(DELETE_handler);
+export const POST = sandboxed(POST_handler);

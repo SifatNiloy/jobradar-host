@@ -6,11 +6,11 @@ import { sanitizeDesign } from "@/lib/resume/design";
 import { LinkChanges, RemovedLinks, applyLinkChanges, hasChanges, removeLinks } from "@/lib/resume/links";
 import { ProjectKind, moveCareerLink, moveDocumentLink } from "@/lib/resume/projects";
 
-const CAREER_FILE = dataFile("career_profile.json");
-const RESUMES_FILE = dataFile("resumes.json");
+const CAREER_FILE = () => dataFile("career_profile.json");
+const RESUMES_FILE = () => dataFile("resumes.json");
 
 export function getCareerProfile(): CareerProfile | null {
-  const value = readJson<CareerProfile | null>(CAREER_FILE, () => null).value;
+  const value = readJson<CareerProfile | null>(CAREER_FILE(), () => null).value;
   if (!value) return null;
   // Fills in fields added since the file was written and upgrades old single links.
   const copy = structuredClone(value);
@@ -29,12 +29,12 @@ function upgradeDocument(raw: ResumeDocument): ResumeDocument {
 
 export function saveCareerProfile(profile: CareerProfile): CareerProfile {
   profile.updatedAt = new Date().toISOString();
-  writeJson(CAREER_FILE, profile);
+  writeJson(CAREER_FILE(), profile);
   return profile;
 }
 
 function allDocuments(): ResumeDocument[] {
-  const value = readJson<ResumeDocument[]>(RESUMES_FILE, () => []).value;
+  const value = readJson<ResumeDocument[]>(RESUMES_FILE(), () => []).value;
   return Array.isArray(value) ? value : [];
 }
 
@@ -67,7 +67,7 @@ export function spreadLinks(changes: LinkChanges, options: { except?: string; re
   const removing = Boolean(removed && (removed.ids.size || removed.urls.size || removed.orgKeys.size));
   if (!hasChanges(changes) && !removing) return 0;
   let updated = 0;
-  updateJson<ResumeDocument[]>(RESUMES_FILE, () => [], (docs) => {
+  updateJson<ResumeDocument[]>(RESUMES_FILE(), () => [], (docs) => {
     return (Array.isArray(docs) ? docs : []).map((raw) => {
       if (raw.id === options.except) return raw;
       const doc = upgradeDocument(raw);
@@ -88,7 +88,7 @@ export function moveLinkToProject(url: string, kind: ProjectKind, organization?:
   if (career && project) saveCareerProfile(career);
 
   let documentsUpdated = 0;
-  updateJson<ResumeDocument[]>(RESUMES_FILE, () => [], (docs) =>
+  updateJson<ResumeDocument[]>(RESUMES_FILE(), () => [], (docs) =>
     (Array.isArray(docs) ? docs : []).map((raw) => {
       const doc = upgradeDocument(raw);
       if (!moveDocumentLink(doc, url, kind, organization, project)) return raw;
@@ -101,7 +101,7 @@ export function moveLinkToProject(url: string, kind: ProjectKind, organization?:
 
 export function saveResumeDocument(doc: ResumeDocument): ResumeDocument {
   doc.updatedAt = new Date().toISOString();
-  updateJson<ResumeDocument[]>(RESUMES_FILE, () => [], (docs) => {
+  updateJson<ResumeDocument[]>(RESUMES_FILE(), () => [], (docs) => {
     const list = Array.isArray(docs) ? docs : [];
     const idx = list.findIndex((d) => d.id === doc.id);
     if (idx >= 0) list[idx] = doc;
@@ -113,7 +113,7 @@ export function saveResumeDocument(doc: ResumeDocument): ResumeDocument {
 
 export function deleteResumeDocument(id: string): boolean {
   let removed = false;
-  updateJson<ResumeDocument[]>(RESUMES_FILE, () => [], (docs) => {
+  updateJson<ResumeDocument[]>(RESUMES_FILE(), () => [], (docs) => {
     const list = Array.isArray(docs) ? docs : [];
     const next = list.filter((d) => d.id !== id);
     removed = next.length !== list.length;

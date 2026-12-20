@@ -4,8 +4,9 @@ import { isGeminiAvailable, generateWithGeminiDetails } from "@/services/ai/gemi
 import { getStoredProfile, getMemoriesForAIContext } from "@/lib/storage";
 import { Job } from "@/types/job";
 import { decodeHtmlEntities } from "@/lib/utils";
+import { sandboxed } from "@/server/sandbox";
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     const { message, job, history } = body as {
@@ -198,3 +199,5 @@ COACHING DIRECTIVES:
     );
   }
 }
+
+export const POST = sandboxed(POST_handler);

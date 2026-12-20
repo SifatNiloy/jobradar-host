@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getStoredProfile, saveStoredProfile } from "@/lib/storage";
 import { UserProfile } from "@/types/profile";
 import { rescoreAllJobs } from "@/server/jobs/rescore";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function GET_handler() {
   try {
     const profile = await getStoredProfile();
     return NextResponse.json({ profile });
@@ -14,7 +15,7 @@ export async function GET() {
   }
 }
 
-export async function PUT(req: NextRequest) {
+async function PUT_handler(req: NextRequest) {
   try {
     const body = (await req.json()) as UserProfile;
     if (!body || !Array.isArray(body.skills)) {
@@ -28,3 +29,6 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to update profile" }, { status: 500 });
   }
 }
+
+export const GET = sandboxed(GET_handler);
+export const PUT = sandboxed(PUT_handler);

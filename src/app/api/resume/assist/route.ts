@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { AssistAction, ResumeDocument } from "@/types/resume";
 import { runAssist } from "@/server/resume/assist";
 import { getCareerProfile } from "@/server/resume/store";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,7 +13,7 @@ const ACTIONS: AssistAction[] = ["improve", "quantify", "shorten", "expand", "ke
  * POST /api/resume/assist
  * { action, text?, entry?, document?, instructions? } → { suggestions: string[], usedAI }
  */
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     if (!ACTIONS.includes(body.action)) return NextResponse.json({ error: "Unknown action" }, { status: 400 });
@@ -35,3 +36,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Assist failed" }, { status: 500 });
   }
 }
+
+export const POST = sandboxed(POST_handler);

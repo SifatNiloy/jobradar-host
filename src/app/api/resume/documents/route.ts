@@ -4,11 +4,12 @@ import { ensureCareerProfile, newDocumentShell, sanitizeDesign } from "@/server/
 import { assembleSections, withCvDetails } from "@/lib/resume/assemble";
 import { defaultTemplate } from "@/lib/resume/templates";
 import { newId } from "@/lib/resume/text";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/resume/documents — summaries of every saved resume / CV. */
-export async function GET() {
+async function GET_handler() {
   return NextResponse.json({ documents: listResumeSummaries() });
 }
 
@@ -17,7 +18,7 @@ export async function GET() {
  *   { action: "duplicate", sourceId }                     copy an existing document
  *   { action: "from-profile", format, template, title }   untailored document from the career profile
  */
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     if (body.action === "duplicate") {
@@ -46,3 +47,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not create document" }, { status: 500 });
   }
 }
+
+export const GET = sandboxed(GET_handler);
+export const POST = sandboxed(POST_handler);

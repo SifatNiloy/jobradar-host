@@ -8,9 +8,10 @@ import {
   syncMemoriesFromProfile,
 } from "@/lib/storage";
 import { MemoryCategory } from "@/types/memory";
+import { sandboxed } from "@/server/sandbox";
 
 // GET /api/memory — list all memories
-export async function GET() {
+async function GET_handler() {
   try {
     const store = await getMemoryStore();
     return NextResponse.json(store);
@@ -23,7 +24,7 @@ export async function GET() {
 }
 
 // POST /api/memory — add a new memory OR sync from profile
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     const { content, category, source, pinned, action } = body as {
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
 }
 
 // PUT /api/memory — update a memory by id
-export async function PUT(req: NextRequest) {
+async function PUT_handler(req: NextRequest) {
   try {
     const body = await req.json();
     const { id, content, category, pinned, action } = body as {
@@ -110,7 +111,7 @@ export async function PUT(req: NextRequest) {
 }
 
 // DELETE /api/memory — delete a memory by id (passed as query param)
-export async function DELETE(req: NextRequest) {
+async function DELETE_handler(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
@@ -138,3 +139,8 @@ export async function DELETE(req: NextRequest) {
     );
   }
 }
+
+export const GET = sandboxed(GET_handler);
+export const POST = sandboxed(POST_handler);
+export const PUT = sandboxed(PUT_handler);
+export const DELETE = sandboxed(DELETE_handler);

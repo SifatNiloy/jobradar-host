@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sandboxed } from "@/server/sandbox";
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const { url } = await req.json();
 
@@ -172,3 +173,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = sandboxed(POST_handler);

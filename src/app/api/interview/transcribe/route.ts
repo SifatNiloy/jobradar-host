@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { transcribeAudioAI } from "@/services/ai/interview";
+import { sandboxed } from "@/server/sandbox";
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const contentType = req.headers.get("content-type") || "";
 
@@ -41,3 +42,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = sandboxed(POST_handler);

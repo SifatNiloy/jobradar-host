@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getResumeDocument } from "@/server/resume/store";
 import { renderResumeDocx } from "@/server/resume/docx";
 import { fileSafeName, resumeToPlainText } from "@/lib/resume/text";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/resume/documents/:id/export?format=docx|txt|json */
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function GET_handler(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const doc = getResumeDocument(id);
   if (!doc) return NextResponse.json({ error: "Document not found" }, { status: 404 });
@@ -34,3 +35,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     },
   });
 }
+
+export const GET = sandboxed(GET_handler);

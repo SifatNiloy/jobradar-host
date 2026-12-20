@@ -26,8 +26,8 @@ import { careerText } from "./tailor";
  * wants most, and which of those things their profile does not show yet.
  */
 
-const FILE = dataFile("skill_insights.json");
-const RESUMES_FILE = dataFile("resumes.json");
+const FILE = () => dataFile("skill_insights.json");
+const RESUMES_FILE = () => dataFile("resumes.json");
 const MAX_JOBS = 400;
 
 interface Store {
@@ -69,7 +69,7 @@ function fromAnalysis(target: ResumeTarget, analysis: TargetAnalysis, usedAI: bo
 
 /** Resumes made before the tracker existed still count: their saved analyses seed it once. */
 function backfill(): Store {
-  const docs = readJson<ResumeDocument[]>(RESUMES_FILE, () => []).value;
+  const docs = readJson<ResumeDocument[]>(RESUMES_FILE(), () => []).value;
   const store = emptyStore();
   for (const doc of Array.isArray(docs) ? docs : []) {
     if (!doc.analysis || !isTrackable(doc.target)) continue;
@@ -87,14 +87,14 @@ function backfill(): Store {
 }
 
 function load(): Store {
-  if (!fs.existsSync(FILE)) writeJson(FILE, backfill());
-  const value = readJson<Store>(FILE, emptyStore).value;
+  if (!fs.existsSync(FILE())) writeJson(FILE(), backfill());
+  const value = readJson<Store>(FILE(), emptyStore).value;
   return { jobs: Array.isArray(value?.jobs) ? value.jobs : [], status: value?.status || {}, plan: value?.plan || null };
 }
 
 function mutate(fn: (store: Store) => void) {
   load();
-  updateJson<Store>(FILE, emptyStore, (draft) => {
+  updateJson<Store>(FILE(), emptyStore, (draft) => {
     draft.jobs ||= [];
     draft.status ||= {};
     fn(draft);

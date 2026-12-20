@@ -3,6 +3,7 @@ import { getStoredDirectJobs } from "@/lib/direct_jobs_storage";
 import { isBlockedJob } from "@/services/jobs/blocked_jobs";
 import { decodeHtmlEntities } from "@/lib/utils";
 import { DirectJob } from "@/types/direct_job";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
  * GET /api/direct-jobs
  * Query: category, sourceType, teachingMedium, teachingLevel, maxDaysAgo (default 5), q, sort (suitability|newest), page, pageSize
  */
-export async function GET(req: NextRequest) {
+async function GET_handler(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     const category = sp.get("category") || "all";
@@ -86,3 +87,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Failed to load direct jobs" }, { status: 500 });
   }
 }
+
+export const GET = sandboxed(GET_handler);

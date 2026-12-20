@@ -9,7 +9,7 @@ import { dataFile, readJson, writeJson } from "@/server/json-store";
  * read, so a post scraped last week is shown as a week old instead of keeping its scrape-time age.
  */
 
-const DIRECT_JOBS_FILE = dataFile("direct_jobs.json");
+const DIRECT_JOBS_FILE = () => dataFile("direct_jobs.json");
 
 /** Posts older than this are dropped when the file is saved. */
 export const DIRECT_RETENTION_DAYS = 30;
@@ -43,7 +43,7 @@ function withFreshness(job: DirectJob, now: number): DirectJob {
 }
 
 export async function getStoredDirectJobs(): Promise<DirectJob[]> {
-  const raw = readJson<DirectJob[]>(DIRECT_JOBS_FILE, () => []).value;
+  const raw = readJson<DirectJob[]>(DIRECT_JOBS_FILE(), () => []).value;
   const now = Date.now();
   return (Array.isArray(raw) ? raw : []).filter((j) => isUsableUrl(j.sourceUrl)).map((j) => withFreshness(j, now));
 }
@@ -54,6 +54,6 @@ export async function saveStoredDirectJobs(jobs: DirectJob[]): Promise<DirectJob
     .filter((j) => isUsableUrl(j.sourceUrl))
     .map((j) => withFreshness(j, now))
     .filter((j) => j.postedDaysAgo <= DIRECT_RETENTION_DAYS);
-  writeJson(DIRECT_JOBS_FILE, kept);
+  writeJson(DIRECT_JOBS_FILE(), kept);
   return kept;
 }

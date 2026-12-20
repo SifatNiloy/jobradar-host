@@ -3,6 +3,7 @@ import { ResumeTarget } from "@/types/resume";
 import { analyzeTarget } from "@/server/resume/tailor";
 import { ensureCareerProfile } from "@/server/resume/service";
 import { recordAnalysis, trackerFor } from "@/server/resume/insights";
+import { sandboxed } from "@/server/sandbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -12,7 +13,7 @@ export const maxDuration = 90;
  *   → { analysis (with fit and requirements), questions, usedAI, analyzedJobId, tracker }
  * Real postings are also saved to the skill-gap tracker.
  */
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   try {
     const body = await req.json();
     const target = body.target as ResumeTarget;
@@ -34,3 +35,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Analysis failed" }, { status: 500 });
   }
 }
+
+export const POST = sandboxed(POST_handler);
