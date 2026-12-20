@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sandboxed } from "@/server/sandbox";
+import { fetchPublic } from "@/server/ssrf";
 
 async function POST_handler(req: NextRequest) {
   try {
@@ -21,7 +22,8 @@ async function POST_handler(req: NextRequest) {
 
     let html = "";
     try {
-      const response = await fetch(parsedUrl.toString(), {
+      const doFetch = process.env.DEMO_MODE === "1" ? fetchPublic : fetch;
+      const response = await doFetch(parsedUrl.toString(), {
         headers: {
           "User-Agent":
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",

@@ -18,15 +18,20 @@ const SID_PATTERN = /^[a-f0-9]{32}$/;
 const MAX_BODY_BYTES = 6 * 1024 * 1024; // resume uploads
 const WRITES_PER_MINUTE = 60;
 
-/** Endpoints that make the server fetch arbitrary URLs, scan job sites or use speech services. */
-const BLOCKED_IN_DEMO = [
-  /^\/api\/analyzer\/fetch-url$/,
-  /^\/api\/jobs\/discover$/,
-  /^\/api\/direct-jobs\/scan$/,
-  /^\/api\/bd-govt-jobs\/scan$/,
-  /^\/api\/interview\/speech$/,
-  /^\/api\/interview\/transcribe$/,
+/** Live crawlers of job sites: heavy, shared state, and they would send many requests from this server. */
+const BLOCKED_IN_DEMO = [/^\/api\/jobs\/discover$/, /^\/api\/direct-jobs\/scan$/, /^\/api\/bd-govt-jobs\/scan$/];
+
+/** Endpoints that spend the Gemini quota (or the speech service). Limited per visitor, per IP and per day. */
+const AI_ENDPOINTS = [
+  /^\/api\/chat$/,
+  /^\/api\/analyzer\//,
+  /^\/api\/interview(\/|$)/,
+  /^\/api\/resume\/(analyze|assist|generate|career\/import|documents\/import)$/,
+  /^\/api\/profile\/resume$/,
 ];
+const AI_PER_VISITOR_HOUR = Number(process.env.DEMO_AI_PER_VISITOR_HOUR || 60);
+const AI_PER_IP_HOUR = Number(process.env.DEMO_AI_PER_IP_HOUR || 150);
+const AI_PER_DAY = Number(process.env.DEMO_AI_PER_DAY || 2000);
 
 const writes = new Map<string, { windowStart: number; count: number }>();
 
@@ -40,6 +45,35 @@ function tooManyWrites(sid: string): boolean {
   }
   entry.count += 1;
   return entry.count > WRITES_PER_MINUTE;
+}
+
+const aiBuckets = new Map<string, { windowStart: number; count: number }>();
+let aiDay = { day: "", count: 0 };
+
+function hit(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const e = aiBuckets.get(key);
+  if (!e || now - e.windowStart > windowMs) {
+    if (aiBuckets.size > 10000) aiBuckets.clear();
+    aiBuckets.set(key, { windowStart: now, count: 1 });
+    return false;
+  }
+  e.count += 1;
+  return e.count > limit;
+}
+
+/** Returns a message when this AI call must be refused, otherwise null. */
+function aiLimit(sid: string, ip: string): string | null {
+  const today = new Date().toISOString().slice(0, 10);
+  if (aiDay.day !== today) aiDay = { day: today, count: 0 };
+  if (aiDay.count >= AI_PER_DAY) {
+    return "The demo's daily AI budget is used up. Please try again tomorrow. Everything that doesn't need AI still works.";
+  }
+  if (hit(`v:${sid}`, AI_PER_VISITOR_HOUR, 3600_000) || hit(`i:${ip}`, AI_PER_IP_HOUR, 3600_000)) {
+    return "You have reached the hourly AI limit for this demo. Please try again in a while.";
+  }
+  aiDay.count += 1;
+  return null;
 }
 
 function deny(message: string, status: number) {
@@ -66,7 +100,12 @@ export function proxy(request: NextRequest) {
 
   if (isApi) {
     if (BLOCKED_IN_DEMO.some((re) => re.test(pathname))) {
-      return deny("This feature is turned off in the public demo.", 403);
+      return deny("Live job-site scanning is turned off in the public demo. The sample listings were scanned earlier.", 403);
+    }
+    if (AI_ENDPOINTS.some((re) => re.test(pathname)) && !isRead) {
+      const ip = (request.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
+      const blocked = aiLimit(sid, ip);
+      if (blocked) return deny(blocked, 429);
     }
     if (!isRead) {
       const length = Number(request.headers.get("content-length") || 0);
